@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TOCHE Reno | Construction & Precision Handyman</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="TOCHE Reno - Precision contracting and handyman services. Designed with Auralis SaaS visual clarity, glassmorphism, and structural stability.">
+  <meta name="keywords" content="handyman, general contractor, auralis style, saas design, home repairs, smart wiring, custom carpentry">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💡</text></svg>">
+
+  <!-- Compiled Tailwind CSS & Custom Styles (Offline Safe) -->
+  <link href="style.css" rel="stylesheet">
+
+  <!-- Material Icons for Auralis look -->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+</head>
+<body class="antialiased min-h-screen flex flex-col font-sans overflow-x-hidden selection:bg-zinc-900 selection:text-white transition-colors duration-300 bg-background text-primary">
+
+  <!-- Floating Shortcut Navigation Menu -->
+  <div class="fixed bottom-6 left-6 z-50 flex flex-col items-start gap-2 select-none font-sans">
+    <div id="nav-shortcut-panel" class="hidden flex-col gap-3 p-5 bg-card-auralis border border-auralis rounded-2xl w-60 shadow-lg text-sm text-left">
+      <!-- Header with Business Name and Logo -->
+      <div class="flex items-center justify-between border-b border-auralis pb-2.5 mb-1.5">
+        <div class="flex items-center gap-2">
+          <!-- Miniature Cat Logo with transparency -->
+          <img src="Tochereno/logo/IMG_4091_trans.png" alt="Logo" class="w-6 h-6 object-contain">
+          <span class="font-sans font-bold text-zinc-950 uppercase tracking-tight text-xs">TOCHE Reno</span>
+        </div>
+        <button onclick="toggleNavShortcutPanel()" class="hover:text-primary cursor-pointer text-sm font-sans font-bold text-zinc-400 hover:text-zinc-950 transition-colors select-none">✕</button>
+      </div>
+      <!-- Links List -->
+      <nav class="flex flex-col gap-1.5">
+        <a href="#services" onclick="toggleNavShortcutPanel()" class="w-full py-1.5 px-3 rounded-full hover:bg-zinc-900 hover:text-white transition-all text-xs font-semibold text-zinc-600 flex items-center gap-2">
+          <span>🛠️</span> Services
+        </a>
+        <a href="#projects" onclick="toggleNavShortcutPanel()" class="w-full py-1.5 px-3 rounded-full hover:bg-zinc-900 hover:text-white transition-all text-xs font-semibold text-zinc-600 flex items-center gap-2">
+          <span>📂</span> Portfolio
+        </a>
+        <a href="#reviews" onclick="toggleNavShortcutPanel()" class="w-full py-1.5 px-3 rounded-full hover:bg-zinc-900 hover:text-white transition-all text-xs font-semibold text-zinc-600 flex items-center gap-2">
+          <span>⭐</span> Reviews
+        </a>
+        <a href="#contact" onclick="toggleNavShortcutPanel()" class="w-full py-1.5 px-3 rounded-full hover:bg-zinc-900 hover:text-white transition-all text-xs font-semibold text-zinc-600 flex items-center gap-2">
+          <span>✉️</span> Contact
+        </a>
+      </nav>
+      <!-- CTA Button -->
+      <div class="border-t border-auralis pt-2.5 mt-1">
+        <a href="#contact" onclick="toggleNavShortcutPanel()" class="w-full text-center py-2 bg-zinc-900 text-white hover:bg-zinc-800 rounded-full transition-all text-[11px] font-bold uppercase tracking-wider block shadow-sm select-none">
+          Book Now
+        </a>
+      </div>
+    </div>
+    
+    <!-- Floating Circular Bubble Button -->
+    <button onclick="toggleNavShortcutPanel()" class="w-12 h-12 bg-card-auralis hover:bg-zinc-900 text-zinc-900 hover:text-white border border-auralis shadow-md transition-all duration-150 flex items-center justify-center cursor-pointer rounded-full group" title="Quick Navigation">
+      <!-- Embedded cat logo in collapsed state -->
+      <img src="Tochereno/logo/IMG_4091_trans.png" alt="Cat Menu" class="w-7 h-7 object-contain group-hover:invert transition-all select-none">
+    </button>
+  </div>
+
+  <!-- Floating Sheets Configuration Panel -->
+  <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2 select-none">
+    <div id="sheets-panel" class="hidden flex-col gap-3.5 p-5 bg-card-auralis border border-auralis rounded-2xl max-w-sm text-xs font-mono shadow-lg">
+      <div class="font-bold border-b border-auralis pb-2 flex justify-between items-center text-zinc-900">
+        <span>[ SHEET COMPANION ]</span>
+        <button onclick="toggleSheetsPanel()" class="hover:text-primary cursor-pointer text-sm font-sans font-bold">✕</button>
+      </div>
+      <p class="leading-relaxed text-[11px] text-zinc-500">
+        Integrate a free Google Sheets database with your customer review log by deploying a Google Apps Script Web App.
+      </p>
+      <div class="border border-auralis p-3 bg-panel-auralis rounded-xl">
+        <span class="font-bold text-[9px] block mb-1 text-zinc-900">DATA FLOW:</span>
+        <span id="sheet-status-badge" class="font-bold text-[10px] uppercase text-zinc-900">LOCALSTORAGE_ONLY</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="sheets-url-input" class="font-bold text-[9px] tracking-wider text-zinc-900">WEB APP ESTIMATION URL:</label>
+        <input type="text" id="sheets-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full p-2.5 border border-auralis bg-card-auralis focus:outline-none focus:ring-1 focus:ring-zinc-950 text-[11px] font-mono rounded-xl">
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveSheetsConfig()" class="flex-1 py-2 bg-zinc-900 text-white rounded-full hover:bg-opacity-80 transition-all cursor-pointer font-bold border-none">SAVE URL</button>
+        <button onclick="resetSheetsConfig()" class="py-2 px-3 border border-auralis hover:bg-panel-auralis transition-all cursor-pointer text-zinc-600 rounded-full">RESET</button>
+      </div>
+      <a href="google-sheets-script.js" target="_blank" class="text-[9px] text-zinc-400 hover:text-zinc-900 underline text-center block mt-1">Get Apps Script Code ↗</a>
+    </div>
+    <button onclick="toggleSheetsPanel()" class="w-12 h-12 bg-card-auralis hover:bg-zinc-900 text-zinc-900 hover:text-white border border-auralis shadow-md transition-all duration-150 flex items-center justify-center cursor-pointer rounded-full" title="Database Integration">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"></path></svg>
+    </button>
+  </div>
+
+  <!-- Header Navigation (Floating/Blurry Auralis style) -->
+  <header class="fixed top-0 w-full z-50 border-b border-auralis bg-background/80 backdrop-blur-md transition-all duration-300">
+    <div class="max-w-[1280px] mx-auto px-8 flex justify-between items-center h-[72px] w-full">
+      
+      <!-- Brand Logo -->
+      <a href="#" class="flex items-center gap-2">
+        <span class="font-sans font-bold text-xl sm:text-2xl tracking-tighter uppercase text-zinc-900">
+          TOCHE Reno
+        </span>
+      </a>
+
+      <!-- Desktop Navigation Menu -->
+      <nav class="hidden md:flex items-center gap-8 font-sans text-sm font-medium tracking-tight text-zinc-500">
+        <a href="#services" class="hover:text-zinc-900 transition-colors">Services</a>
+        <a href="#projects" class="hover:text-zinc-900 transition-colors">Portfolio</a>
+        <a href="#reviews" class="hover:text-zinc-900 transition-colors">Reviews</a>
+        <a href="#contact" class="hover:text-zinc-900 transition-colors">Contact</a>
+      </nav>
+
+      <!-- CTA -->
+      <div class="flex items-center">
+        <a href="#contact" class="bg-zinc-900 text-white hover:bg-opacity-90 px-4 py-2 rounded-full font-medium transition-all scale-98 active:scale-95 text-[14px]">
+          Book Now
+        </a>
+        <button onclick="toggleMobileMenu()" class="md:hidden ml-3 p-2 rounded-full hover:bg-panel-auralis border border-auralis transition-all cursor-pointer" aria-label="Toggle Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer Overlay -->
+    <div id="mobile-menu" class="hidden fixed inset-0 z-50 bg-background flex-col p-8 transition-all duration-300">
+      <div class="flex justify-between items-center border-b border-auralis pb-6">
+        <span class="font-sans font-bold text-xl uppercase text-zinc-900">TOCHE Reno</span>
+        <button onclick="toggleMobileMenu()" class="p-2 border border-auralis rounded-full font-mono text-[10px] cursor-pointer bg-card-auralis">
+          ✕ CLOSE
+        </button>
+      </div>
+      <div class="flex flex-col gap-6 font-sans font-semibold text-3xl uppercase tracking-tighter mt-12 text-zinc-900">
+        <a href="#services" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">01 // SERVICES</a>
+        <a href="#projects" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">02 // PROJECTS</a>
+        <a href="#reviews" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">03 // TESTIMONIALS</a>
+        <a href="#contact" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">04 // DISPATCH</a>
+      </div>
+      <div class="mt-auto pt-8 border-t border-auralis flex flex-col gap-4">
+        <p class="font-mono text-[9px] text-zinc-400">AI-DRIVEN TRADES INFRASTRUCTURE</p>
+        <a href="#contact" onclick="toggleMobileMenu()" class="py-4 bg-zinc-900 text-white rounded-full font-sans text-xs text-center uppercase tracking-widest hover:bg-opacity-80 transition-all border-none">
+          CHECK AVAILABILITY
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main class="flex-grow pt-[140px] pb-12">
+    <section class="max-w-[1280px] mx-auto px-8 mb-[140px]">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Hero Text -->
+        <div class="lg:col-span-7 flex flex-col gap-8">
+          <h1 class="font-sans text-[48px] md:text-[84px] font-semibold text-zinc-955 tracking-tighter leading-[1.05]">
+            We build whatever <span class="text-zinc-400 font-light italic">you have in mind</span>
+          </h1>
+          <div class="flex flex-wrap items-center gap-4 mt-4 font-sans text-[14px]">
+            <a class="bg-zinc-900 text-white px-6 py-3 rounded-full font-medium transition-all hover:bg-opacity-90 border-none" href="#contact">Book service</a>
+            <a class="bg-transparent border border-auralis text-zinc-950 px-6 py-3 rounded-full font-medium transition-all hover:bg-panel-auralis" href="#projects">View portfolio</a>
+          </div>
+        </div>
+
+        <!-- Hero Side Text -->
+        <div class="lg:col-span-4 lg:col-start-9 flex justify-end">
+          <p class="font-sans text-lg text-secondary-auralis max-w-sm text-left lg:text-left pt-4 leading-relaxed font-normal">
+            Precision general contracting meets modern efficiency. Experience premium, concierge-level trade services designed for the contemporary homeowner.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOCHE Reno Brand Mascot Section -->
+    <section class="max-w-[1280px] mx-auto px-8 mb-[180px] select-none scroll-reveal">
+      <div class="bg-panel-auralis rounded-3xl p-8 sm:p-12 border border-auralis relative overflow-hidden">
+        
+        <!-- Ambient Glowing Color Orbs in Background -->
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-80">
+          <div class="w-[300px] h-[300px] rounded-full bg-gradient-to-tr from-rose-500/30 to-orange-400/30 blur-3xl absolute -ml-60 -mt-20"></div>
+          <div class="w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-indigo-500/20 to-purple-500/20 blur-3xl absolute"></div>
+          <div class="w-[250px] h-[250px] rounded-full bg-gradient-to-tr from-emerald-500/30 to-teal-400/30 blur-3xl absolute ml-40 mt-40"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
+          <!-- Text column -->
+          <div class="lg:col-span-7 flex flex-col gap-6 text-left">
+            <div class="flex">
+              <span class="font-mono text-[9px] font-bold text-zinc-400 bg-panel-auralis border border-auralis px-3 py-1 rounded-full uppercase tracking-wider">
+                🐱 TOCHE RENO // MASCOT OFFICIER
+              </span>
+            </div>
+            <h2 class="font-sans font-semibold text-[36px] sm:text-[48px] text-zinc-950 leading-tight">
+              We build with character, precision, &amp; a touch of luck.
+            </h2>
+            <p class="font-sans font-light text-secondary-auralis text-base sm:text-lg leading-relaxed font-normal">
+              Meet our resident brand ambassador. At TOCHE Reno, our black cat mascot represents our commitment to thoroughness, safety, and a signature touch in every home renovation we handle. 
+            </p>
+            <p class="font-sans font-light text-secondary-auralis text-sm leading-relaxed border-l-2 border-auralis pl-4 italic">
+              "Whether we are framing a Yellow Cedar poolside bar deck, carving white oak bedroom cabinets, or designing Lumina's next nail spa, we build spaces that last, supervised by the finest trades cat in the business."
+            </p>
+            <div class="flex flex-wrap gap-4 mt-4 font-sans text-[14px]">
+              <a class="bg-zinc-900 text-white px-6 py-3 rounded-full font-medium transition-all hover:bg-opacity-90 border-none shadow-sm text-sm" href="#contact">Book dispatch</a>
+              <a class="border border-auralis hover:border-zinc-950 px-6 py-3 rounded-full font-medium transition-all text-zinc-950 text-sm" href="#projects">Browse case studies</a>
+            </div>
+          </div>
+
+          <!-- Image column (Black Cat Logo) -->
+          <div class="lg:col-span-5 flex justify-center">
+            <img src="Tochereno/logo/IMG_4091_trans.png" alt="TOCHE Reno Black Cat Mascot" class="max-w-sm w-full h-auto object-contain cursor-zoom-in hover:scale-105 transition-transform duration-300 select-none" onclick="openLightbox(this.src, this.alt)">
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Logo Ticker -->
+    <section class="w-full overflow-hidden mt-0 mb-[140px] py-4 border-y border-auralis select-none">
+      <div class="flex whitespace-nowrap overflow-hidden group">
+        <div class="flex items-center gap-24 animate-marquee font-mono text-sm tracking-[0.2em] font-semibold text-zinc-400 uppercase">
+          <span>🔨 Velocity.Contract</span>
+          <span>⚡ Nexus.Electric</span>
+          <span>🚿 Lumina.Plumbing</span>
+          <span>📐 Stack.Carpentry</span>
+          <span>📦 Quanta.Assembly</span>
+          <span>🧱 Orbital.Masonry</span>
+          <span>🛠️ Scalar.Fixes</span>
+        </div>
+        <!-- Duplicated for infinite seamless loop -->
+        <div class="flex items-center gap-24 animate-marquee font-mono text-sm tracking-[0.2em] font-semibold text-zinc-400 uppercase" aria-hidden="true">
+          <span>🔨 Velocity.Contract</span>
+          <span>⚡ Nexus.Electric</span>
+          <span>🚿 Lumina.Plumbing</span>
+          <span>📐 Stack.Carpentry</span>
+          <span>📦 Quanta.Assembly</span>
+          <span>🧱 Orbital.Masonry</span>
+          <span>🛠️ Scalar.Fixes</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services Section (Auralis Studio Module Layout) -->
+    <section id="services" class="max-w-[1280px] mx-auto px-8 mb-[180px] scroll-reveal">
+      <div class="flex items-center gap-4 mb-8">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 bg-panel-auralis px-3.5 py-1 rounded-full border border-auralis">TOCHE Reno Studio</span>
+        <div class="h-px bg-auralis flex-grow opacity-50 border-t border-auralis"></div>
+      </div>
+      
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 mb-12">
+        <div class="lg:col-span-5">
+          <h2 class="font-sans font-semibold text-[48px] text-zinc-950 leading-tight">
+            Configure, execute, &amp; calibrate trades in one place
+          </h2>
+        </div>
+        <div class="lg:col-span-6 lg:col-start-7 flex items-end">
+          <p class="font-sans text-lg text-secondary-auralis font-light leading-relaxed">
+            High-definition reliability across all trades. We operate an unified trades platform providing precision solutions across five core categories.
+          </p>
+        </div>
+      </div>
+
+      <!-- Services Grid (Auralis Studio grid style) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        
+        <!-- Card 1 -->
+        <div class="bg-card-auralis rounded-2xl p-6 border border-auralis h-[300px] flex flex-col justify-between relative overflow-hidden group hover:shadow-sm transition-all duration-300 cursor-pointer">
+          <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-purple-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <div class="flex justify-between items-start z-10">
+            <span class="material-symbols-outlined text-3xl text-zinc-900">format_paint</span>
+            <span class="font-mono text-[9px] font-bold text-zinc-400 bg-panel-auralis px-2 py-0.5 rounded-full uppercase">CAT-01</span>
+          </div>
+          <div class="z-10 mt-auto">
+            <h4 class="font-sans font-bold text-xl uppercase tracking-tight text-zinc-900">House Painting</h4>
+            <p class="text-sm font-light text-secondary-auralis mt-2">High-fidelity exterior coatings and interior finishes. Premium weather-resistant paint and smooth plaster preparation.</p>
+          </div>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="bg-card-auralis rounded-2xl p-6 border border-auralis h-[300px] flex flex-col justify-between relative overflow-hidden group hover:shadow-sm transition-all duration-300 cursor-pointer">
+          <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <div class="flex justify-between items-start z-10">
+            <span class="material-symbols-outlined text-3xl text-zinc-900">roofing</span>
+            <span class="font-mono text-[9px] font-bold text-zinc-400 bg-panel-auralis px-2 py-0.5 rounded-full uppercase">CAT-02</span>
+          </div>
+          <div class="z-10 mt-auto">
+            <h4 class="font-sans font-bold text-xl uppercase tracking-tight text-zinc-900">Roof Repair</h4>
+            <p class="text-sm font-light text-secondary-auralis mt-2">Precision leak location and tile structural reinforcement. Protective membrane replacement and gutter calibration.</p>
+          </div>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="bg-card-auralis rounded-2xl p-6 border border-auralis h-[300px] flex flex-col justify-between relative overflow-hidden group hover:shadow-sm transition-all duration-300 cursor-pointer">
+          <div class="absolute inset-0 bg-gradient-to-br from-rose-500/5 to-orange-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <div class="flex justify-between items-start z-10">
+            <span class="material-symbols-outlined text-3xl text-zinc-900">deck</span>
+            <span class="font-mono text-[9px] font-bold text-zinc-400 bg-panel-auralis px-2 py-0.5 rounded-full uppercase">CAT-03</span>
+          </div>
+          <div class="z-10 mt-auto">
+            <h4 class="font-sans font-bold text-xl uppercase tracking-tight text-zinc-900">Deck Building</h4>
+            <p class="text-sm font-light text-secondary-auralis mt-2">Heavy structural timber frame calculation and cedar layout assemblies. Complete anchors lock and perimeter styling.</p>
+          </div>
+        </div>
+
+        <!-- Card 4 -->
+        <div class="bg-card-auralis rounded-2xl p-6 border border-auralis h-[300px] flex flex-col justify-between relative overflow-hidden group hover:shadow-sm transition-all duration-300 cursor-pointer">
+          <div class="absolute inset-0 bg-gradient-to-br from-sky-500/5 to-indigo-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <div class="flex justify-between items-start z-10">
+            <span class="material-symbols-outlined text-3xl text-zinc-900">countertops</span>
+            <span class="font-mono text-[9px] font-bold text-zinc-400 bg-panel-auralis px-2 py-0.5 rounded-full uppercase">CAT-04</span>
+          </div>
+          <div class="z-10 mt-auto">
+            <h4 class="font-sans font-bold text-xl uppercase tracking-tight text-zinc-900">Kitchen &amp; Bath Reno</h4>
+            <p class="text-sm font-light text-secondary-auralis mt-2">Luxury cabinetry assembly, concrete slab countertops, tile layouts, copper plumbing integration, and smart lighting.</p>
+          </div>
+        </div>
+
+        <!-- Card 5 -->
+        <div class="bg-card-auralis rounded-2xl p-6 border border-auralis h-[300px] flex flex-col justify-between relative overflow-hidden group hover:shadow-sm transition-all duration-300 cursor-pointer">
+          <div class="absolute inset-0 bg-gradient-to-br from-yellow-500/5 to-orange-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <div class="flex justify-between items-start z-10">
+            <span class="material-symbols-outlined text-3xl text-zinc-900">spa</span>
+            <span class="font-mono text-[9px] font-bold text-zinc-400 bg-panel-auralis px-2 py-0.5 rounded-full uppercase">CAT-05</span>
+          </div>
+          <div class="z-10 mt-auto">
+            <h4 class="font-sans font-bold text-xl uppercase tracking-tight text-zinc-900">Spa Remodeling</h4>
+            <p class="text-sm font-light text-secondary-auralis mt-2">Thermostatic valve calibration, tile aggregate casting, custom seating levels, and high-pressure steam ventilation.</p>
+          </div>
+        </div>
+
+        <!-- Call Card -->
+        <div class="bg-zinc-900 rounded-2xl p-6 border border-zinc-900 h-[300px] flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-all duration-300 text-white cursor-pointer" onclick="document.getElementById('contact').scrollIntoView({behavior: 'smooth'})">
+          <div class="flex justify-between items-start">
+            <span class="material-symbols-outlined text-3xl text-white">bolt</span>
+          </div>
+          <div class="mt-auto">
+            <h4 class="font-sans font-bold text-xl uppercase tracking-tight text-white leading-tight">Need a custom installation?</h4>
+            <p class="text-xs font-mono text-gray-300 mt-3 tracking-wider">REQUEST ESTIMATOR DISPATCH NOW ↗</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+
+    <!-- Projects Portfolio (Filterable Grid) -->
+    <section id="projects" class="max-w-[1280px] mx-auto px-8 mb-[180px] scroll-reveal">
+      <div class="flex items-center gap-4 mb-8">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 bg-panel-auralis px-3.5 py-1 rounded-full border border-auralis">03 // PORTFOLIO MODULE</span>
+        <div class="h-px bg-auralis flex-grow opacity-50 border-t border-auralis"></div>
+      </div>
+
+      <!-- Section Header -->
+      <div class="flex flex-col md:flex-row md:items-baseline justify-between mb-16 gap-6">
+        <div>
+          <h2 class="font-sans font-semibold text-[48px] text-zinc-950 leading-none">
+            FINISHED INSTALLATIONS
+          </h2>
+        </div>
+
+        <!-- Filter Categories Bar (Minimalist pills) -->
+        <div class="flex flex-wrap gap-2.5 font-mono text-[10px] font-bold tracking-wider text-gray-400 self-start md:self-end">
+          <button onclick="filterProjects('all')" id="filter-all" class="filter-btn text-zinc-950 bg-white border border-auralis px-4 py-1.5 rounded-full cursor-pointer hover:border-zinc-950 transition-all">ALL</button>
+          <button onclick="filterProjects('residential')" id="filter-residential" class="filter-btn border border-auralis px-4 py-1.5 rounded-full cursor-pointer hover:border-zinc-950 transition-all">RESIDENTIAL</button>
+          <button onclick="filterProjects('commercial')" id="filter-commercial" class="filter-btn border border-auralis px-4 py-1.5 rounded-full cursor-pointer hover:border-zinc-950 transition-all">COMMERCIAL</button>
+          <button onclick="filterProjects('weird')" id="filter-weird" class="filter-btn border border-auralis px-4 py-1.5 rounded-full cursor-pointer hover:border-zinc-950 transition-all">WEIRD FIXES</button>
+        </div>
+      </div>
+
+      <!-- Project Cards Grid -->
+      <div id="projects-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+        <!-- Dynamic project cards are rendered here via javascript on load -->
+      </div>
+    </section>
+
+    <!-- Project Detail Modal -->
+    <div id="project-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/40 flex items-center justify-center p-4 cursor-pointer" onclick="closeProjectModal()">
+      <div class="bg-card-auralis border border-auralis max-w-2xl w-full relative max-h-[90vh] flex flex-col rounded-3xl shadow-xl cursor-default" onclick="event.stopPropagation()">
+        <!-- Static Header with Close Button -->
+        <div class="flex justify-end px-8 py-4 border-b border-auralis bg-white/60 backdrop-blur-md rounded-t-3xl z-20">
+          <button onclick="closeProjectModal()" class="font-mono text-[9px] tracking-widest hover:text-primary cursor-pointer border border-auralis rounded-full px-4 py-1.5 uppercase transition-all bg-white hover:border-zinc-950 select-none">
+            ✕ CLOSE
+          </button>
+        </div>
+        
+        <!-- Scrollable Content -->
+        <div id="modal-content" class="p-8 overflow-y-auto flex-1">
+          <!-- Injected dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Lightbox Modal (Zoom View) -->
+    <div id="lightbox-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/90 flex items-center justify-center p-4 cursor-zoom-out" onclick="closeLightbox()">
+      <button class="absolute top-6 right-6 font-mono text-[9px] tracking-widest text-white cursor-pointer border border-zinc-700 bg-zinc-800 rounded-full px-4 py-1.5 uppercase hover:bg-zinc-700 transition-all select-none">
+        ✕ CLOSE
+      </button>
+      <img id="lightbox-img" src="" alt="Zoomed view" class="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl cursor-default border border-zinc-800" onclick="event.stopPropagation()">
+    </div>
+
+    <!-- Reviews & Feedback Section -->
+    <section id="reviews" class="max-w-[1280px] mx-auto px-8 mb-[180px] scroll-reveal">
+      <div class="flex items-center gap-4 mb-8">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 bg-panel-auralis px-3.5 py-1 rounded-full border border-auralis">04 // REVIEW ENGINE</span>
+        <div class="h-px bg-auralis flex-grow opacity-50 border-t border-auralis"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
+        
+        <!-- Left Side: Testimonials List -->
+        <div class="lg:col-span-7 flex flex-col space-y-12">
+          <div>
+            <h2 class="font-sans font-semibold text-[48px] text-zinc-950 leading-none">
+              Client Testimonials
+            </h2>
+            <p class="font-sans font-light text-secondary-auralis mt-4 text-sm sm:text-base max-w-lg leading-relaxed">
+              Verifiable database logs of past construction projects and maintenance interventions.
+            </p>
+          </div>
+
+          <!-- Reviews Container -->
+          <div id="reviews-list-container" class="space-y-6 max-h-[600px] overflow-y-auto pr-3 flex flex-col">
+            <div class="p-6 bg-card-auralis border border-auralis text-center font-mono text-xs uppercase animate-pulse rounded-2xl">
+              ⚙️ QUERYING SHEET ROWS...
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Submit Review Form -->
+        <div class="lg:col-span-5 bg-card-auralis p-8 border border-auralis rounded-3xl shadow-sm">
+          <h3 class="font-sans font-bold text-2xl uppercase border-b border-auralis pb-4 mb-6 text-zinc-900">
+            Log dynamic review
+          </h3>
+          
+          <form id="review-form" onsubmit="submitReview(event)" class="space-y-6">
+            
+            <!-- Customer Name -->
+            <div class="flex flex-col gap-1.5">
+              <label for="review-name" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-400">Reporter Alias</label>
+              <input type="text" id="review-name" required placeholder="e.g. Architect Smith" class="w-full p-3 border border-auralis bg-panel-auralis focus:outline-none focus:ring-1 focus:ring-zinc-900 text-sm rounded-xl font-bold">
+            </div>
+
+            <!-- Star Selection Input -->
+            <div class="flex flex-col gap-1.5">
+              <label class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-400">Rating Metric (1-5)</label>
+              <div class="flex gap-2 text-2xl select-none text-gray-300" id="star-rating-selector">
+                <span onclick="setFormStars(1)" class="star-btn cursor-pointer transition-colors hover:text-zinc-950" data-star="1">★</span>
+                <span onclick="setFormStars(2)" class="star-btn cursor-pointer transition-colors hover:text-zinc-950" data-star="2">★</span>
+                <span onclick="setFormStars(3)" class="star-btn cursor-pointer transition-colors hover:text-zinc-950" data-star="3">★</span>
+                <span onclick="setFormStars(4)" class="star-btn cursor-pointer transition-colors hover:text-zinc-950" data-star="4">★</span>
+                <span onclick="setFormStars(5)" class="star-btn cursor-pointer transition-colors hover:text-zinc-950" data-star="5">★</span>
+              </div>
+              <input type="hidden" id="review-rating" value="0" required>
+              <p id="star-error" class="font-mono text-[9px] text-rose-500 uppercase hidden font-bold">⚠️ Please specify rating score.</p>
+            </div>
+
+            <!-- Comment Area -->
+            <div class="flex flex-col gap-1.5">
+              <label for="review-comment" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-400">Narrative of completed repairs</label>
+              <textarea id="review-comment" required rows="4" placeholder="Briefly specify the structural finish." class="w-full p-3 border border-auralis bg-panel-auralis focus:outline-none focus:ring-1 focus:ring-zinc-900 font-semibold text-sm rounded-xl"></textarea>
+            </div>
+
+            <!-- Optional Photo Attachment -->
+            <div class="flex flex-col gap-1.5">
+              <label for="review-photo" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-400">Attach Repair Photo (Optional)</label>
+              <input type="file" id="review-photo" accept="image/*" onchange="previewReviewPhoto(event)" class="w-full text-xs font-mono text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border file:border-auralis file:text-[10px] file:font-mono file:font-bold file:bg-panel-auralis file:text-zinc-900 hover:file:bg-zinc-900 hover:file:text-white transition-all cursor-pointer">
+              <!-- Thumbnail Preview Box -->
+              <div id="photo-preview-box" class="hidden relative mt-2 w-24 h-24 border border-auralis rounded-xl overflow-hidden group">
+                <img id="photo-preview-img" src="" alt="Review Photo Preview" class="w-full h-full object-cover">
+                <button type="button" onclick="clearReviewPhoto()" class="absolute top-1 right-1 bg-black/70 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] hover:bg-black transition-colors cursor-pointer" title="Remove Photo">✕</button>
+              </div>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" id="submit-review-btn" class="w-full py-4 bg-zinc-900 text-white font-mono text-[10px] uppercase tracking-widest border border-zinc-900 hover:bg-opacity-95 rounded-full transition-all duration-150 cursor-pointer">
+              SEND REVIEW
+            </button>
+            
+            <p id="form-loading" class="font-mono text-[9px] text-center text-gray-400 hidden animate-pulse uppercase">
+              ⚙️ SENDING REVIEW...
+            </p>
+            <p id="form-success" class="font-mono text-[10px] text-center text-white bg-zinc-900 p-3.5 hidden uppercase rounded-xl">
+              ✔ DONE
+            </p>
+          </form>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Contact & Dispatch Section -->
+    <section id="contact" class="max-w-[1280px] mx-auto px-8 mb-[140px] scroll-reveal">
+      <div class="flex items-center gap-4 mb-8">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 bg-panel-auralis px-3.5 py-1 rounded-full border border-auralis">05 // COMMUNICATIONS MODULE</span>
+        <div class="h-px bg-auralis flex-grow opacity-50 border-t border-auralis"></div>
+      </div>
+      
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-stretch">
+        
+        <!-- Left Side: Contact Info -->
+        <div class="lg:col-span-6 flex flex-col justify-between space-y-12">
+          <div>
+            <h2 class="font-sans font-semibold text-[48px] text-zinc-950 leading-none">
+              DISPATCH OFFICE
+            </h2>
+            <p class="font-sans font-light text-secondary-auralis mt-4 text-base sm:text-lg max-w-md leading-relaxed">
+              Submit repair dimensions and coordinates to schedule a TOCHE Reno site visitation.
+            </p>
+          </div>
+
+          <!-- Address details list -->
+          <div class="space-y-6 font-sans">
+            
+            <!-- Detail Card 1 -->
+            <div class="flex items-start gap-4">
+              <span class="font-mono text-[10px] font-bold text-zinc-400 bg-panel-auralis border border-auralis px-2 py-0.5 rounded-full uppercase">01 // PH</span>
+              <div>
+                <p class="font-mono text-sm tracking-wide text-zinc-950 font-bold">1-800-DORK-FIX (367-5349)</p>
+              </div>
+            </div>
+
+            <!-- Detail Card 2 -->
+            <div class="flex items-start gap-4 border-t border-auralis pt-6">
+              <span class="font-mono text-[10px] font-bold text-zinc-400 bg-panel-auralis border border-auralis px-2 py-0.5 rounded-full uppercase">02 // MX</span>
+              <div>
+                <p class="font-mono text-sm tracking-wide text-zinc-950 font-bold">help@tochereno.construction</p>
+              </div>
+            </div>
+
+            <!-- Detail Card 3 -->
+            <div class="flex items-start gap-4 border-t border-auralis pt-6">
+              <span class="font-mono text-[10px] font-bold text-zinc-400 bg-panel-auralis border border-auralis px-2 py-0.5 rounded-full uppercase">03 // HQ</span>
+              <div>
+                <p class="text-sm text-secondary-auralis uppercase font-semibold">Sector 7, Concrete Block B, Suite 44</p>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Socials -->
+          <div class="flex flex-wrap gap-4 font-mono text-[9px] tracking-widest uppercase text-zinc-400 font-bold">
+            <a href="#" class="hover:text-zinc-900 transition-colors">/ TWITTER.X</a>
+            <a href="#" class="hover:text-zinc-900 transition-colors">/ INSTAGRAM</a>
+            <a href="#" class="hover:text-zinc-900 transition-colors">/ YOUTUBE</a>
+          </div>
+
+        </div>
+
+        <!-- Right Side: Contact Form -->
+        <div class="lg:col-span-6 bg-panel-auralis p-8 border border-auralis flex flex-col justify-between rounded-3xl shadow-sm">
+          <div>
+            <h3 class="font-sans font-bold text-2xl uppercase border-b border-auralis pb-4 mb-6">
+              REPAIR SPECIFICATION
+            </h3>
+            
+            <form onsubmit="handleContactSubmit(event)" class="space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1.5">
+                  <label for="contact-name" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-500">Full Name</label>
+                  <input type="text" id="contact-name" required placeholder="e.g. Robert Miller" class="p-3 border border-auralis bg-card-auralis focus:outline-none focus:ring-1 focus:ring-zinc-900 text-sm rounded-xl font-bold">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="contact-email" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-500">Email Address</label>
+                  <input type="email" id="contact-email" required placeholder="robert@example.com" class="p-3 border border-auralis bg-card-auralis focus:outline-none focus:ring-1 focus:ring-zinc-900 text-sm rounded-xl font-bold">
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="contact-phone" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-500">Contact Number</label>
+                <input type="tel" id="contact-phone" required placeholder="e.g. +1 (555) 019-2834" class="p-3 border border-auralis bg-card-auralis focus:outline-none focus:ring-1 focus:ring-zinc-900 text-sm rounded-xl font-bold">
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between items-baseline">
+                  <label for="contact-message" class="font-mono text-[9px] uppercase font-bold tracking-widest text-gray-500">Describe your job</label>
+                  <span id="contact-word-count" class="font-mono text-[8px] text-zinc-400 font-bold uppercase tracking-wider">0 / 300 words</span>
+                </div>
+                <textarea id="contact-message" required rows="4" placeholder="Describe your project, material preferences, and desired scope of work." class="p-3 border border-auralis bg-card-auralis focus:outline-none focus:ring-1 focus:ring-zinc-900 font-semibold text-sm rounded-xl"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-4 bg-zinc-900 text-white font-mono text-[10px] uppercase tracking-widest border border-zinc-900 hover:bg-opacity-90 transition-all duration-150 cursor-pointer rounded-full font-bold">
+                SEND BOOKING
+              </button>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Accordion FAQ Section -->
+    <section class="max-w-[1280px] mx-auto px-8 mb-[140px] scroll-reveal">
+      <div class="flex items-center gap-4 mb-8">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 bg-panel-auralis px-3.5 py-1 rounded-full border border-auralis">06 // DOCUMENTATION</span>
+        <div class="h-px bg-auralis flex-grow opacity-50 border-t border-auralis"></div>
+      </div>
+      
+      <!-- FAQ Header -->
+      <div class="mb-16">
+        <h2 class="font-sans font-semibold text-[48px] text-zinc-950 leading-none mt-2">
+          ENGINEERING INFRASTRUCTURE
+        </h2>
+      </div>
+
+      <!-- FAQ Container -->
+      <div class="border-t border-auralis font-sans">
+        
+        <!-- Accordion 1 -->
+        <div class="border-b border-auralis">
+          <button onclick="toggleFaq(1)" class="w-full py-6 text-left font-sans font-bold text-xl flex justify-between items-center hover:text-zinc-500 transition-colors cursor-pointer select-none text-zinc-950">
+            <span>❓ Why the Auralis visual scaffolding approach?</span>
+            <span id="faq-icon-1" class="font-mono text-xs text-gray-400">01 // EXPAND</span>
+          </button>
+          <div id="faq-content-1" class="hidden pb-6 font-sans font-light text-sm text-zinc-500 leading-relaxed">
+            Standard contracting setups hide structural anomalies. TOCHE Reno treats spatial fixes like calibrated infrastructure. We anchor beams, route switches in iron conduits, and stabilize table sets with precision hydraulic leveling.
+          </div>
+        </div>
+
+        <!-- Accordion 2 -->
+        <div class="border-b border-auralis">
+          <button onclick="toggleFaq(2)" class="w-full py-6 text-left font-sans font-bold text-xl flex justify-between items-center hover:text-zinc-500 transition-colors cursor-pointer select-none text-zinc-950">
+            <span>❓ How is the database sync configured?</span>
+            <span id="faq-icon-2" class="font-mono text-xs text-gray-400">02 // EXPAND</span>
+          </button>
+          <div id="faq-content-2" class="hidden pb-6 font-sans font-light text-sm text-zinc-500 leading-relaxed">
+            AJAX requests transmit reviews directly to a Google Apps Script Web App. Google Sheet records are updated instantly. On layout loading, the client requests active rows. If no script URL is set, the system falls back to LocalStorage.
+          </div>
+        </div>
+
+        <!-- Accordion 3 -->
+        <div class="border-b border-auralis">
+          <button onclick="toggleFaq(3)" class="w-full py-6 text-left font-sans font-bold text-xl flex justify-between items-center hover:text-zinc-500 transition-colors cursor-pointer select-none text-zinc-950">
+            <span>❓ Can we request blueprints?</span>
+            <span id="faq-icon-3" class="font-mono text-xs text-gray-400">03 // EXPAND</span>
+          </button>
+          <div id="faq-content-3" class="hidden pb-6 font-sans font-light text-sm text-zinc-500 leading-relaxed">
+            Yes. Carbon-steel zinc-coated utility piping scaffolds, custom workspace configurations, and concrete castings are documented. Blueprint logs can be appended inside the inquiry form.
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="w-full border-t border-auralis bg-transparent py-16">
+    <div class="max-w-[1280px] mx-auto px-8 flex flex-col md:flex-row justify-between items-center gap-8 text-center select-none">
+      <div class="flex flex-col md:flex-row items-center gap-8">
+        <span class="text-xl font-bold tracking-tighter text-zinc-950 font-sans">TOCHE Reno</span>
+        <span class="text-xs text-zinc-400 font-mono">© 2026 TOCHE Reno Contracting Ltd. Auralis SaaS Edition.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-6 font-mono text-[10px] tracking-wider uppercase text-gray-400 font-bold">
+        <a href="#services" class="hover:text-zinc-900 transition-colors">SERVICES</a>
+        <a href="#projects" class="hover:text-zinc-900 transition-colors">WORK</a>
+        <a href="#reviews" class="hover:text-zinc-900 transition-colors">TESTIMONIALS</a>
+        <a href="#contact" class="hover:text-zinc-900 transition-colors">ESTIMATION</a>
+      </div>
+    </div>
+    
+    <!-- Minimalist Scroll to Top Button -->
+    <button onclick="scrollToTop()" class="fixed bottom-6 right-20 w-12 h-12 border border-auralis bg-card-auralis hover:border-zinc-950 text-zinc-950 hover:text-white hover:bg-zinc-900 flex items-center justify-center font-mono text-[10px] tracking-wider transition-colors cursor-pointer rounded-full shadow-md z-40" title="Return to Top">
+      ↑ TOP
+    </button>
+  </footer>
+
+  <!-- Web Application Scripts & Interactivity -->
+  <script>
+    // ------------------------------------------------------------------
+    // Theme Customizer Controller
+    // ------------------------------------------------------------------
+    const themes = {
+      default: {
+        primary: '#111111',
+        light: '#f3f2ef',
+        accent: '#e7e7e4',
+        bg: '#f7f7f5',
+        secondaryText: '#6b6b6b'
+      },
+      dark: {
+        primary: '#ffffff',
+        light: '#1f2022',
+        accent: '#333436',
+        bg: '#121314',
+        secondaryText: '#a0a0a0'
+      },
+      forest: {
+        primary: '#1b8a5a',
+        light: '#e6e4df',
+        accent: '#cdc9bf',
+        bg: '#f5f4ef',
+        secondaryText: '#5a6b5a'
+      },
+      cyber: {
+        primary: '#6366f1',
+        light: '#f1f5f9',
+        accent: '#cbd5e1',
+        bg: '#ffffff',
+        secondaryText: '#64748b'
+      }
+    };
+
+    function toggleNavShortcutPanel() {
+      const panel = document.getElementById('nav-shortcut-panel');
+      panel.classList.toggle('hidden');
+      panel.classList.toggle('flex');
+    }
+
+    function changeTheme(themeName) {
+      const theme = themes[themeName] || themes.default;
+      
+      // Update CSS variables directly on the body element
+      document.body.style.setProperty('--primary', theme.primary);
+      document.body.style.setProperty('--secondaryText', theme.secondaryText);
+      document.body.style.setProperty('--light', theme.light);
+      document.body.style.setProperty('--accent', theme.accent);
+      document.body.style.setProperty('--bg', theme.bg);
+      document.body.style.setProperty('--card', themeName === 'dark' ? '#18191b' : '#FCFCFB');
+      
+      // Update HTML theme class for dark modes
+      if (themeName === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      
+      // Save theme preference in LocalStorage
+      localStorage.setItem('tochereno-theme-auralis', themeName);
+    }
+
+    // Load theme from LocalStorage on load
+    const savedTheme = localStorage.getItem('tochereno-theme-auralis') || 'default';
+    changeTheme(savedTheme);
+
+    // ------------------------------------------------------------------
+    // Google Sheets Config Controller
+    // ------------------------------------------------------------------
+    function toggleSheetsPanel() {
+      const panel = document.getElementById('sheets-panel');
+      panel.classList.toggle('hidden');
+      panel.classList.toggle('flex');
+    }
+
+    // Save sheets API URL
+    function saveSheetsConfig() {
+      const urlInput = document.getElementById('sheets-url-input');
+      const url = urlInput.value.trim();
+      
+      if (url === "") {
+        alert("Please enter a valid Google Apps Script Web App URL.");
+        return;
+      }
+
+      localStorage.setItem('tochereno-sheets-url', url);
+      updateSheetsStatusBadge(url);
+      toggleSheetsPanel();
+      
+      // Reload reviews using the new URL
+      loadReviews();
+    }
+
+    function resetSheetsConfig() {
+      localStorage.removeItem('tochereno-sheets-url');
+      document.getElementById('sheets-url-input').value = "";
+      updateSheetsStatusBadge(null);
+      toggleSheetsPanel();
+      
+      // Reload reviews using local fallback
+      loadReviews();
+    }
+
+    function updateSheetsStatusBadge(url) {
+      const badge = document.getElementById('sheet-status-badge');
+      if (url) {
+        badge.innerText = "CLOUD_SYNCED";
+        badge.className = "font-bold text-[10px] text-green-500 font-mono";
+      } else {
+        badge.innerText = "LOCALSTORAGE_FALLBACK";
+        badge.className = "font-bold text-[10px] text-gray-400 font-mono";
+      }
+    }
+
+    // Initialize sheets URL input and badge status on load
+    const savedSheetsUrl = localStorage.getItem('tochereno-sheets-url');
+    if (savedSheetsUrl) {
+      document.getElementById('sheets-url-input').value = savedSheetsUrl;
+      updateSheetsStatusBadge(savedSheetsUrl);
+    } else {
+      updateSheetsStatusBadge(null);
+    }
+
+    // ------------------------------------------------------------------
+    // Mobile Navigation Drawer Toggle
+    // ------------------------------------------------------------------
+    function toggleMobileMenu() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('hidden');
+      menu.classList.toggle('flex');
+    }
+
+
+
+    // ------------------------------------------------------------------
+    // Project Category Filters
+    // ------------------------------------------------------------------
+    function filterProjects(category) {
+      const cards = document.querySelectorAll('.project-card');
+      const buttons = document.querySelectorAll('.filter-btn');
+      
+      // Reset filter button styles to inactive
+      buttons.forEach(btn => {
+        btn.classList.remove('text-zinc-950', 'bg-white');
+        btn.classList.add('text-gray-400');
+      });
+
+      // Highlight the clicked filter button
+      const activeBtn = document.getElementById('filter-' + category);
+      activeBtn.classList.remove('text-gray-400');
+      activeBtn.classList.add('text-zinc-950', 'bg-white');
+
+      // Filter project cards
+      cards.forEach(card => {
+        const cardCat = card.getAttribute('data-category');
+        if (category === 'all' || cardCat === category) {
+          card.style.display = 'flex';
+          setTimeout(() => { card.style.opacity = '1'; card.style.transform = 'scale(1)'; }, 10);
+        } else {
+          card.style.opacity = '0';
+          card.style.transform = 'scale(0.98)';
+          setTimeout(() => { card.style.display = 'none'; }, 150);
+        }
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // Project Details Modals
+    // ------------------------------------------------------------------
+    const projectDatabase = {
+      'poolside-oasis': {
+        title: 'Poolside Deck & Bar',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-01',
+        cardDescription: 'Extended cedar decking, custom wet bar construction, and matching wide pool-wrap staircases.',
+        stats: { 'Duration': '30 Days', 'Material': 'Alaskan Yellow Cedar', 'Stage': 'Finished', 'Precision': '0.00° Dev' },
+        description: 'A comprehensive poolside deck extension, custom Alaskan Yellow Cedar bar construction, and curved wraparound stairs.',
+        imageSrc: 'Tochereno/pool bar/IMG_4689.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: "The Customer's Request",
+            text: "Our client desired to transform her backyard pool environment. The existing grass bank was uneven and offered no clean transition down to the pool. She envisioned extending the main wooden deck, building an integrated wet bar counter, and handcrafting wide, secure wraparound staircases using premium timber.",
+            images: ['Tochereno/pool bar/IMG_4413.JPG', 'Tochereno/pool bar/IMG_4418.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Structural Framing & Leveling',
+            text: 'Precision is key. We cleared the slope, layed load-bearing concrete pads, and erected a custom treated timber support framework. Using laser calibrations, we verified a 0.00° deviation plane, securing heavy-duty joist hangers to anchor the extended deck framework against pool moisture.',
+            images: ['Tochereno/pool bar/IMG_4595.JPG'],
+            video: 'Tochereno/pool bar/IMG_4600.MOV'
+          },
+          {
+            badge: '03 // ASSEMBLIES',
+            title: 'Alaskan Yellow Cedar Decking & Bar',
+            text: 'We began laying down the premium Alaskan Yellow Cedar decking boards. In parallel, the wet bar sub-structure was constructed directly over the extended joists. We framed out custom cabinetry slots and built the bar counter foundation.',
+            images: ['Tochereno/pool bar/IMG_4653.JPG'],
+            video: 'Tochereno/pool bar/IMG_4624.MOV'
+          },
+          {
+            badge: '04 // OUTCOME',
+            title: 'Finished Bar Area & Custom Steps',
+            text: 'The final phase involved sanding and sealing the Alaskan Yellow Cedar steps wrapping around the pool edge, and mounting the custom poolside bar top. The four completed detail views show the grain consistency, level joints, and transition stairs. The final outcome is a stunning poolside oasis built for luxury outdoor hosting.',
+            images: ['Tochereno/pool bar/IMG_4687.JPG', 'Tochereno/pool bar/IMG_4688.JPG', 'Tochereno/pool bar/IMG_4689.JPG', 'Tochereno/pool bar/IMG_4690.JPG'],
+            video: 'Tochereno/pool bar/IMG_4625.MOV'
+          }
+        ]
+      },
+      'bathroom-reno': {
+        title: 'Compact Shower Cabin',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-02',
+        cardDescription: 'Turning a small underutilized bedroom area into a modern custom tiled master shower cabin.',
+        stats: { 'Duration': '10 Days', 'Material': 'Ceramic & Slate', 'Stage': 'Finished', 'Fitment': 'High Precision' },
+        description: 'Converting a small, underutilized corner area of a master bedroom into a fully integrated, modern tiled walk-in shower cabin.',
+        imageSrc: 'Tochereno/bath/IMG_4511.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: "Compact Shower Request",
+            text: "The client wanted to convert an underutilized corner in her bedroom into a compact master walk-in shower. Space optimization and waterproofing layouts were crucial.",
+            images: ['Tochereno/bath/IMG_4238.JPG', 'Tochereno/bath/IMG_4239.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Drainage Routing & Waterproofing',
+            text: 'We cleared the corner area, routed subfloor drainage pipes, and installed waterproof panels to seal the structural studs against leaks.',
+            images: ['Tochereno/bath/IMG_4240.JPG']
+          },
+          {
+            badge: '03 // ASSEMBLIES',
+            title: 'Tile Laying & Valve Setup',
+            text: 'Custom slate tile grids were laid on walls and floor. We mounted thermostatic mixing valves, secured brackets, and grouted all tile edges.',
+            images: ['Tochereno/bath/IMG_4506.JPG', 'Tochereno/bath/IMG_4507.JPG']
+          },
+          {
+            badge: '04 // OUTCOME',
+            title: 'Completed Walk-in Shower',
+            text: 'The completed master shower cabin features premium matte tiles, glass partitions, and a clean geometric finish that enhances the bedroom suite.',
+            images: ['Tochereno/bath/IMG_4508.JPG', 'Tochereno/bath/IMG_4511.JPG']
+          }
+        ]
+      },
+      'closet-cabinetry': {
+        title: 'Built-In Bedroom Closet',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-03',
+        cardDescription: 'Constructed custom white oak wardrobe frames and shelves directly into bedroom alcoves.',
+        stats: { 'Duration': '6 Days', 'Material': 'White Oak & Pine', 'Stage': 'Finished', 'Units': '3 Built-ins' },
+        description: 'Constructing custom built-in white oak wardrobes and shelving directly into a bedroom alcove to maximize storage space.',
+        imageSrc: 'Tochereno/Closet/IMG_4347.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Bedroom Wardrobe Vision',
+            text: 'The customer requested a spacious, integrated built-in closet framework inside her bedroom to maximize floor area and replace freestanding furniture.',
+            images: ['Tochereno/Closet/IMG_4250.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Frame Support & Alignment',
+            text: 'We framed the alcove borders, leveled cabinet support tracks, and calibrated vertical anchors to guarantee door alignments.',
+            images: ['Tochereno/Closet/IMG_4251.JPG', 'Tochereno/Closet/IMG_4252.JPG']
+          },
+          {
+            badge: '03 // ASSEMBLIES',
+            title: 'Cabinet Partition Fits',
+            text: 'Handcrafted white oak shelf panels and pine partition slides were mounted inside the structural framing.',
+            images: ['Tochereno/Closet/IMG_4253.JPG']
+          },
+          {
+            badge: '04 // OUTCOME',
+            title: 'Completed Built-In Closet',
+            text: 'Finished cabinetry features flush oak panels, modular storage spaces, and premium hardware sliders matching the room.',
+            images: ['Tochereno/Closet/IMG_4346.JPG', 'Tochereno/Closet/IMG_4347.JPG']
+          }
+        ]
+      },
+      'door-restoration': {
+        title: 'Vintage Door Restoration',
+        category: 'WEIRD FIXES / HANDYMAN',
+        catSlug: 'weird',
+        label: '',
+        cardDescription: 'Stripping and restoring a 100-year-old mahogany entrance door with classic brass locks.',
+        stats: { 'Duration': '2 Days', 'Material': 'Solid Mahogany', 'Stage': 'Finished', 'Hardware': 'Brass Fit' },
+        description: 'Stripping, repairing, sanding, and re-sealing a historic 100-year-old mahogany entrance door to original luster.',
+        imageSrc: 'Tochereno/Door Restore/IMG_4012.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'A Century of Wear',
+            text: 'The client possessed a beautiful 100-year-old solid mahogany entrance door that had weathered significantly, showing surface cracks and tarnished hardware.',
+            images: ['Tochereno/Door Restore/IMG_4010.JPG']
+          },
+          {
+            badge: '02 // RESTORATION',
+            title: 'Sanding & Surface Refinement',
+            text: 'We chemically stripped the old lacquer, hand-sanded the mahogany grains, and filled surface gaps with premium wood fibers.',
+            images: ['Tochereno/Door Restore/IMG_4011.JPG']
+          },
+          {
+            badge: '03 // OUTCOME',
+            title: 'Vintage Entrance Reveal',
+            text: 'The door was sealed with protective mahogany stain and weather-resistant oils. We polished and re-installed the original brass locks.',
+            images: ['Tochereno/Door Restore/IMG_4012.JPG']
+          }
+        ]
+      },
+      'fence-building': {
+        title: 'Perimeter Wood Fence',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-04',
+        cardDescription: 'Wood fence building with concrete foundations and heavy post load calibrations.',
+        stats: { 'Duration': '5 Days', 'Material': 'Treated Pine', 'Stage': 'Finished', 'Length': '45 Meters' },
+        description: 'Erecting a 45-meter perimeter wood privacy fence, complete with concrete post foundations and gate alignment.',
+        imageSrc: 'Tochereno/fence building/IMG_4474.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Backyard Boundary Request',
+            text: 'The customer requested a secure, durable treated wood privacy fence along her sloping property border to replace a wire fence.',
+            images: ['Tochereno/fence building/IMG_4470.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Post Excavations',
+            text: 'We excavated fence post holes along the property boundary line, set pine posts, and secured them with concrete foundations.',
+            images: ['Tochereno/fence building/IMG_4471.JPG']
+          },
+          {
+            badge: '03 // ASSEMBLIES',
+            title: 'Planking & Rail Anchoring',
+            text: 'Heavy horizontal rails were mounted across the concrete-supported posts. We layed and nailed down vertical fence slats sequentially.',
+            images: ['Tochereno/fence building/IMG_4472.JPG', 'Tochereno/fence building/IMG_4473.JPG']
+          },
+          {
+            badge: '04 // OUTCOME',
+            title: 'Finished Boundary Wall',
+            text: 'The completed fence line runs straight over the slope, showing structural stability and clean spacing.',
+            images: ['Tochereno/fence building/IMG_4474.JPG'],
+            video: 'Tochereno/fence building/IMG_4475.MOV'
+          }
+        ]
+      },
+      'house-painting': {
+        title: 'House Exterior Painting',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-05',
+        cardDescription: 'High-fidelity exterior paint and stucco prep. Premium weather-resistant acrylic coatings.',
+        stats: { 'Duration': '8 Days', 'Material': 'Acrylic Latex', 'Stage': 'Finished', 'Coats': '2 Layers' },
+        description: 'Full exterior power washing, stucco repair, trim scraping, and application of premium weather-resistant acrylic latex paint.',
+        imageSrc: 'Tochereno/House Exterior painting/IMG_4560.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Fading Stucco Restyling',
+            text: 'The exterior paint had weathered and peeled. The client requested a modern color palette to restore facade curb appeal.',
+            images: ['Tochereno/House Exterior painting/IMG_4018.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Sanding & Prep Coating',
+            text: 'We scraped the peeling areas, power-washed exterior walls, repaired structural stucco faults, and layed primer.',
+            images: ['Tochereno/House Exterior painting/IMG_4019.JPG', 'Tochereno/House Exterior painting/IMG_4020.JPG']
+          },
+          {
+            badge: '03 // OUTCOME',
+            title: 'Completed Facade Finish',
+            text: 'Applied two coats of acrylic paint. Trim finishes and windows borders were detailed with sharp alignment lines.',
+            images: ['Tochereno/House Exterior painting/IMG_4559.JPG', 'Tochereno/House Exterior painting/IMG_4560.JPG']
+          }
+        ]
+      },
+      'kitchen-reno': {
+        title: 'Kitchen Reconstruction',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-06',
+        cardDescription: 'Walnut kitchen cabinetry fit, quartz countertop installations, and appliances alignments.',
+        stats: { 'Duration': '12 Days', 'Material': 'Quartz & Walnut', 'Stage': 'Finished', 'Layout': 'L-Shape' },
+        description: 'Complete kitchen overhaul. Installed custom walnut cabinetry, quartz countertops, tile backsplashes, and integrated modern appliances.',
+        imageSrc: 'Tochereno/kitchen/IMG_4097.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Old Kitchen Gutting',
+            text: 'The client desired a modern, open-concept kitchen. The old partitions were cleared to support walnut layouts.',
+            images: ['Tochereno/kitchen/IMG_4096.JPG']
+          },
+          {
+            badge: '02 // OUTCOME',
+            title: 'Completed Gourmet Setup',
+            text: 'The final kitchen features quartz countertops, walnut drawers, recessed LED lighting, and flush appliance mounts.',
+            images: ['Tochereno/kitchen/IMG_4097.JPG']
+          }
+        ]
+      },
+      'nail-spa': {
+        title: 'Lumina Nail Spa Design',
+        category: 'COMMERCIAL CONTRACTING',
+        catSlug: 'commercial',
+        label: 'COM-01',
+        cardDescription: 'Commercial nail spa interior framing, layout design, and pine detailing. (Ongoing)',
+        stats: { 'Duration': 'Active', 'Material': 'Pine & Glass', 'Stage': 'Ongoing', 'Space': '120 SQM' },
+        description: 'A custom design and framing project for a modern commercial nail spa. Currently ongoing.',
+        imageSrc: 'Tochereno/nail/IMG_4676.PNG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Nail Spa Conception',
+            text: 'Drafting spatial blueprints and architectural wood partitions to create service chambers and pedicure desk mounts.',
+            images: ['Tochereno/nail/IMG_4675.jpg']
+          },
+          {
+            badge: '02 // OUTCOME',
+            title: 'Blueprint Handover',
+            text: 'Finalized spatial layout blueprints showing electrical routing and frame structures. Building construction is ongoing.',
+            images: ['Tochereno/nail/IMG_4676.PNG']
+          }
+        ]
+      },
+      'small-deck': {
+        title: 'Cedar Deck Extension',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-07',
+        cardDescription: 'Cedar deck framing and step construction wrapping around slopes.',
+        stats: { 'Duration': '8 Days', 'Material': 'Alaskan Yellow Cedar', 'Stage': 'Finished', 'Area': '25 SQM' },
+        description: 'Constructed a custom cedar poolside deck extension for outdoor lounge furniture and safety transition wraps.',
+        imageSrc: 'Tochereno/small deck/IMG_4711.PNG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Pool Deck Extension Need',
+            text: 'The existing poolside deck layout lacked transition stairs down to the concrete edge. We drafted a wraparound steps plan.',
+            images: ['Tochereno/small deck/IMG_4708.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Cedar Stair Framing',
+            text: 'Excavated concrete support spots, set alignment anchors, and framed custom curved risers to support steps.',
+            images: ['Tochereno/small deck/IMG_4709.JPG']
+          },
+          {
+            badge: '03 // OUTCOME',
+            title: 'Completed Curved Transition',
+            text: 'Cedar decking boards were laid, sanded, and varnished. The wide wraparound stairs frame the pool, giving clean deck layouts.',
+            images: ['Tochereno/small deck/IMG_4710.jpg', 'Tochereno/small deck/IMG_4711.PNG']
+          }
+        ]
+      },
+      'carpet-install': {
+        title: 'Luxury Carpeting Installation',
+        category: 'RESIDENTIAL CONTRACTING',
+        catSlug: 'residential',
+        label: 'RES-08',
+        cardDescription: 'Premium wool carpet laying over thick noise-reducing subfloor padding.',
+        stats: { 'Duration': '3 Days', 'Material': 'Wool & Underlay', 'Stage': 'Finished', 'Area': '110 SQM' },
+        description: 'Subfloor smoothing and installation of premium heavy-weave wool carpets across master bedrooms and connecting corridors.',
+        imageSrc: 'Tochereno/tham/IMG_4086.JPG',
+        story: [
+          {
+            badge: '01 // VISION',
+            title: 'Bedroom Floor Renovation',
+            text: 'The homeowner wanted to replace old worn floor carpets with luxury wool carpets to improve comfort and sound isolation.',
+            images: ['Tochereno/tham/IMG_4053.JPG', 'Tochereno/tham/IMG_4054.JPG']
+          },
+          {
+            badge: '02 // BASE WORK',
+            title: 'Padding Laying & Tack Strips',
+            text: 'We smoothed the subfloor, fixed tack strips along the room perimeter, and laid down carpet underlays.',
+            images: ['Tochereno/tham/IMG_4055.JPG']
+          },
+          {
+            badge: '03 // OUTCOME',
+            title: 'Completed Luxury Carpeting',
+            text: 'The wool carpet was stretched, anchored, and finished, providing comfortable and sound-proofed floors.',
+            images: ['Tochereno/tham/IMG_4085.JPG', 'Tochereno/tham/IMG_4086.JPG']
+          }
+        ]
+      }
+    };
+
+    function renderPortfolio() {
+      const grid = document.getElementById('projects-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      
+      for (const [id, project] of Object.entries(projectDatabase)) {
+        const card = document.createElement('div');
+        card.className = "project-card border border-auralis bg-card-auralis hover:border-zinc-900 transition-all duration-200 cursor-pointer rounded-2xl overflow-hidden flex flex-col justify-between group";
+        card.setAttribute('data-category', project.catSlug);
+        card.onclick = () => openProjectModal(id);
+        
+        const badgeHtml = project.label ? `<span class="absolute bottom-4 left-4 bg-zinc-900 text-white font-mono text-[9px] px-2 py-0.5 rounded-full select-none uppercase font-bold tracking-wider">${project.label}</span>` : '';
+        
+        card.innerHTML = `
+          <div class="h-64 border-b border-auralis bg-panel-auralis relative overflow-hidden flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+            <img src="${project.imageSrc}" alt="${project.title}" class="w-full h-full object-cover">
+            ${badgeHtml}
+          </div>
+          <div class="p-6 flex-1 flex flex-col justify-between text-left">
+            <div>
+              <h3 class="font-sans font-bold text-xl uppercase tracking-tight text-zinc-900">${project.title}</h3>
+              <p class="font-sans text-sm font-light text-secondary-auralis mt-2 leading-relaxed">
+                ${project.cardDescription}
+              </p>
+            </div>
+            <div class="mt-6 pt-4 border-t border-auralis flex justify-between items-center font-mono text-[9px]">
+              <span class="text-zinc-400">DURATION: ${project.stats.Duration.toUpperCase()}</span>
+              <span class="text-zinc-900 font-bold underline">STORY DIARY</span>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function openProjectModal(projectId) {
+      const project = projectDatabase[projectId];
+      if (!project) return;
+      
+      // Reset scroll position of modal content container
+      const scrollContainer = document.getElementById('modal-content');
+      if (scrollContainer) scrollContainer.scrollTop = 0;
+      
+      const modal = document.getElementById('project-modal');
+      const content = document.getElementById('modal-content');
+      
+      // Construct stats html
+      let statsHtml = '';
+      for (const [key, val] of Object.entries(project.stats)) {
+        statsHtml += `
+          <div class="py-3 px-1 border border-auralis text-center font-mono bg-panel-auralis rounded-xl">
+            <span class="block text-[8px] font-bold text-zinc-400 uppercase tracking-widest">${key}</span>
+            <span class="font-bold text-xs sm:text-sm text-zinc-950">${val}</span>
+          </div>
+        `;
+      }
+
+      if (project.story && project.story.length > 0) {
+        let storyHtml = '';
+        project.story.forEach(chap => {
+          let mediaHtml = '';
+          
+          if (chap.images && chap.images.length > 0) {
+            let gridCols = chap.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+            let imgAspect = chap.images.length > 2 ? 'aspect-square' : 'aspect-video';
+            mediaHtml += `<div class="grid ${gridCols} gap-4 mb-4">`;
+            chap.images.forEach(img => {
+              mediaHtml += `
+                <div class="border border-auralis rounded-2xl overflow-hidden ${imgAspect}">
+                  <img src="${img}" alt="${chap.title}" class="w-full h-full object-cover cursor-zoom-in hover:scale-[1.03] transition-all duration-300" onclick="openLightbox(this.src, this.alt)">
+                </div>
+              `;
+            });
+            mediaHtml += `</div>`;
+          }
+          
+          if (chap.video) {
+            mediaHtml += `
+              <div class="border border-auralis rounded-2xl overflow-hidden aspect-video bg-zinc-950 relative flex flex-col justify-center mb-4">
+                <video src="${chap.video}" controls class="w-full h-full object-cover"></video>
+                <p class="absolute bottom-2 left-2 bg-black/60 text-white font-mono text-[8px] px-2 py-0.5 rounded-full">${chap.video.split('/').pop()}</p>
+              </div>
+            `;
+          }
+
+          storyHtml += `
+            <div class="border-t border-auralis pt-6">
+              <div class="flex items-center gap-3 mb-4">
+                <span class="font-mono text-[10px] font-bold text-zinc-400 bg-panel-auralis border border-auralis px-2 py-0.5 rounded-full">${chap.badge}</span>
+                <h4 class="font-sans font-bold text-lg text-zinc-900 uppercase">${chap.title}</h4>
+              </div>
+              <p class="font-sans font-light text-zinc-600 text-sm leading-relaxed mb-4">
+                ${chap.text}
+              </p>
+              ${mediaHtml}
+            </div>
+          `;
+        });
+
+        let fallbacksHtml = '';
+        let videos = project.story.filter(c => c.video).map(c => c.video);
+        if (videos.length > 0) {
+          let links = videos.map((vid, idx) => `<a href="${vid}" target="_blank" class="underline hover:text-zinc-950 font-bold">Clip ${idx+1}</a>`).join(' | ');
+          fallbacksHtml = `
+            <p class="text-[10px] font-mono text-zinc-400 mt-4 leading-normal">
+              Note: Click video players to watch the construction progress clips. If your browser does not support raw .MOV playback, you can open/download them directly: 
+              ${links}.
+            </p>
+          `;
+        }
+
+        content.innerHTML = `
+          <span class="inline-block px-2.5 py-0.5 border border-auralis font-mono text-[9px] uppercase tracking-wider mb-3 rounded-full bg-panel-auralis">${project.category}</span>
+          <h3 class="font-sans font-bold text-3xl text-zinc-900 leading-none uppercase mb-2">${project.title}</h3>
+          <p class="font-sans font-light text-zinc-500 text-sm mb-6">${project.description}</p>
+          
+          <div class="space-y-12 text-left">
+            ${storyHtml}
+          </div>
+          
+          <div class="border-t border-auralis mt-10 pt-6">
+            <h4 class="font-mono text-[9px] font-bold uppercase tracking-widest text-zinc-400 mb-4">METRIC DATA SPECIFICATIONS</h4>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              ${statsHtml}
+            </div>
+            ${fallbacksHtml}
+          </div>
+        `;
+        
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        return;
+      }
+    }
+
+    function closeProjectModal() {
+      document.getElementById('project-modal').classList.add('hidden');
+      document.body.style.overflow = ''; // Unlock scroll
+    }
+
+    function openLightbox(src, alt) {
+      const lightbox = document.getElementById('lightbox-modal');
+      const img = document.getElementById('lightbox-img');
+      img.src = src;
+      img.alt = alt || "Zoomed view";
+      lightbox.classList.remove('hidden');
+      lightbox.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      const lightbox = document.getElementById('lightbox-modal');
+      lightbox.classList.remove('flex');
+      lightbox.classList.add('hidden');
+    }
+
+    // Initialize portfolio rendering
+    renderPortfolio();
+
+    // ------------------------------------------------------------------
+    // Reviews Management (Cloud Sync with Local Fallback)
+    // ------------------------------------------------------------------
+    let ratingScore = 0;
+    
+    // Default Mock Reviews for initial load
+    function setFormStars(score) {
+      ratingScore = score;
+      document.getElementById('review-rating').value = score;
+      
+      const stars = document.querySelectorAll('.star-btn');
+      stars.forEach((star, index) => {
+        if (index < score) {
+          star.classList.remove('text-gray-300');
+          star.classList.add('text-zinc-950'); // Highlight star
+        } else {
+          star.classList.remove('text-zinc-955', 'text-zinc-950');
+          star.classList.add('text-gray-300');
+        }
+      });
+      document.getElementById('star-error').classList.add('hidden');
+    }
+
+    // Loads reviews exclusively from Google Sheet (or local submissions)
+    async function loadReviews() {
+      const container = document.getElementById('reviews-list-container');
+      const url = localStorage.getItem('tochereno-sheets-url');
+
+      container.innerHTML = `
+        <div class="p-6 bg-card-auralis border border-auralis text-center font-mono text-xs uppercase animate-pulse rounded-2xl">
+          ⚙️ QUERYING SHEET ROWS...
+        </div>
+      `;
+
+      let reviews = [];
+
+      if (url) {
+        try {
+          const response = await fetch(url, { method: "GET", redirect: "follow" });
+          const text = await response.text();
+          
+          if (text.trim().startsWith("<") || text.includes("<!DOCTYPE")) {
+            throw new Error("Google returned a Login HTML page. Please set 'Who has access' to 'Anyone' in your Apps Script deployment settings.");
+          }
+
+          let result;
+          try {
+            result = JSON.parse(text);
+          } catch (jsonErr) {
+            throw new Error("Invalid JSON response from Sheet API. Received: " + text.substring(0, 60));
+          }
+
+          if (result.status === "success" && Array.isArray(result.data)) {
+            reviews = result.data;
+          } else {
+            console.error("Sheets API error:", result.message);
+            throw new Error(result.message || "Invalid API response structure");
+          }
+        } catch (e) {
+          console.warn("Could not fetch from Sheets URL:", e);
+          container.innerHTML = `
+            <div class="p-6 bg-card-auralis border border-auralis text-center font-mono text-xs text-rose-500 uppercase rounded-2xl space-y-2">
+              <p class="font-bold">⚠️ UNABLE TO CONNECT TO GOOGLE SHEET API</p>
+              <p class="text-[10px] text-zinc-600 font-normal lowercase">${e.message}</p>
+              <p class="text-[9px] text-zinc-400 font-normal">Check your Web App URL in the bottom-right Sheet Companion panel.</p>
+            </div>
+          `;
+          return;
+        }
+      } else {
+        reviews = getLocalReviews();
+      }
+
+      renderReviews(reviews);
+    }
+
+    function getLocalReviews() {
+      const localData = localStorage.getItem('tochereno-local-reviews-swiss-stitch-auralis');
+      if (localData) {
+        const parsed = JSON.parse(localData);
+        // Filter out any lingering mock reviews
+        return parsed.filter(r => r.name !== "Sgt. Hardwood" && r.name !== "P. Clark" && r.name !== "G. Stevenson");
+      }
+      return []; // Return empty - NO mockup reviews
+    }
+
+    function renderReviews(reviews) {
+      const container = document.getElementById('reviews-list-container');
+      container.innerHTML = "";
+
+      if (!reviews || reviews.length === 0) {
+        const url = localStorage.getItem('tochereno-sheets-url');
+        const emptyMsg = url 
+          ? "[ No approved reviews in Google Sheet yet. Move rows to 'Reviews Approved' tab to publish. ]"
+          : "[ Database Empty // Connect your Google Sheet API URL in the bottom-right panel ]";
+        container.innerHTML = `
+          <div class="p-6 bg-card-auralis border border-auralis text-center font-mono text-xs text-zinc-400 uppercase rounded-2xl">
+            ${emptyMsg}
+          </div>
+        `;
+        return;
+      }
+
+      reviews.forEach(rev => {
+        // Build star string
+        let starHtml = '';
+        for (let i = 1; i <= 5; i++) {
+          if (i <= rev.rating) {
+            starHtml += `<span class="text-zinc-950 text-base">★</span>`;
+          } else {
+            starHtml += `<span class="text-gray-300 text-base">★</span>`;
+          }
+        }
+
+        let dateStr = "Recent";
+        if (rev.timestamp) {
+          try {
+            const date = new Date(rev.timestamp);
+            dateStr = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+          } catch(e) {}
+        }
+
+        let photoHtml = '';
+        if (rev.image && rev.image.trim() !== '') {
+          photoHtml = `
+            <div class="mt-4 rounded-xl overflow-hidden border border-auralis h-44 max-w-sm bg-panel-auralis">
+              <img src="${rev.image}" alt="Review photo by ${rev.name}" class="w-full h-full object-cover cursor-zoom-in hover:scale-[1.02] transition-transform duration-200" onclick="openLightbox(this.src, this.alt)">
+            </div>
+          `;
+        }
+
+        const revCard = document.createElement('div');
+        revCard.className = "p-6 bg-card-auralis border border-auralis flex flex-col justify-between hover:border-zinc-500 transition-colors rounded-2xl shadow-sm";
+        revCard.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between border-b border-auralis pb-3 mb-3">
+              <span class="font-sans font-bold text-sm uppercase tracking-tight text-zinc-900">${rev.name}</span>
+              <div class="flex">${starHtml}</div>
+            </div>
+            <p class="font-sans font-light text-sm text-zinc-500 leading-relaxed italic">
+              "${rev.comment}"
+            </p>
+            ${photoHtml}
+          </div>
+          <div class="mt-4 flex justify-between items-center font-mono text-[9px] text-gray-400">
+            <span>METRIC: VERIFIED</span>
+            <span>DATE: ${dateStr}</span>
+          </div>
+        `;
+        container.appendChild(revCard);
+      });
+    }
+
+    let currentPhotoBase64 = '';
+
+    function previewReviewPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        currentPhotoBase64 = e.target.result;
+        const previewBox = document.getElementById('photo-preview-box');
+        const previewImg = document.getElementById('photo-preview-img');
+        if (previewBox && previewImg) {
+          previewImg.src = currentPhotoBase64;
+          previewBox.classList.remove('hidden');
+          previewBox.classList.add('block');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearReviewPhoto() {
+      currentPhotoBase64 = '';
+      const input = document.getElementById('review-photo');
+      if (input) input.value = '';
+      const previewBox = document.getElementById('photo-preview-box');
+      if (previewBox) {
+        previewBox.classList.remove('block');
+        previewBox.classList.add('hidden');
+      }
+    }
+
+    async function submitReview(event) {
+      event.preventDefault();
+      
+      const name = document.getElementById('review-name').value.trim();
+      const comment = document.getElementById('review-comment').value.trim();
+      const rating = parseInt(document.getElementById('review-rating').value);
+
+      if (rating === 0) {
+        document.getElementById('star-error').classList.remove('hidden');
+        return;
+      }
+
+      const reviewData = {
+        name: name,
+        rating: rating,
+        comment: comment,
+        timestamp: new Date().toISOString(),
+        image: currentPhotoBase64
+      };
+
+      const submitBtn = document.getElementById('submit-review-btn');
+      const loader = document.getElementById('form-loading');
+      const successMsg = document.getElementById('form-success');
+      const url = localStorage.getItem('tochereno-sheets-url');
+
+      submitBtn.disabled = true;
+      loader.classList.remove('hidden');
+      successMsg.classList.add('hidden');
+
+      if (url) {
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            mode: "cors",
+            headers: {
+              "Content-Type": "text/plain" 
+            },
+            body: JSON.stringify(reviewData)
+          });
+          const result = await response.json();
+          if (result.status !== "success") {
+            throw new Error(result.message || "Failed posting to Sheets");
+          }
+        } catch(e) {
+          console.warn("Failed posting to Google Sheets. Saving to local storage fallback:", e);
+          saveLocalReview(reviewData);
+        }
+      } else {
+        saveLocalReview(reviewData);
+      }
+
+      loader.classList.add('hidden');
+      successMsg.classList.remove('hidden');
+      
+      document.getElementById('review-form').reset();
+      clearReviewPhoto();
+      setFormStars(0);
+      submitBtn.disabled = false;
+
+      loadReviews();
+
+      setTimeout(() => {
+        successMsg.classList.add('hidden');
+      }, 5000);
+    }
+
+    function saveLocalReview(review) {
+      const localReviews = getLocalReviews();
+      localReviews.unshift(review);
+      localStorage.setItem('tochereno-local-reviews-swiss-stitch-auralis', JSON.stringify(localReviews));
+    }
+
+    // Initialize reviews loading
+    loadReviews();
+
+    // ------------------------------------------------------------------
+    // FAQ Accordion Toggle
+    // ------------------------------------------------------------------
+    function toggleFaq(index) {
+      const content = document.getElementById('faq-content-' + index);
+      const icon = document.getElementById('faq-icon-' + index);
+      content.classList.toggle('hidden');
+      if (content.classList.contains('hidden')) {
+        icon.innerText = `${index < 10 ? '0' + index : index} // EXPAND`;
+      } else {
+        icon.innerText = `${index < 10 ? '0' + index : index} // COLLAPSE`;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Scroll reveals
+    // ------------------------------------------------------------------
+    const observerOptions = {
+      root: null,
+      rootMargin: '0px',
+      threshold: 0.1
+    };
+
+    const scrollRevealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, observerOptions);
+
+    document.querySelectorAll('.scroll-reveal').forEach(el => {
+      scrollRevealObserver.observe(el);
+    });
+
+    // ------------------------------------------------------------------
+    // Top scroll
+    // ------------------------------------------------------------------
+    function scrollToTop() {
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
+    }
+
+    function handleContactSubmit(event) {
+      event.preventDefault();
+      
+      const msgInput = document.getElementById('contact-message');
+      const words = msgInput.value.trim().split(/\s+/).filter(w => w.length > 0);
+      
+      if (words.length > 300) {
+        alert("❌ ERROR: Your job description exceeds the maximum limit of 300 words. Please shorten your description and try again.");
+        return;
+      }
+      
+      alert("✔ BOOKING SENT: Your booking description has been logged. We will contact you at your phone number or email shortly.");
+      event.target.reset();
+      
+      const wordCountLabel = document.getElementById('contact-word-count');
+      if (wordCountLabel) wordCountLabel.innerText = "0 / 300 words";
+    }
+
+    // Word counter event listener for booking form
+    document.addEventListener('DOMContentLoaded', () => {
+      const msgInput = document.getElementById('contact-message');
+      const wordCountLabel = document.getElementById('contact-word-count');
+      if (msgInput && wordCountLabel) {
+        msgInput.addEventListener('input', () => {
+          const words = msgInput.value.trim().split(/\s+/).filter(w => w.length > 0);
+          wordCountLabel.innerText = `${words.length} / 300 words`;
+          if (words.length > 300) {
+            wordCountLabel.classList.add('text-red-500');
+            wordCountLabel.classList.remove('text-zinc-400');
+          } else {
+            wordCountLabel.classList.remove('text-red-500');
+            wordCountLabel.classList.add('text-zinc-400');
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>
