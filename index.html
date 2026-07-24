@@ -60,8 +60,8 @@
     </button>
   </div>
 
-  <!-- Floating Sheets Configuration Panel -->
-  <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2 select-none">
+  <!-- Floating Sheets Configuration Panel (Hidden by request) -->
+  <div class="hidden fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2 select-none">
     <div id="sheets-panel" class="hidden flex-col gap-3.5 p-5 bg-card-auralis border border-auralis rounded-2xl max-w-sm text-xs font-mono shadow-lg">
       <div class="font-bold border-b border-auralis pb-2 flex justify-between items-center text-zinc-900">
         <span>[ SHEET COMPANION ]</span>
@@ -730,6 +730,8 @@
     // ------------------------------------------------------------------
     // Google Sheets Config Controller
     // ------------------------------------------------------------------
+    const DEFAULT_SHEETS_URL = "https://script.google.com/macros/s/AKfycbx1ny2CObuDGGI70fLdVlPqsvDnIZkhq2PkDy8cdFROT8nix9mPzKQLHOBTNS0CHS4/exec";
+
     function toggleSheetsPanel() {
       const panel = document.getElementById('sheets-panel');
       panel.classList.toggle('hidden');
@@ -776,7 +778,7 @@
     }
 
     // Initialize sheets URL input and badge status on load
-    const savedSheetsUrl = localStorage.getItem('tochereno-sheets-url');
+    const savedSheetsUrl = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
     if (savedSheetsUrl) {
       document.getElementById('sheets-url-input').value = savedSheetsUrl;
       updateSheetsStatusBadge(savedSheetsUrl);
@@ -1399,7 +1401,7 @@
     // Loads reviews exclusively from Google Sheet (or local submissions)
     async function loadReviews() {
       const container = document.getElementById('reviews-list-container');
-      const url = localStorage.getItem('tochereno-sheets-url');
+      const url = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
 
       container.innerHTML = `
         <div class="p-6 bg-card-auralis border border-auralis text-center font-mono text-xs uppercase animate-pulse rounded-2xl">
@@ -1464,7 +1466,7 @@
       container.innerHTML = "";
 
       if (!reviews || reviews.length === 0) {
-        const url = localStorage.getItem('tochereno-sheets-url');
+        const url = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
         const emptyMsg = url 
           ? "[ No approved reviews in Google Sheet yet. Move rows to 'Reviews Approved' tab to publish. ]"
           : "[ Database Empty // Connect your Google Sheet API URL in the bottom-right panel ]";
@@ -1580,7 +1582,7 @@
       const submitBtn = document.getElementById('submit-review-btn');
       const loader = document.getElementById('form-loading');
       const successMsg = document.getElementById('form-success');
-      const url = localStorage.getItem('tochereno-sheets-url');
+      const url = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
 
       submitBtn.disabled = true;
       loader.classList.remove('hidden');
