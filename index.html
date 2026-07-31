@@ -1722,22 +1722,77 @@
       });
     }
 
-    function handleContactSubmit(event) {
+    async function handleContactSubmit(event) {
       event.preventDefault();
       
-      const msgInput = document.getElementById('contact-message');
-      const words = msgInput.value.trim().split(/\s+/).filter(w => w.length > 0);
+      const nameVal = document.getElementById('contact-name').value.trim();
+      const emailVal = document.getElementById('contact-email').value.trim();
+      const phoneVal = document.getElementById('contact-phone').value.trim();
+      const messageVal = document.getElementById('contact-message').value.trim();
       
+      const words = messageVal.split(/\s+/).filter(w => w.length > 0);
       if (words.length > 300) {
         alert("❌ ERROR: Your job description exceeds the maximum limit of 300 words. Please shorten your description and try again.");
         return;
       }
+
+      const form = event.target;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalText = submitBtn.innerText;
       
-      alert("✔ BOOKING SENT: Your booking description has been logged. We will contact you at your phone number or email shortly.");
-      event.target.reset();
-      
-      const wordCountLabel = document.getElementById('contact-word-count');
-      if (wordCountLabel) wordCountLabel.innerText = "0 / 300 words";
+      submitBtn.disabled = true;
+      submitBtn.innerText = "SENDING...";
+
+      const bookingData = {
+        type: "booking",
+        name: nameVal,
+        email: emailVal,
+        phone: phoneVal,
+        message: messageVal,
+        timestamp: new Date().toISOString()
+      };
+
+      const url = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
+
+      try {
+        if (url) {
+          const response = await fetch(url, {
+            method: "POST",
+            mode: "cors",
+            headers: {
+              "Content-Type": "text/plain"
+            },
+            body: JSON.stringify(bookingData)
+          });
+          const result = await response.json();
+          if (result.status !== "success") {
+            throw new Error(result.message || "Failed to log booking on Sheets.");
+          }
+        } else {
+          const localBookings = JSON.parse(localStorage.getItem('tochereno-local-bookings') || '[]');
+          localBookings.push(bookingData);
+          localStorage.setItem('tochereno-local-bookings', JSON.stringify(localBookings));
+        }
+        
+        alert("✔ DONE");
+        form.reset();
+        const wordCountLabel = document.getElementById('contact-word-count');
+        if (wordCountLabel) wordCountLabel.innerText = "0 / 300 words";
+      } catch (error) {
+        console.error("Booking transmission error:", error);
+        alert("⚠️ WARNING: Could not connect to database. Your booking has been saved locally. We will process it as soon as possible.");
+        
+        const localBookings = JSON.parse(localStorage.getItem('tochereno-local-bookings') || '[]');
+        localBookings.push(bookingData);
+        localStorage.setItem('tochereno-local-bookings', JSON.stringify(localBookings));
+        
+        form.reset();
+        const wordCountLabel = document.getElementById('contact-word-count');
+        if (wordCountLabel) wordCountLabel.innerText = "0 / 300 words";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerText = originalText;
+      }
     }
 
     // Word counter event listener for booking form
