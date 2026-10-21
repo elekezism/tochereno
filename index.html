@@ -881,7 +881,7 @@
         catSlug: 'residential',
         label: 'RES-02',
         cardDescription: 'Solar-powered motorized patio shades with smart home voice control (Alexa, Google, Siri), phone & remote operation, and wind resistance.',
-        stats: { 'Power': 'Solar Charged', 'Control': 'Voice & App', 'Ecosystem': 'Smart Home', 'Feature': 'Wind Resistant' },
+        stats: { 'Duration': '2 Days', 'Power': 'Solar Charged', 'Control': 'Voice & App', 'Feature': 'Wind Resistant' },
         description: 'Custom installation of heavy-duty, solar-powered motorized outdoor shades across an elevated deck patio. Engineered for all-weather sun and wind resistance, seamlessly integrated with smart home hubs including Amazon Alexa, Google Assistant, Apple Siri, and mobile phone or RF remote control.',
         imageSrc: 'Tochereno/motorized shades/shades_wide_patio.jpg',
         story: [
@@ -1363,7 +1363,7 @@
               </p>
             </div>
             <div class="mt-6 pt-4 border-t border-auralis flex justify-between items-center font-mono text-[9px]">
-              <span class="text-zinc-400">DURATION: ${project.stats.Duration.toUpperCase()}</span>
+              <span class="text-zinc-400">DURATION: ${(project.stats && (project.stats.Duration || project.stats.duration) ? (project.stats.Duration || project.stats.duration) : 'Active').toUpperCase()}</span>
               <span class="text-zinc-900 font-bold underline">STORY DIARY</span>
             </div>
           </div>
