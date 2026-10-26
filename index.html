@@ -38,6 +38,10 @@
         <a href="#projects" onclick="toggleNavShortcutPanel()" class="w-full py-1.5 px-3 rounded-full hover:bg-zinc-900 hover:text-white transition-all text-xs font-semibold text-zinc-600 flex items-center gap-2">
           <span>📂</span> Portfolio
         </a>
+        <a href="/shedbuilding" class="w-full py-1.5 px-3 rounded-full bg-amber-50 hover:bg-amber-500 hover:text-zinc-950 transition-all text-xs font-bold text-amber-900 flex items-center justify-between">
+          <span class="flex items-center gap-2"><span>🏡</span> 3D Shed Studio</span>
+          <span class="text-[9px] font-mono">NEW</span>
+        </a>
         <a href="#reviews" onclick="toggleNavShortcutPanel()" class="w-full py-1.5 px-3 rounded-full hover:bg-zinc-900 hover:text-white transition-all text-xs font-semibold text-zinc-600 flex items-center gap-2">
           <span>⭐</span> Reviews
         </a>
@@ -104,6 +108,11 @@
       <nav class="hidden md:flex items-center gap-8 font-sans text-sm font-medium tracking-tight text-zinc-500">
         <a href="#services" class="hover:text-zinc-900 transition-colors">Services</a>
         <a href="#projects" class="hover:text-zinc-900 transition-colors">Portfolio</a>
+        <a href="/shedbuilding" class="flex items-center gap-1.5 text-amber-600 hover:text-amber-500 font-semibold transition-colors">
+          <span class="text-xs">🏡</span>
+          <span>3D Shed Studio</span>
+          <span class="text-[9px] font-mono px-1.5 py-0.2 bg-amber-100 text-amber-800 rounded-full font-bold">NEW</span>
+        </a>
         <a href="#reviews" class="hover:text-zinc-900 transition-colors">Reviews</a>
         <a href="#contact" class="hover:text-zinc-900 transition-colors">Contact</a>
       </nav>
@@ -130,8 +139,12 @@
       <div class="flex flex-col gap-6 font-sans font-semibold text-3xl uppercase tracking-tighter mt-12 text-zinc-900">
         <a href="#services" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">01 // SERVICES</a>
         <a href="#projects" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">02 // PROJECTS</a>
-        <a href="#reviews" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">03 // TESTIMONIALS</a>
-        <a href="#contact" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">04 // DISPATCH</a>
+        <a href="/shedbuilding" class="text-amber-600 hover:text-amber-500 transition-colors flex items-center justify-between">
+          <span>03 // 3D SHED STUDIO</span>
+          <span class="text-xs font-mono bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">CUSTOMIZE 3D ↗</span>
+        </a>
+        <a href="#reviews" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">04 // TESTIMONIALS</a>
+        <a href="#contact" onclick="toggleMobileMenu()" class="hover:text-zinc-500 transition-colors">05 // DISPATCH</a>
       </div>
       <div class="mt-auto pt-8 border-t border-auralis flex flex-col gap-4">
         <p class="font-mono text-[9px] text-zinc-400">AI-DRIVEN TRADES INFRASTRUCTURE</p>
@@ -1448,10 +1461,31 @@
           `;
         }
 
+        let customizerBanner = '';
+        if (projectId === 'modern-studio-shed') {
+          customizerBanner = `
+            <div class="my-6 p-4 rounded-2xl bg-amber-50 border border-amber-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+              <div class="flex items-center gap-3">
+                <span class="text-3xl">🏡</span>
+                <div>
+                  <span class="font-mono text-[9px] font-bold text-amber-800 uppercase tracking-wider block">INTERACTIVE 3D CONFIGURATOR</span>
+                  <h4 class="font-bold text-sm sm:text-base text-zinc-950">Customize Your Own Studio Shed</h4>
+                  <p class="text-xs text-zinc-600 mt-0.5">Explore 3D sizes, board & batten paint, interior finish, power, side windows, cedar decks & ramps with instant quotes.</p>
+                </div>
+              </div>
+              <a href="/shedbuilding" class="shrink-0 px-4 py-2.5 bg-zinc-950 text-white hover:bg-zinc-800 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-all">
+                <span>Open 3D Studio</span>
+                <span class="material-symbols-outlined text-sm">arrow_forward</span>
+              </a>
+            </div>
+          `;
+        }
+
         content.innerHTML = `
           <span class="inline-block px-2.5 py-0.5 border border-auralis font-mono text-[9px] uppercase tracking-wider mb-3 rounded-full bg-panel-auralis">${project.category}</span>
           <h3 class="font-sans font-bold text-3xl text-zinc-900 leading-none uppercase mb-2">${project.title}</h3>
-          <p class="font-sans font-light text-zinc-500 text-sm mb-6">${project.description}</p>
+          <p class="font-sans font-light text-zinc-500 text-sm mb-4">${project.description}</p>
+          ${customizerBanner}
           
           <div class="space-y-12 text-left">
             ${storyHtml}

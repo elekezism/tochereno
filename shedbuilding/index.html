@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Custom Studio Shed 3D Configurator | TOCHE Reno</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="Design and customize your modern backyard studio shed with TOCHE Reno's interactive 3D configurator. Choose dimensions, board & batten paint, interior drywall or luxury finish, power packages, side windows, cedar decks, and ramps with instant pricing.">
+  <meta name="keywords" content="custom shed builder, 3D shed configurator, studio shed, backyard office, board and batten shed, modern shed WA, TOCHE Reno shed">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+
+  <!-- Compiled Tailwind CSS & Base Styles -->
+  <link href="/style.css" rel="stylesheet">
+
+  <!-- Three.js & OrbitControls with CDN fallback -->
+  <script src="/shedbuilding/js/three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="/js/three.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+    }
+  </script>
+  <script src="/shedbuilding/js/OrbitControls.js"></script>
+  <script>
+    if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
+      document.write('<script src="/js/OrbitControls.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>');
+    }
+  </script>
+
+  <style>
+    /* Custom UI Accents for 3D Configurator */
+    .viewport-container {
+      position: relative;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.03);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.07);
+    }
+    .glass-pill-dark {
+      background: rgba(18, 18, 20, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+    .option-card {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .option-card:hover {
+      transform: translateY(-2px);
+    }
+    .option-card.active {
+      border-color: #18181b;
+      background-color: #ffffff;
+      box-shadow: 0 0 0 2px #18181b;
+    }
+    .color-swatch.active {
+      box-shadow: 0 0 0 3px #18181b;
+      transform: scale(1.08);
+    }
+    /* Pulse for lighting toggle */
+    @keyframes subtlePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .pulse-amber {
+      animation: subtlePulse 2.5s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-sans bg-[#F7F7F5] text-zinc-900 selection:bg-zinc-900 selection:text-white">
+
+  <!-- Header Navigation -->
+  <header class="sticky top-0 w-full z-40 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md transition-all">
+    <div class="max-w-[1560px] mx-auto px-4 sm:px-8 flex justify-between items-center h-[70px]">
+      
+      <!-- Brand Logo & Back to Home -->
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2 group" title="Return to TOCHE Reno Home">
+          <img src="/Tochereno/logo/IMG_4091_trans.png" alt="TOCHE Reno Logo" class="w-8 h-8 object-contain transition-transform group-hover:scale-105">
+          <div class="flex flex-col">
+            <span class="font-sans font-bold text-lg sm:text-xl tracking-tight uppercase text-zinc-900 leading-tight">TOCHE Reno</span>
+            <span class="font-mono text-[9px] uppercase tracking-widest text-zinc-500">Precision Construction</span>
+          </div>
+        </a>
+        <span class="hidden md:inline-block text-zinc-300">|</span>
+        <div class="hidden md:flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200/80 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+          <span class="font-mono text-[10px] font-bold text-amber-900 uppercase tracking-wider">3D Shed Studio</span>
+        </div>
+      </div>
+
+      <!-- Quick Nav & Actions -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <a href="/#projects" class="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition-colors">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Portfolio</span>
+        </a>
+        <a href="tel:12534006523" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-zinc-200 text-xs font-bold text-zinc-800 hover:bg-zinc-100 transition-all">
+          <span class="material-symbols-outlined text-[15px] text-emerald-600">call</span>
+          <span>(253) 400-6523</span>
+        </a>
+        <button onclick="openQuoteModal()" class="px-4 py-2 bg-zinc-900 text-white hover:bg-zinc-800 rounded-full text-xs font-bold uppercase tracking-wider transition-all shadow-sm active:scale-95 flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-outlined text-[15px]">request_quote</span>
+          <span>Lock In Quote</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Configurator Section: Full-Width 3D Canvas + Options Panel -->
+  <main class="flex-grow flex flex-col">
+    
+    <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 flex-grow flex flex-col">
+      
+      <!-- Top Title & Subtitle Banner -->
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-[10px] font-bold tracking-widest uppercase text-amber-600 bg-amber-100/70 px-2 py-0.5 rounded">CUSTOM ARCHITECTURAL BUILDER</span>
+            <span class="font-mono text-[10px] text-zinc-400">MODEL // MODERN STUDIO SHED</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-zinc-950 mt-0.5">
+            Design Your Custom Backyard Studio Shed
+          </h1>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-mono text-zinc-500">
+          <span class="inline-flex items-center gap-1 bg-white border border-zinc-200 px-2.5 py-1 rounded-full shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Real-Time 3D Rendering</span>
+          </span>
+          <button onclick="resetDefaults()" class="hover:text-zinc-950 underline cursor-pointer text-[11px]">Reset Defaults</button>
+        </div>
+      </div>
+
+      <!-- Configurator Grid: 3D Viewport on Left/Top, Controls on Right/Bottom -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-grow items-stretch">
+        
+        <!-- 3D VIEWPORT CONTAINER (Lg: 7 cols) -->
+        <div class="lg:col-span-7 flex flex-col min-h-[480px] lg:min-h-[640px] relative rounded-2xl overflow-hidden border border-zinc-300/80 bg-linear-to-b from-zinc-900 to-zinc-950 shadow-md">
+          
+          <!-- WebGL Three.js Canvas Container -->
+          <div id="three-viewport" class="viewport-container w-full h-full flex-grow relative cursor-grab active:cursor-grabbing">
+            <!-- Loading indicator -->
+            <div id="canvas-loader" class="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 text-white z-20 transition-opacity duration-500">
+              <div class="w-10 h-10 border-3 border-zinc-700 border-t-amber-500 rounded-full animate-spin mb-3"></div>
+              <span class="font-mono text-xs uppercase tracking-widest text-zinc-400">Loading 3D Studio Engine...</span>
+            </div>
+          </div>
+
+          <!-- FLOATING TOP OVERLAY: Camera Presets (Automotive Style) -->
+          <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            
+            <!-- Camera View Presets -->
+            <div class="glass-pill-dark px-2 py-1.5 rounded-full flex items-center gap-1 pointer-events-auto shadow-lg overflow-x-auto max-w-full">
+              <span class="font-mono text-[9px] uppercase tracking-wider text-zinc-400 px-2 hidden sm:inline">Camera:</span>
+              <button onclick="setCameraView('exterior')" id="cam-btn-exterior" class="px-2.5 py-1 rounded-full text-[11px] font-bold text-white bg-zinc-800 hover:bg-zinc-700 transition-all cursor-pointer flex items-center gap-1 shadow-xs">
+                <span>🚗</span> <span>Exterior 360°</span>
+              </button>
+              <button onclick="setCameraView('side')" id="cam-btn-side" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
+                <span>🪟</span> <span>Side Wall</span>
+              </button>
+              <button onclick="setCameraView('entrance')" id="cam-btn-entrance" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
+                <span>🚪</span> <span>Deck & Door</span>
+              </button>
+              <button onclick="setCameraView('interior')" id="cam-btn-interior" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
+                <span>🛋️</span> <span>Inside View</span>
+              </button>
+              <button onclick="setCameraView('aerial')" id="cam-btn-aerial" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
+                <span>📐</span> <span>Overhead</span>
+              </button>
+            </div>
+
+            <!-- Lighting Environment Preset Toggle -->
+            <div class="glass-pill-dark px-2 py-1.5 rounded-full flex items-center gap-1 pointer-events-auto shadow-lg">
+              <button onclick="setEnvironment('day')" id="env-btn-day" class="p-1.5 rounded-full text-amber-400 bg-zinc-800 hover:bg-zinc-700 transition-all cursor-pointer" title="Daylight Clear Sky">
+                <span class="material-symbols-outlined text-[16px]">sunny</span>
+              </button>
+              <button onclick="setEnvironment('sunset')" id="env-btn-sunset" class="p-1.5 rounded-full text-zinc-400 hover:text-amber-400 hover:bg-zinc-800 transition-all cursor-pointer" title="Golden Hour Sunset">
+                <span class="material-symbols-outlined text-[16px]">wb_twilight</span>
+              </button>
+              <button onclick="setEnvironment('night')" id="env-btn-night" class="p-1.5 rounded-full text-zinc-400 hover:text-indigo-300 hover:bg-zinc-800 transition-all cursor-pointer" title="Night Studio Glow">
+                <span class="material-symbols-outlined text-[16px]">bedtime</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- FLOATING BOTTOM OVERLAY: Quick Action Controls & Real-Time Footprint -->
+          <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+            
+            <!-- Live Model Spec Badge -->
+            <div class="glass-pill-dark px-3.5 py-2 rounded-xl text-left pointer-events-auto border border-white/10 shadow-lg">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="badge-size-title" class="font-mono text-xs font-bold text-white uppercase tracking-tight">8' x 16' Studio (128 sq ft)</span>
+              </div>
+              <div class="flex items-center gap-2 text-[10px] font-mono text-zinc-400 mt-0.5">
+                <span id="badge-interior-status">Exterior Shell</span>
+                <span>•</span>
+                <span id="badge-power-status">No Power</span>
+                <span>•</span>
+                <span id="badge-deck-status">No Deck</span>
+              </div>
+            </div>
+
+            <!-- Action Controls: Turntable, Light Switch, Snapshot -->
+            <div class="flex items-center gap-1.5 glass-pill-dark p-1.5 rounded-full pointer-events-auto shadow-lg">
+              <!-- Light switch -->
+              <button onclick="toggleLights()" id="btn-toggle-lights" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-amber-300 hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1" title="Toggle Interior & Sconce Lights">
+                <span class="material-symbols-outlined text-[15px] text-amber-400">lightbulb</span>
+                <span class="hidden sm:inline" id="lights-label">Lights: ON</span>
+              </button>
+
+              <!-- Turntable rotate -->
+              <button onclick="toggleTurntable()" id="btn-toggle-turntable" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1" title="Auto-Rotate Showcase">
+                <span class="material-symbols-outlined text-[15px]">sync</span>
+                <span class="hidden sm:inline">360° Rotate</span>
+              </button>
+
+              <!-- Snapshot PNG -->
+              <button onclick="captureScreenshot()" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1" title="Download High-Res 3D Image">
+                <span class="material-symbols-outlined text-[15px]">photo_camera</span>
+                <span class="hidden sm:inline">Snapshot</span>
+              </button>
+
+              <!-- Reset Camera -->
+              <button onclick="resetCamera()" class="p-1 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer" title="Reset Camera">
+                <span class="material-symbols-outlined text-[15px]">restart_alt</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interaction Hint Overlay -->
+          <div class="absolute top-16 left-3 pointer-events-none text-[10px] font-mono text-zinc-400 bg-black/40 backdrop-blur-sm px-2 py-1 rounded border border-white/5 hidden md:block">
+            <span>🖱️ Drag to orbit • Scroll to zoom • Right-click to pan</span>
+          </div>
+
+        </div>
+
+        <!-- CUSTOMIZATION CONTROLS PANEL (Lg: 5 cols) -->
+        <div class="lg:col-span-5 flex flex-col bg-white rounded-2xl border border-zinc-200/90 shadow-sm overflow-hidden">
+          
+          <!-- Sticky Header inside Controls Panel -->
+          <div class="p-4 sm:p-5 border-b border-zinc-100 bg-zinc-50/70 flex justify-between items-center">
+            <div>
+              <span class="font-mono text-[9px] font-bold text-zinc-400 uppercase tracking-widest block">STEP-BY-STEP CUSTOMIZER</span>
+              <h2 class="text-base sm:text-lg font-bold text-zinc-900 tracking-tight">Configure Your Specifications</h2>
+            </div>
+            <div class="text-right">
+              <span class="font-mono text-[9px] uppercase tracking-wider text-zinc-500 block">ESTIMATED TOTAL</span>
+              <span id="sidebar-price-display" class="font-sans font-extrabold text-xl sm:text-2xl text-zinc-950 tracking-tight">$12,800</span>
+            </div>
+          </div>
+
+          <!-- Scrollable Options Area -->
+          <div class="custom-scroll p-4 sm:p-6 overflow-y-auto max-h-[580px] lg:max-h-[660px] space-y-6">
+
+            <!-- 1. SHED SIZE & DIMENSIONS -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">1</span>
+                  <span>Footprint Size & Dimensions</span>
+                </label>
+                <span class="font-mono text-[10px] text-zinc-500" id="size-sqft-label">128 sq ft • Permit-Free*</span>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Choose the foundation dimensions. Under 200 sq ft is permit-exempt in most Washington state and King/Pierce County jurisdictions.
+              </p>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                <!-- 8x12 -->
+                <button type="button" onclick="selectOption('size', '8x12')" data-category="size" data-value="8x12" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">8' x 12'</div>
+                  <div class="font-mono text-[10px] text-zinc-500">96 sq ft</div>
+                  <div class="font-semibold text-[11px] text-zinc-900 mt-1">$10,400</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">Compact Office</div>
+                </button>
+
+                <!-- 8x16 (DEFAULT) -->
+                <button type="button" onclick="selectOption('size', '8x16')" data-category="size" data-value="8x16" class="option-card active p-3 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900">
+                  <span class="absolute -top-2 right-2 bg-amber-500 text-zinc-950 font-mono text-[8px] font-extrabold px-1.5 py-0.2 rounded-full uppercase">DEFAULT</span>
+                  <div class="font-bold text-xs text-zinc-900">8' x 16'</div>
+                  <div class="font-mono text-[10px] text-zinc-500">128 sq ft</div>
+                  <div class="font-semibold text-[11px] text-zinc-900 mt-1">$12,800</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">Modern Studio</div>
+                </button>
+
+                <!-- 10x16 -->
+                <button type="button" onclick="selectOption('size', '10x16')" data-category="size" data-value="10x16" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">10' x 16'</div>
+                  <div class="font-mono text-[10px] text-zinc-500">160 sq ft</div>
+                  <div class="font-semibold text-[11px] text-zinc-900 mt-1">$15,600</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">Executive Suite</div>
+                </button>
+
+                <!-- 10x20 -->
+                <button type="button" onclick="selectOption('size', '10x20')" data-category="size" data-value="10x20" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">10' x 20'</div>
+                  <div class="font-mono text-[10px] text-zinc-500">200 sq ft</div>
+                  <div class="font-semibold text-[11px] text-zinc-900 mt-1">$18,800</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">Deluxe Lounge</div>
+                </button>
+
+                <!-- 12x20 -->
+                <button type="button" onclick="selectOption('size', '12x20')" data-category="size" data-value="12x20" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">12' x 20'</div>
+                  <div class="font-mono text-[10px] text-zinc-500">240 sq ft</div>
+                  <div class="font-semibold text-[11px] text-zinc-900 mt-1">$22,500</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">Backyard ADU</div>
+                </button>
+
+                <!-- 12x24 -->
+                <button type="button" onclick="selectOption('size', '12x24')" data-category="size" data-value="12x24" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">12' x 24'</div>
+                  <div class="font-mono text-[10px] text-zinc-500">288 sq ft</div>
+                  <div class="font-semibold text-[11px] text-zinc-900 mt-1">$26,800</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">Master Studio</div>
+                </button>
+              </div>
+            </section>
+
+            <hr class="border-zinc-200">
+
+            <!-- 2. OUTSIDE PAINT & SIDING FINISH -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">2</span>
+                  <span>Outside Paint & Siding Finish</span>
+                </label>
+                <span class="font-mono text-[10px] text-amber-700 font-semibold" id="paint-name-label">Midnight Charcoal</span>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Vertical Board & Batten architectural siding inspired by TOCHE Reno's signature studio build.
+              </p>
+
+              <!-- Color Palette Swatches -->
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
+                <!-- Charcoal (Default) -->
+                <button type="button" onclick="selectOption('paint', 'charcoal')" data-category="paint" data-value="charcoal" class="color-swatch active flex flex-col items-center p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-all cursor-pointer text-center">
+                  <span class="w-7 h-7 rounded-full shadow-inner border border-black/20 mb-1.5" style="background-color: #222326;"></span>
+                  <span class="font-bold text-[10px] text-zinc-900 leading-tight">Charcoal</span>
+                  <span class="font-mono text-[8px] text-zinc-400">Included</span>
+                </button>
+
+                <!-- Crisp White -->
+                <button type="button" onclick="selectOption('paint', 'white')" data-category="paint" data-value="white" class="color-swatch flex flex-col items-center p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-all cursor-pointer text-center">
+                  <span class="w-7 h-7 rounded-full shadow-inner border border-zinc-300 mb-1.5" style="background-color: #f4f4f5;"></span>
+                  <span class="font-bold text-[10px] text-zinc-900 leading-tight">Studio White</span>
+                  <span class="font-mono text-[8px] text-zinc-400">Included</span>
+                </button>
+
+                <!-- Natural Cedar -->
+                <button type="button" onclick="selectOption('paint', 'cedar')" data-category="paint" data-value="cedar" class="color-swatch flex flex-col items-center p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-all cursor-pointer text-center">
+                  <span class="w-7 h-7 rounded-full shadow-inner border border-amber-900/30 mb-1.5" style="background-color: #a86539;"></span>
+                  <span class="font-bold text-[10px] text-zinc-900 leading-tight">Cedar Wood</span>
+                  <span class="font-mono text-[8px] text-amber-700">+$850</span>
+                </button>
+
+                <!-- Sage Green -->
+                <button type="button" onclick="selectOption('paint', 'sage')" data-category="paint" data-value="sage" class="color-swatch flex flex-col items-center p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-all cursor-pointer text-center">
+                  <span class="w-7 h-7 rounded-full shadow-inner border border-emerald-900/30 mb-1.5" style="background-color: #556353;"></span>
+                  <span class="font-bold text-[10px] text-zinc-900 leading-tight">Coastal Sage</span>
+                  <span class="font-mono text-[8px] text-zinc-600">+$250</span>
+                </button>
+
+                <!-- Industrial Navy -->
+                <button type="button" onclick="selectOption('paint', 'navy')" data-category="paint" data-value="navy" class="color-swatch flex flex-col items-center p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-all cursor-pointer text-center">
+                  <span class="w-7 h-7 rounded-full shadow-inner border border-blue-900/30 mb-1.5" style="background-color: #1e2d3d;"></span>
+                  <span class="font-bold text-[10px] text-zinc-900 leading-tight">Navy Blue</span>
+                  <span class="font-mono text-[8px] text-zinc-600">+$250</span>
+                </button>
+
+                <!-- Slate Grey -->
+                <button type="button" onclick="selectOption('paint', 'grey')" data-category="paint" data-value="grey" class="color-swatch flex flex-col items-center p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 transition-all cursor-pointer text-center">
+                  <span class="w-7 h-7 rounded-full shadow-inner border border-zinc-500/30 mb-1.5" style="background-color: #474e54;"></span>
+                  <span class="font-bold text-[10px] text-zinc-900 leading-tight">Slate Grey</span>
+                  <span class="font-mono text-[8px] text-zinc-400">Included</span>
+                </button>
+              </div>
+            </section>
+
+            <hr class="border-zinc-200">
+
+            <!-- 3. FINISH INSIDE -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">3</span>
+                  <span>Finish Inside (Interior Buildout)</span>
+                </label>
+                <button type="button" onclick="setCameraView('interior')" class="text-[10px] font-mono text-zinc-500 hover:text-zinc-900 underline flex items-center gap-1">
+                  <span>Look Inside 👁️</span>
+                </button>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Choose the interior delivery status. The default is exterior shell only with exposed 2x4 framing.
+              </p>
+
+              <div class="space-y-2 pt-1">
+                <!-- Shell Only (DEFAULT) -->
+                <button type="button" onclick="selectOption('interior', 'shell')" data-category="interior" data-value="shell" class="option-card active w-full p-3.5 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900 flex justify-between items-start gap-3">
+                  <div class="flex-grow">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">Exterior Shell Only</span>
+                      <span class="bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-500 mt-1 leading-snug">
+                      Exposed structural 2x4 framing studs on 16" centers, exposed sloping roof rafters, and structural OSB subfloor. Ready for DIY finishing or pure storage.
+                    </p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-mono font-bold text-xs text-zinc-900">INCLUDED</span>
+                  </div>
+                </button>
+
+                <!-- Insulated & Drywall Ready -->
+                <button type="button" onclick="selectOption('interior', 'drywall')" data-category="interior" data-value="drywall" class="option-card w-full p-3.5 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-start gap-3">
+                  <div class="flex-grow">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">Insulated & Drywalled</span>
+                      <span class="bg-blue-100 text-blue-900 font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">POPULAR</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-500 mt-1 leading-snug">
+                      R-13 wall / R-21 ceiling fiberglass batt insulation with vapor barrier, hung and taped 5/8" drywall, primed & painted smooth Alabaster white with 4" modern baseboards.
+                    </p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-mono font-bold text-xs text-zinc-900">+$3,200</span>
+                  </div>
+                </button>
+
+                <!-- Full Luxury Studio -->
+                <button type="button" onclick="selectOption('interior', 'luxury')" data-category="interior" data-value="luxury" class="option-card w-full p-3.5 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-start gap-3">
+                  <div class="flex-grow">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">Full Luxury Studio Finish</span>
+                      <span class="bg-amber-100 text-amber-900 font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">SIGNATURE</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-500 mt-1 leading-snug">
+                      Complete turnkey living space: Painted drywall, premium European oak luxury vinyl plank flooring, custom vertical cedar slat accent wall & ceiling detailing, and matte black trim.
+                    </p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-mono font-bold text-xs text-zinc-900">+$6,500</span>
+                  </div>
+                </button>
+              </div>
+            </section>
+
+            <hr class="border-zinc-200">
+
+            <!-- 4. POWER HOOK UP -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">4</span>
+                  <span>Power Hook Up (Electrical & Lighting)</span>
+                </label>
+                <span class="font-mono text-[10px] text-amber-700" id="power-summary-label">No Power (Unwired)</span>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Add certified electrical wiring, interior quad outlets, exterior disconnect box, and warm recessed LED ceiling lighting.
+              </p>
+
+              <div class="space-y-2 pt-1">
+                <!-- No Power (DEFAULT) -->
+                <button type="button" onclick="selectOption('power', 'none')" data-category="power" data-value="none" class="option-card active w-full p-3 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900 flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">No Power (Unwired Shell)</span>
+                      <span class="bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">Unwired structure ready for off-grid battery or future connection</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">INCLUDED</span>
+                </button>
+
+                <!-- Standard 15A Power -->
+                <button type="button" onclick="selectOption('power', 'basic15')" data-category="power" data-value="basic15" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">Standard 15A Power Package</span>
+                      <span class="material-symbols-outlined text-amber-500 text-[16px]">bolt</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">4 interior quad duplex outlets, 1 exterior GFCI, wall switch, 4 recessed 3000K LED pot lights</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$1,450</span>
+                </button>
+
+                <!-- 30A/50A Pro Studio & Mini-Split Ready -->
+                <button type="button" onclick="selectOption('power', 'pro30')" data-category="power" data-value="pro30" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">30A/50A Pro Studio & Mini-Split Ready</span>
+                      <span class="material-symbols-outlined text-amber-500 text-[16px]">mode_fan</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">Exterior subpanel disconnect, 6 outlets, dedicated 20A circuit, heat pump prep & compressor exterior unit</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$3,400</span>
+                </button>
+              </div>
+            </section>
+
+            <hr class="border-zinc-200">
+
+            <!-- 5. ADD WINDOWS TO THE SIDE -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">5</span>
+                  <span>Side Windows & Glazing</span>
+                </label>
+                <button type="button" onclick="setCameraView('side')" class="text-[10px] font-mono text-zinc-500 hover:text-zinc-900 underline flex items-center gap-1">
+                  <span>View Side Wall 🪟</span>
+                </button>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Default includes 1 oversized upper clerestory transom window band across the high front roofline plus glass French doors. Add side windows for natural cross-ventilation.
+              </p>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <!-- 1 window (DEFAULT) -->
+                <button type="button" onclick="selectOption('windows', '1window')" data-category="windows" data-value="1window" class="option-card active p-3 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900">
+                  <span class="absolute -top-2 right-2 bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
+                  <div class="font-bold text-xs text-zinc-900">1 Window (Default)</div>
+                  <p class="text-[10px] text-zinc-500 mt-1">Clerestory front transom glass + glass French doors</p>
+                  <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">INCLUDED</div>
+                </button>
+
+                <!-- +1 Side Picture Window -->
+                <button type="button" onclick="selectOption('windows', 'plus1')" data-category="windows" data-value="plus1" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">+1 Side Picture Window</div>
+                  <p class="text-[10px] text-zinc-500 mt-1">36"x48" Low-E black-framed architectural window on side</p>
+                  <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">+$750</div>
+                </button>
+
+                <!-- +2 Side Casement Windows -->
+                <button type="button" onclick="selectOption('windows', 'plus2')" data-category="windows" data-value="plus2" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">+2 Side Windows</div>
+                  <p class="text-[10px] text-zinc-500 mt-1">Dual side windows for cross-breeze and balanced lighting</p>
+                  <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">+$1,400</div>
+                </button>
+
+                <!-- +3 Panoramic Windows -->
+                <button type="button" onclick="selectOption('windows', 'plus3')" data-category="windows" data-value="plus3" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
+                  <div class="font-bold text-xs text-zinc-900">+3 Panoramic Windows</div>
+                  <p class="text-[10px] text-zinc-500 mt-1">Full daylight wrap-around window arrangement</p>
+                  <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">+$1,950</div>
+                </button>
+              </div>
+            </section>
+
+            <hr class="border-zinc-200">
+
+            <!-- 6. ADD DECK -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">6</span>
+                  <span>Add Western Red Cedar Deck</span>
+                </label>
+                <button type="button" onclick="setCameraView('entrance')" class="text-[10px] font-mono text-zinc-500 hover:text-zinc-900 underline flex items-center gap-1">
+                  <span>View Porch 🚪</span>
+                </button>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Add an authentic custom Western Red Cedar deck with perimeter fascia trim and wide bullnose steps.
+              </p>
+
+              <div class="space-y-2 pt-1">
+                <!-- No Deck (DEFAULT) -->
+                <button type="button" onclick="selectOption('deck', 'none')" data-category="deck" data-value="none" class="option-card active w-full p-3 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900 flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">No Deck (Ground Entry)</span>
+                      <span class="bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">Standard flush door threshold with architectural ground stepping pavers</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">INCLUDED</span>
+                </button>
+
+                <!-- 4' x 8' Front Entry Porch -->
+                <button type="button" onclick="selectOption('deck', 'porch4')" data-category="deck" data-value="porch4" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="font-bold text-xs text-zinc-900">4' x 8' Front Entry Cedar Porch</div>
+                    <span class="text-[11px] text-zinc-500">Western Red Cedar planks, perimeter fascia trim skirt, and 2 wide steps</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$1,650</span>
+                </button>
+
+                <!-- 6' x 16' Full-Width Studio Deck -->
+                <button type="button" onclick="selectOption('deck', 'full6')" data-category="deck" data-value="full6" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">6' x 16' Full-Width Studio Deck</span>
+                      <span class="bg-amber-100 text-amber-900 font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">FAVORITE</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">Spans the entire 16ft front facade for indoor-outdoor lounge living</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$3,400</span>
+                </button>
+
+                <!-- 8' x 20' Extended Lounge Deck -->
+                <button type="button" onclick="selectOption('deck', 'lounge8')" data-category="deck" data-value="lounge8" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="font-bold text-xs text-zinc-900">8' x 20' Extended Lounge Deck</div>
+                    <span class="text-[11px] text-zinc-500">Expansive entertaining platform with multi-tier side steps and furniture space</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$5,200</span>
+                </button>
+              </div>
+            </section>
+
+            <hr class="border-zinc-200">
+
+            <!-- 7. ADD RAMP -->
+            <section class="space-y-2.5">
+              <div class="flex justify-between items-center">
+                <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">7</span>
+                  <span>Add Heavy-Duty Ramp</span>
+                </label>
+                <span class="font-mono text-[10px] text-zinc-500" id="ramp-summary-label">No Ramp</span>
+              </div>
+              <p class="text-xs text-zinc-500 leading-relaxed">
+                Add an inclined ramp to easily roll in lawnmowers, motorcycles, creative gear, or wheelchairs.
+              </p>
+
+              <div class="space-y-2 pt-1">
+                <!-- No Ramp (DEFAULT) -->
+                <button type="button" onclick="selectOption('ramp', 'none')" data-category="ramp" data-value="none" class="option-card active w-full p-3 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900 flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">No Ramp</span>
+                      <span class="bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">Standard step or grade entrance</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">INCLUDED</span>
+                </button>
+
+                <!-- Heavy-Duty Equipment Ramp -->
+                <button type="button" onclick="selectOption('ramp', 'heavy')" data-category="ramp" data-value="heavy" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">Heavy-Duty Equipment Ramp</span>
+                      <span class="material-symbols-outlined text-zinc-700 text-[16px]">precision_manufacturing</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">5ft heavy pressure-treated ramp with non-slip traction cleats (1,500 lb rated)</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$650</span>
+                </button>
+
+                <!-- Low-Incline Accessible Ramp -->
+                <button type="button" onclick="selectOption('ramp', 'ada')" data-category="ramp" data-value="ada" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-zinc-900">Low-Incline Accessible Ramp</span>
+                      <span class="material-symbols-outlined text-zinc-700 text-[16px]">accessible</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-500">8ft gentle slope ramp with 3" safety side curbs for smooth roll-in access</span>
+                  </div>
+                  <span class="font-mono font-bold text-xs text-zinc-900">+$1,100</span>
+                </button>
+              </div>
+            </section>
+
+          </div>
+
+          <!-- Bottom Sticky Footer in Controls Panel -->
+          <div class="p-4 sm:p-5 border-t border-zinc-200 bg-zinc-50 flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div class="text-left w-full sm:w-auto">
+              <span class="text-[10px] font-mono text-zinc-500 block uppercase">Estimated Build Duration</span>
+              <span id="build-days-label" class="font-bold text-sm text-zinc-900">10 - 14 Days On-Site</span>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <button onclick="shareConfiguration()" class="px-3.5 py-2.5 rounded-full border border-zinc-300 hover:bg-white text-zinc-700 text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5" title="Copy Shareable Link">
+                <span class="material-symbols-outlined text-[15px]">share</span>
+                <span>Share</span>
+              </button>
+              <button onclick="openQuoteModal()" class="flex-grow sm:flex-grow-0 px-5 py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full text-xs font-bold uppercase tracking-wider transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px] text-amber-400">check_circle</span>
+                <span>Lock In Pricing</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- REAL SHED CRAFTSMANSHIP INSPIRATION GALLERY (Photos from Tochereno/Shed) -->
+    <section class="max-w-[1600px] w-full mx-auto px-4 sm:px-8 py-14 border-t border-zinc-200/80 mt-10">
+      
+      <div class="max-w-3xl mb-8">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-zinc-500">REAL CRAFTSMANSHIP • PACIFIC NORTHWEST</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950">
+          From 3D Blueprint to Finished Sanctuary
+        </h2>
+        <p class="text-sm text-zinc-600 mt-2 leading-relaxed">
+          Every TOCHE Reno studio shed is engineered with precision, from the initial SketchUp 3D model through ground foundation, heavy-duty 2x4 framing, single-slope rafters, Andersen transom glass, and custom tiered Western Red Cedar decking.
+        </p>
+      </div>
+
+      <!-- Real Photos Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <!-- Photo 1: Hero Exterior (IMG_5116) -->
+        <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
+          <div class="aspect-4/3 overflow-hidden bg-zinc-100">
+            <img src="/Tochereno/Shed/IMG_5116.jpeg" alt="Finished Modern Studio Shed Exterior" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+          </div>
+          <div class="p-3.5">
+            <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">COMPLETED EXTERIOR</span>
+            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">Midnight Charcoal Board & Batten</h3>
+            <p class="text-[11px] text-zinc-500 mt-1">Single-slope roofline, Andersen clerestory transom glass, French doors, and cedar porch.</p>
+          </div>
+        </div>
+
+        <!-- Photo 2: 3D SketchUp Blueprint (IMG_4858) -->
+        <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
+          <div class="aspect-4/3 overflow-hidden bg-zinc-100">
+            <img src="/Tochereno/Shed/IMG_4858.png" alt="SketchUp 3D Blueprinting" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+          </div>
+          <div class="p-3.5">
+            <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">3D BLUEPRINTING</span>
+            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">Architectural Modeling</h3>
+            <p class="text-[11px] text-zinc-500 mt-1">Custom 16x10 ft digital blueprint engineered for optimal daylighting and slope runoff.</p>
+          </div>
+        </div>
+
+        <!-- Photo 3: Interior Luxury Finish (IMG_5105) -->
+        <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
+          <div class="aspect-4/3 overflow-hidden bg-zinc-100">
+            <img src="/Tochereno/Shed/IMG_5105.jpeg" alt="Finished Interior Studio" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+          </div>
+          <div class="p-3.5">
+            <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">TURNKEY INTERIOR</span>
+            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">Luxury Studio Living Space</h3>
+            <p class="text-[11px] text-zinc-500 mt-1">European oak vinyl plank flooring, smooth drywall, warm recessed lighting, and climate control.</p>
+          </div>
+        </div>
+
+        <!-- Photo 4: Framing & Foundation (IMG_4963) -->
+        <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
+          <div class="aspect-4/3 overflow-hidden bg-zinc-100">
+            <img src="/Tochereno/Shed/IMG_4963.jpeg" alt="Structural Framing" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+          </div>
+          <div class="p-3.5">
+            <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">STRUCTURAL FRAMING</span>
+            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">2x4 Rafters & Transom Framing</h3>
+            <p class="text-[11px] text-zinc-500 mt-1">Seismic-anchored foundation, Simpson strong-tie rafter hangers, and weather-sealed wrap.</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Trust Badges & Specs Banner -->
+      <div class="mt-8 p-6 bg-zinc-900 text-white rounded-2xl flex flex-wrap items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-2xl">verified</span>
+          </div>
+          <div>
+            <h4 class="font-bold text-base tracking-tight">10-Year Structural Framing Warranty</h4>
+            <p class="text-xs text-zinc-400 mt-0.5">Licensed, bonded, and insured WA general contractor with 3-year fine craftsmanship guarantee.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="tel:12534006523" class="px-4 py-2 rounded-full border border-zinc-700 hover:border-zinc-500 text-xs font-bold text-zinc-200 transition-all">
+            (253) 400-6523
+          </a>
+          <button onclick="openQuoteModal()" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 rounded-full text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer shadow-sm">
+            Book Consultation
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-zinc-200 bg-white py-8 px-6 text-center text-xs text-zinc-500">
+    <div class="max-w-[1560px] mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-2">
+        <img src="/Tochereno/logo/IMG_4091_trans.png" alt="Logo" class="w-5 h-5 object-contain">
+        <span class="font-bold text-zinc-900">TOCHE Reno Construction & Precision Handyman</span>
+      </div>
+      <div>
+        <span>hello@tochereno.com • 1 (253) 400 6523 • Pierce & King County, WA</span>
+      </div>
+      <div class="text-[11px] font-mono text-zinc-400">
+        © 2026 TOCHE Reno. All Rights Reserved.
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL: REQUEST INSTANT QUOTE & CONSULTATION -->
+  <div id="quote-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden transition-opacity duration-300">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-zinc-200 relative max-h-[92vh] overflow-y-auto">
+      
+      <!-- Close button -->
+      <button onclick="closeQuoteModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-600 hover:text-zinc-950 font-bold transition-all cursor-pointer">
+        ✕
+      </button>
+
+      <!-- Modal Header -->
+      <div class="flex items-center gap-2 text-amber-600 font-mono text-xs font-bold uppercase tracking-wider mb-1">
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span>CUSTOM SPECIFICATION LOCK</span>
+      </div>
+      <h3 class="text-xl sm:text-2xl font-extrabold text-zinc-950 tracking-tight">
+        Lock In Your Shed Quote & Consultation
+      </h3>
+      <p class="text-xs text-zinc-500 mt-1">
+        Your custom 3D selections have been compiled below. Submit to lock in current lumber pricing and schedule an on-site yard review.
+      </p>
+
+      <!-- Configuration Summary Box -->
+      <div class="mt-4 p-4 rounded-2xl bg-zinc-50 border border-zinc-200 text-xs space-y-2">
+        <div class="flex justify-between items-center pb-2 border-b border-zinc-200 font-bold text-zinc-900">
+          <span id="modal-summary-size">8' x 16' Modern Studio Shed</span>
+          <span id="modal-summary-price" class="text-base text-zinc-950 font-extrabold">$12,800</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px] text-zinc-600">
+          <div><span class="text-zinc-400">Outside Paint:</span> <strong id="modal-summary-paint">Midnight Charcoal</strong></div>
+          <div><span class="text-zinc-400">Interior Status:</span> <strong id="modal-summary-interior">Exterior Shell Only</strong></div>
+          <div><span class="text-zinc-400">Power Hook Up:</span> <strong id="modal-summary-power">No Power</strong></div>
+          <div><span class="text-zinc-400">Side Windows:</span> <strong id="modal-summary-windows">1 Clerestory (Default)</strong></div>
+          <div><span class="text-zinc-400">Deck:</span> <strong id="modal-summary-deck">No Deck</strong></div>
+          <div><span class="text-zinc-400">Ramp:</span> <strong id="modal-summary-ramp">No Ramp</strong></div>
+        </div>
+      </div>
+
+      <!-- Submission Form -->
+      <form id="shed-quote-form" onsubmit="handleQuoteSubmit(event)" class="mt-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-mono text-[9px] uppercase font-bold text-zinc-600 mb-1">Your Full Name *</label>
+            <input type="text" id="quote-name" required placeholder="e.g. Jason Miller" class="w-full p-2.5 rounded-xl border border-zinc-300 text-xs focus:ring-2 focus:ring-zinc-900 focus:outline-none">
+          </div>
+          <div>
+            <label class="block font-mono text-[9px] uppercase font-bold text-zinc-600 mb-1">Phone Number *</label>
+            <input type="tel" id="quote-phone" required placeholder="e.g. (253) 555-0192" class="w-full p-2.5 rounded-xl border border-zinc-300 text-xs focus:ring-2 focus:ring-zinc-900 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-mono text-[9px] uppercase font-bold text-zinc-600 mb-1">Email Address *</label>
+            <input type="email" id="quote-email" required placeholder="jason@example.com" class="w-full p-2.5 rounded-xl border border-zinc-300 text-xs focus:ring-2 focus:ring-zinc-900 focus:outline-none">
+          </div>
+          <div>
+            <label class="block font-mono text-[9px] uppercase font-bold text-zinc-600 mb-1">Yard City or Zip Code *</label>
+            <input type="text" id="quote-location" required placeholder="e.g. Tacoma, WA 98402" class="w-full p-2.5 rounded-xl border border-zinc-300 text-xs focus:ring-2 focus:ring-zinc-900 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-mono text-[9px] uppercase font-bold text-zinc-600 mb-1">Project Timeline</label>
+          <select id="quote-timeline" class="w-full p-2.5 rounded-xl border border-zinc-300 text-xs focus:ring-2 focus:ring-zinc-900 focus:outline-none bg-white">
+            <option value="Ready to build (Next 2-4 weeks)">Ready to build (Next 2-4 weeks)</option>
+            <option value="Planning for 1-2 months out">Planning for 1-2 months out</option>
+            <option value="Just budgeting / exploratory">Just budgeting / exploratory</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-mono text-[9px] uppercase font-bold text-zinc-600 mb-1">Special Yard Requests or Notes</label>
+          <textarea id="quote-notes" rows="2" placeholder="e.g. Sloped yard, need gate access measurement, interested in concrete slab..." class="w-full p-2.5 rounded-xl border border-zinc-300 text-xs focus:ring-2 focus:ring-zinc-900 focus:outline-none"></textarea>
+        </div>
+
+        <div class="pt-2">
+          <button type="submit" id="quote-submit-btn" class="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-full text-xs font-bold uppercase tracking-wider transition-all shadow-md active:scale-98 cursor-pointer flex items-center justify-center gap-2">
+            <span>Send Quote & Consultation Request</span>
+            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </button>
+          <p class="text-[10px] text-center text-zinc-400 mt-2">
+            🔒 No obligation. We will review site accessibility and respond within 24 business hours.
+          </p>
+        </div>
+      </form>
+
+      <!-- Success Notification View -->
+      <div id="quote-success-view" class="hidden text-center py-8 space-y-4">
+        <div class="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
+          <span class="material-symbols-outlined text-3xl">check_circle</span>
+        </div>
+        <h4 class="text-xl font-bold text-zinc-900">Custom Shed Specification Received!</h4>
+        <p class="text-xs text-zinc-600 max-w-sm mx-auto leading-relaxed">
+          Thank you! Our master builder has received your custom shed design and locked in current pricing. We will contact you shortly to coordinate an on-site consultation.
+        </p>
+        <button onclick="closeQuoteModal()" class="px-6 py-2.5 bg-zinc-900 text-white rounded-full text-xs font-bold uppercase tracking-wider">
+          Return to 3D Customizer
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT: 3D ENGINE & CONFIGURATOR LOGIC -->
+  <script>
+    // -------------------------------------------------------------------------
+    // CONFIGURATION DATA & SPECIFICATIONS
+    // -------------------------------------------------------------------------
+    const SIZES = {
+      '8x12': { w: 12, d: 8, hFront: 10, hRear: 8.5, sqft: 96, basePrice: 10400, label: "8' x 12' (96 sq ft)", buildDays: '8-10 Days On-Site' },
+      '8x16': { w: 16, d: 8, hFront: 10, hRear: 8.5, sqft: 128, basePrice: 12800, label: "8' x 16' (128 sq ft)", buildDays: '10-14 Days On-Site' },
+      '10x16': { w: 16, d: 10, hFront: 10.5, hRear: 8.5, sqft: 160, basePrice: 15600, label: "10' x 16' (160 sq ft)", buildDays: '12-16 Days On-Site' },
+      '10x20': { w: 20, d: 10, hFront: 10.5, hRear: 8.5, sqft: 200, basePrice: 18800, label: "10' x 20' (200 sq ft)", buildDays: '14-18 Days On-Site' },
+      '12x20': { w: 20, d: 12, hFront: 11, hRear: 9, sqft: 240, basePrice: 22500, label: "12' x 20' (240 sq ft)", buildDays: '16-20 Days On-Site' },
+      '12x24': { w: 24, d: 12, hFront: 11, hRear: 9, sqft: 288, basePrice: 26800, label: "12' x 24' (288 sq ft)", buildDays: '18-22 Days On-Site' }
+    };
+
+    const PAINTS = {
+      'charcoal': { name: 'Midnight Charcoal', hex: 0x222326, hexCode: '#222326', trimHex: 0x111112, price: 0, desc: 'TOCHE Signature Matte Charcoal Board & Batten' },
+      'white': { name: 'Studio Crisp White', hex: 0xf4f4f5, hexCode: '#f4f4f5', trimHex: 0x18181b, price: 0, desc: 'Scandinavian White with Black Architectural Trim' },
+      'cedar': { name: 'Pacific Natural Cedar', hex: 0xa86539, hexCode: '#a86539', trimHex: 0x5a3118, price: 850, desc: 'Vertical Cedar Tone Siding with Marine UV Satin Finish' },
+      'sage': { name: 'Coastal Sage Green', hex: 0x556353, hexCode: '#556353', trimHex: 0x272e26, price: 250, desc: 'Pacific Northwest Contemporary Muted Earthy Green' },
+      'navy': { name: 'Deep Industrial Navy', hex: 0x1e2d3d, hexCode: '#1e2d3d', trimHex: 0x0f172a, price: 250, desc: 'Architectural Dark Navy with Matte Black Metal Hardware' },
+      'grey': { name: 'Slate Stone Grey', hex: 0x474e54, hexCode: '#474e54', trimHex: 0x262b30, price: 0, desc: 'Clean Modern Mineral Grey with Charcoal Trim' }
+    };
+
+    const INTERIORS = {
+      'shell': { name: 'Exterior Shell Only', price: 0, desc: 'Raw 2x4 framing studs, plywood subfloor, exposed ceiling rafters (Default)' },
+      'drywall': { name: 'Insulated & Drywalled', price: 3200, desc: 'R-13/R-21 insulation, hung & finished 5/8" drywall in Alabaster white, primed baseboards' },
+      'luxury': { name: 'Full Luxury Studio Finish', price: 6500, desc: 'Finished drywall, luxury European oak vinyl plank floors, custom vertical cedar slat accent wall & ceiling' }
+    };
+
+    const POWERS = {
+      'none': { name: 'No Power (Unwired)', price: 0, desc: 'Unwired building shell ready for off-grid or future installation' },
+      'basic15': { name: 'Standard 15A Power Package', price: 1450, desc: '4 interior duplex outlets, 1 exterior GFCI, wall switch, 4 flush 3000K LED ceiling recessed lights' },
+      'pro30': { name: '30A/50A Pro Studio & Mini-Split Ready', price: 3400, desc: 'Exterior subpanel disconnect, 6 interior outlets, dedicated 20A circuit, mini-split heat pump prep with exterior condenser unit, 6 dimmable LED pot lights' }
+    };
+
+    const WINDOWS = {
+      '1window': { name: '1 Clerestory Transom Window (Default)', price: 0, desc: 'Oversized front clerestory transom window band across high front roofline + French glass doors' },
+      'plus1': { name: '+1 Large Side Picture Window', price: 750, desc: '36"x48" Low-E double-pane black-framed picture window on side wall' },
+      'plus2': { name: '+2 Side Casement Windows', price: 1400, desc: 'Dual operable side casement windows for natural cross-ventilation and views' },
+      'plus3': { name: '+3 Panoramic Windows', price: 1950, desc: 'Wrap-around daylight package (2 on right wall, 1 on left wall)' }
+    };
+
+    const DECKS = {
+      'none': { name: 'No Deck (Ground Entry)', price: 0, desc: 'Standard flush door threshold with architectural ground stepping pavers' },
+      'porch4': { name: "4' x 8' Front Entry Cedar Porch", price: 1650, desc: 'Western red cedar decking, perimeter fascia skirt, and 2 wide steps' },
+      'full6': { name: "6' x 16' Full-Width Studio Deck", price: 3400, desc: 'Extends across entire front facade with wide cedar steps for indoor-outdoor flow' },
+      'lounge8': { name: "8' x 20' Extended Lounge Deck", price: 5200, desc: 'Expansive entertaining platform with integrated perimeter steps and seating area' }
+    };
+
+    const RAMPS = {
+      'none': { name: 'No Ramp', price: 0, desc: 'Standard door threshold' },
+      'heavy': { name: 'Heavy-Duty Equipment Ramp', price: 650, desc: '5ft pressure-treated wooden ramp with ribbed grip slats for mowers, bikes, and carts' },
+      'ada': { name: 'Low-Incline Accessible Ramp', price: 1100, desc: '8ft gentle slope ADA-grade ramp with safety side curbs' }
+    };
+
+    // Current State (Initialized with User's Requested Defaults)
+    const currentConfig = {
+      size: '8x16',           // Default 8' by 16'
+      paint: 'charcoal',      // Default signature charcoal
+      interior: 'shell',      // Default exterior shell only
+      power: 'none',          // Default no power
+      windows: '1window',     // Default 1 window
+      deck: 'none',           // Default no deck
+      ramp: 'none',           // Default no ramp
+      lightsOn: true,
+      env: 'day',
+      turntable: false
+    };
+
+    // -------------------------------------------------------------------------
+    // THREE.JS 3D PROCEDURAL ENGINE
+    // -------------------------------------------------------------------------
+    let scene, camera, renderer, controls;
+    let shedGroup = null;
+    let groundGroup = null;
+    let pointLights = [];
+    let sunLight = null;
+    let ambientLight = null;
+    let exteriorSconceLight = null;
+    let isTransitioningCam = false;
+    let targetCamPos = new THREE.Vector3();
+    let targetLookAt = new THREE.Vector3();
+
+    // Procedural textures generator
+    const textures = {
+      woodPlank: createWoodTexture('#c9935a', '#8b5a2b', true),
+      deckCedar: createWoodTexture('#b36f3c', '#7c431b', false),
+      plywoodSubfloor: createPlywoodTexture(),
+      grassGround: createGrassTexture()
+    };
+
+    function init3D() {
+      const container = document.getElementById('three-viewport');
+      if (!container) return;
+
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 500;
+
+      // 1. Scene
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdce7eb); // Soft daytime sky
+      scene.fog = new THREE.FogExp2(0xdce7eb, 0.025);
+
+      // 2. Camera
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+      camera.position.set(7.5, 3.8, 8.5);
+
+      // 3. Renderer
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      container.appendChild(renderer.domElement);
+
+      // 4. OrbitControls
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.02; // Keep camera above ground
+      controls.minDistance = 3;
+      controls.maxDistance = 24;
+      controls.target.set(0, 1.4, 0);
+
+      // 5. Lighting Setup
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      sunLight = new THREE.DirectionalLight(0xfff7e6, 1.35);
+      sunLight.position.set(12, 18, 10);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 0.5;
+      sunLight.shadow.camera.far = 40;
+      const d = 10;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0003;
+      scene.add(sunLight);
+
+      // 6. Build Ground Environment
+      buildGround();
+
+      // 7. Initial Build of Procedural Shed
+      rebuildShed();
+
+      // Remove loader
+      const loader = document.getElementById('canvas-loader');
+      if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(() => loader.remove(), 500);
+      }
+
+      // 8. Event Listeners
+      window.addEventListener('resize', onWindowResize);
+
+      // 9. Animation Loop
+      animate();
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('three-viewport');
+      if (!container || !renderer || !camera) return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Camera lerp transition
+      if (isTransitioningCam) {
+        camera.position.lerp(targetCamPos, 0.08);
+        controls.target.lerp(targetLookAt, 0.08);
+        if (camera.position.distanceTo(targetCamPos) < 0.05 && controls.target.distanceTo(targetLookAt) < 0.05) {
+          isTransitioningCam = false;
+        }
+      }
+
+      // Turntable rotation
+      if (currentConfig.turntable && !isTransitioningCam) {
+        shedGroup.rotation.y += 0.004;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // -------------------------------------------------------------------------
+    // PROCEDURAL TEXTURE GENERATORS
+    // -------------------------------------------------------------------------
+    function createWoodTexture(primaryColor, darkColor, isInterior) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = primaryColor;
+      ctx.fillRect(0, 0, 512, 512);
+
+      const plankWidth = isInterior ? 64 : 42;
+      for (let x = 0; x < 512; x += plankWidth) {
+        // Plank separator
+        ctx.strokeStyle = darkColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 512);
+        ctx.stroke();
+
+        // Subtle grain lines
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x + Math.random() * plankWidth, 0);
+          ctx.lineTo(x + Math.random() * plankWidth, 512);
+          ctx.stroke();
+        }
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 2);
+      return texture;
+    }
+
+    function createPlywoodTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#c7a977';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Noise speckles
+      for (let i = 0; i < 2000; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.07)';
+        ctx.fillRect(x, y, Math.random() * 4, Math.random() * 2);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 2);
+      return texture;
+    }
+
+    function createGrassTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#4c6439';
+      ctx.fillRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#3c522b' : '#577542';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(20, 20);
+      return texture;
+    }
+
+    // -------------------------------------------------------------------------
+    // GROUND & ENVIRONMENT
+    // -------------------------------------------------------------------------
+    function buildGround() {
+      groundGroup = new THREE.Group();
+
+      // Grass lawn plane
+      const grassGeo = new THREE.PlaneGeometry(60, 60);
+      const grassMat = new THREE.MeshStandardMaterial({
+        map: textures.grassGround,
+        roughness: 0.9,
+        metalness: 0.05
+      });
+      const grass = new THREE.Mesh(grassGeo, grassMat);
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.y = -0.01;
+      grass.receiveShadow = true;
+      groundGroup.add(grass);
+
+      // Foundation Gravel Pad
+      const padGeo = new THREE.BoxGeometry(9.5, 0.12, 6.5);
+      const padMat = new THREE.MeshStandardMaterial({
+        color: 0x47494a,
+        roughness: 0.95
+      });
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.position.set(0, 0.05, 0);
+      pad.receiveShadow = true;
+      groundGroup.add(pad);
+
+      // Modern Slate Stepping Stones leading to front door
+      for (let i = 0; i < 4; i++) {
+        const stoneGeo = new THREE.BoxGeometry(0.8, 0.05, 0.5);
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.8 });
+        const stone = new THREE.Mesh(stoneGeo, stoneMat);
+        stone.position.set(0, 0.03, 2.4 + (i * 0.75));
+        stone.receiveShadow = true;
+        groundGroup.add(stone);
+      }
+
+      scene.add(groundGroup);
+    }
+
+    // -------------------------------------------------------------------------
+    // REBUILD PROCEDURAL SHED 3D MODEL
+    // -------------------------------------------------------------------------
+    function rebuildShed() {
+      if (shedGroup) {
+        scene.remove(shedGroup);
+        // Clean lights
+        pointLights.forEach(pl => scene.remove(pl));
+        pointLights = [];
+      }
+
+      shedGroup = new THREE.Group();
+      scene.add(shedGroup);
+
+      const sizeSpec = SIZES[currentConfig.size] || SIZES['8x16'];
+      const paintSpec = PAINTS[currentConfig.paint] || PAINTS['charcoal'];
+      const interiorSpec = INTERIORS[currentConfig.interior];
+
+      // Convert feet to Three.js units (1 ft = ~0.3048m)
+      const FT = 0.3048;
+      const width = sizeSpec.w * FT;    // Width along X
+      const depth = sizeSpec.d * FT;    // Depth along Z
+      const hFront = sizeSpec.hFront * FT; // 10 ft front height
+      const hRear = sizeSpec.hRear * FT;   // 8.5 ft rear height
+      const hAvg = (hFront + hRear) / 2;
+      const slopeAngle = Math.atan2(hFront - hRear, depth);
+
+      // Materials
+      const sidingMat = new THREE.MeshStandardMaterial({
+        color: paintSpec.hex,
+        roughness: currentConfig.paint === 'cedar' ? 0.6 : 0.75,
+        metalness: 0.1,
+        map: currentConfig.paint === 'cedar' ? textures.deckCedar : null
+      });
+
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: paintSpec.trimHex,
+        roughness: 0.6,
+        metalness: 0.2
+      });
+
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.08,
+        metalness: 0.9,
+        transmission: 0.7,
+        ior: 1.5
+      });
+
+      const frameBlackMat = new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.4,
+        metalness: 0.6
+      });
+
+      const woodStudMat = new THREE.MeshStandardMaterial({
+        color: 0xd9b48f,
+        roughness: 0.8
+      });
+
+      // 1. FLOOR & FOUNDATION JOISTS
+      const floorThickness = 0.18;
+      const floorGeo = new THREE.BoxGeometry(width, floorThickness, depth);
+      const floorMat = currentConfig.interior === 'luxury' 
+        ? new THREE.MeshStandardMaterial({ map: textures.woodPlank, roughness: 0.45 })
+        : (currentConfig.interior === 'drywall'
+            ? new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.7 })
+            : new THREE.MeshStandardMaterial({ map: textures.plywoodSubfloor, roughness: 0.85 }));
+
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.position.set(0, floorThickness / 2, 0);
+      floor.receiveShadow = true;
+      floor.castShadow = true;
+      shedGroup.add(floor);
+
+      // Perimeter floor rim joist band (dark bronze/black)
+      const rimGeo = new THREE.BoxGeometry(width + 0.04, floorThickness + 0.02, depth + 0.04);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x1f2124, roughness: 0.7 });
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.position.set(0, floorThickness / 2, 0);
+      shedGroup.add(rim);
+
+      // 2. REAR WALL (Solid Wall)
+      const wallThick = 0.12;
+      const rearWallGeo = new THREE.BoxGeometry(width, hRear, wallThick);
+      const rearWall = new THREE.Mesh(rearWallGeo, sidingMat);
+      rearWall.position.set(0, floorThickness + hRear / 2, -depth / 2 + wallThick / 2);
+      rearWall.castShadow = true;
+      rearWall.receiveShadow = true;
+      shedGroup.add(rearWall);
+
+      // 3. FRONT WALL WITH FRENCH DOOR CUTOUT & CLERESTORY TRANSOM
+      const doorWidth = 1.85;   // ~6 ft wide double French door
+      const doorHeight = 2.15;  // ~7 ft tall
+      const transomHeight = hFront - doorHeight - 0.25; // Upper transom glass band
+      const leftFrontWidth = (width - doorWidth) / 2;
+
+      // Left front siding panel
+      const leftFrontGeo = new THREE.BoxGeometry(leftFrontWidth, doorHeight, wallThick);
+      const leftFront = new THREE.Mesh(leftFrontGeo, sidingMat);
+      leftFront.position.set(-width / 2 + leftFrontWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
+      leftFront.castShadow = true;
+      leftFront.receiveShadow = true;
+      shedGroup.add(leftFront);
+
+      // Right front siding panel
+      const rightFront = leftFront.clone();
+      rightFront.position.x = width / 2 - leftFrontWidth / 2;
+      shedGroup.add(rightFront);
+
+      // Header beam above doors
+      const headerGeo = new THREE.BoxGeometry(doorWidth, 0.14, wallThick);
+      const header = new THREE.Mesh(headerGeo, trimMat);
+      header.position.set(0, floorThickness + doorHeight + 0.07, depth / 2 - wallThick / 2);
+      shedGroup.add(header);
+
+      // CLERESTORY TRANSOM WINDOW (Default 1 Window across high front wall)
+      const transomY = floorThickness + doorHeight + 0.14 + (transomHeight / 2);
+      const transomFrameGeo = new THREE.BoxGeometry(width - 0.2, transomHeight, 0.08);
+      const transomFrame = new THREE.Mesh(transomFrameGeo, frameBlackMat);
+      transomFrame.position.set(0, transomY, depth / 2 - wallThick / 2);
+      shedGroup.add(transomFrame);
+
+      const transomGlassGeo = new THREE.BoxGeometry(width - 0.35, transomHeight - 0.1, 0.02);
+      const transomGlass = new THREE.Mesh(transomGlassGeo, glassMat);
+      transomGlass.position.set(0, transomY, depth / 2 - wallThick / 2);
+      shedGroup.add(transomGlass);
+
+      // Transom vertical mullion dividers
+      const numMullions = Math.max(3, Math.round(sizeSpec.w / 4));
+      for (let i = 1; i < numMullions; i++) {
+        const mulX = -width / 2 + 0.2 + (i * ((width - 0.4) / numMullions));
+        const mulGeo = new THREE.BoxGeometry(0.04, transomHeight - 0.05, 0.05);
+        const mul = new THREE.Mesh(mulGeo, frameBlackMat);
+        mul.position.set(mulX, transomY, depth / 2 - wallThick / 2);
+        shedGroup.add(mul);
+      }
+
+      // FRENCH DOUBLE DOORS
+      const doorFrameGeo = new THREE.BoxGeometry(doorWidth, doorHeight, 0.1);
+      const doorFrame = new THREE.Mesh(doorFrameGeo, frameBlackMat);
+      doorFrame.position.set(0, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
+      shedGroup.add(doorFrame);
+
+      // Left & Right Glass Leaf Doors
+      [-1, 1].forEach(side => {
+        const leafWidth = (doorWidth - 0.12) / 2;
+        const leafGeo = new THREE.BoxGeometry(leafWidth, doorHeight - 0.12, 0.04);
+        const leaf = new THREE.Mesh(leafGeo, frameBlackMat);
+        leaf.position.set(side * (leafWidth / 2 + 0.02), floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
+        shedGroup.add(leaf);
+
+        const leafGlassGeo = new THREE.BoxGeometry(leafWidth - 0.16, doorHeight - 0.28, 0.02);
+        const leafGlass = new THREE.Mesh(leafGlassGeo, glassMat);
+        leafGlass.position.copy(leaf.position);
+        shedGroup.add(leafGlass);
+
+        // Sleek Vertical Modern Door Handle
+        const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.45, 12);
+        const handleMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.9, roughness: 0.2 });
+        const handle = new THREE.Mesh(handleGeo, handleMat);
+        handle.position.set(side * 0.08, floorThickness + 1.05, depth / 2 + 0.02);
+        shedGroup.add(handle);
+      });
+
+      // 4. SIDE WALLS (Angled sloping top from hFront to hRear)
+      [-1, 1].forEach(side => {
+        const sideGroup = new THREE.Group();
+        const sideWallShape = new THREE.Shape();
+        sideWallShape.moveTo(-depth / 2, 0);
+        sideWallShape.lineTo(depth / 2, 0);
+        sideWallShape.lineTo(depth / 2, hFront);
+        sideWallShape.lineTo(-depth / 2, hRear);
+        sideWallShape.closePath();
+
+        const extrudeSettings = { depth: wallThick, bevelEnabled: false };
+        const sideWallGeo = new THREE.ExtrudeGeometry(sideWallShape, extrudeSettings);
+        const sideWall = new THREE.Mesh(sideWallGeo, sidingMat);
+        sideWall.rotation.y = side === 1 ? -Math.PI / 2 : Math.PI / 2;
+        sideWall.position.set(side * (width / 2 - (side === 1 ? wallThick : 0)), floorThickness, side === 1 ? 0 : 0);
+        sideWall.castShadow = true;
+        sideWall.receiveShadow = true;
+        sideGroup.add(sideWall);
+        shedGroup.add(sideGroup);
+      });
+
+      // 5. VERTICAL BOARD & BATTEN TRIM STRIPS
+      // Generates vertical 3D battens every 0.35m (~14") along exterior walls
+      const battenThick = 0.03;
+      const battenWidth = 0.04;
+      const battenMat = sidingMat;
+
+      // Front wall battens (left & right sides of door)
+      const battenCountFront = Math.floor(leftFrontWidth / 0.35);
+      for (let i = 0; i <= battenCountFront; i++) {
+        const bx = -width / 2 + (i * 0.35) + 0.08;
+        if (bx < -doorWidth / 2 - 0.05) {
+          const bGeo = new THREE.BoxGeometry(battenWidth, doorHeight, battenThick);
+          const b = new THREE.Mesh(bGeo, battenMat);
+          b.position.set(bx, floorThickness + doorHeight / 2, depth / 2 + 0.01);
+          b.castShadow = true;
+          shedGroup.add(b);
+
+          const bRight = b.clone();
+          bRight.position.x = -bx;
+          shedGroup.add(bRight);
+        }
+      }
+
+      // Rear wall battens
+      const battenCountRear = Math.floor(width / 0.35);
+      for (let i = 0; i <= battenCountRear; i++) {
+        const bx = -width / 2 + (i * 0.35) + 0.05;
+        if (bx <= width / 2 - 0.05) {
+          const bGeo = new THREE.BoxGeometry(battenWidth, hRear, battenThick);
+          const b = new THREE.Mesh(bGeo, battenMat);
+          b.position.set(bx, floorThickness + hRear / 2, -depth / 2 - 0.01);
+          b.castShadow = true;
+          shedGroup.add(b);
+        }
+      }
+
+      // 6. DYNAMIC SIDE WINDOWS
+      // Depending on currentConfig.windows ('1window', 'plus1', 'plus2', 'plus3')
+      const windowSpecs = [];
+      if (currentConfig.windows === 'plus1') {
+        windowSpecs.push({ side: 1, z: 0 }); // 1 on right wall
+      } else if (currentConfig.windows === 'plus2') {
+        windowSpecs.push({ side: 1, z: 0 });  // 1 on right
+        windowSpecs.push({ side: -1, z: 0 }); // 1 on left
+      } else if (currentConfig.windows === 'plus3') {
+        windowSpecs.push({ side: 1, z: -0.6 }); // 2 on right
+        windowSpecs.push({ side: 1, z: 0.6 });
+        windowSpecs.push({ side: -1, z: 0 });   // 1 on left
+      }
+
+      windowSpecs.forEach(win => {
+        const winW = 0.9;
+        const winH = 1.15;
+        const winY = floorThickness + 1.45;
+        const winFrameGeo = new THREE.BoxGeometry(0.14, winH, winW);
+        const winFrame = new THREE.Mesh(winFrameGeo, frameBlackMat);
+        winFrame.position.set(win.side * (width / 2), winY, win.z);
+        shedGroup.add(winFrame);
+
+        const winGlassGeo = new THREE.BoxGeometry(0.02, winH - 0.1, winW - 0.1);
+        const winGlass = new THREE.Mesh(winGlassGeo, glassMat);
+        winGlass.position.set(win.side * (width / 2), winY, win.z);
+        shedGroup.add(winGlass);
+
+        // Window exterior sill
+        const sillGeo = new THREE.BoxGeometry(0.2, 0.05, winW + 0.12);
+        const sill = new THREE.Mesh(sillGeo, trimMat);
+        sill.position.set(win.side * (width / 2 + win.side * 0.02), winY - winH / 2, win.z);
+        shedGroup.add(sill);
+      });
+
+      // 7. ROOF & FASCIA (Single-Slope Mono-Pitch Roof with Overhangs)
+      const roofOverhangFront = 0.55; // ~22 inches front overhang
+      const roofOverhangRear = 0.35;  // ~14 inches rear overhang
+      const roofOverhangSide = 0.35;  // ~14 inches side overhang
+      const roofLength = (depth + roofOverhangFront + roofOverhangRear) / Math.cos(slopeAngle);
+      const roofWidth = width + (roofOverhangSide * 2);
+      const roofThickness = 0.16;
+
+      const roofGeo = new THREE.BoxGeometry(roofWidth, roofThickness, roofLength);
+      const roofMat = new THREE.MeshStandardMaterial({
+        color: 0x18191b,
+        roughness: 0.45,
+        metalness: 0.4
+      });
+      const roof = new THREE.Mesh(roofGeo, roofMat);
+
+      // Position roof at the sloping plane
+      const roofMidY = floorThickness + ((hFront + hRear) / 2) + 0.12;
+      const roofMidZ = (roofOverhangFront - roofOverhangRear) / 2;
+      roof.position.set(0, roofMidY, roofMidZ);
+      roof.rotation.x = slopeAngle;
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      shedGroup.add(roof);
+
+      // Cedar Soffit underside of front overhang
+      const soffitGeo = new THREE.BoxGeometry(roofWidth - 0.1, 0.03, roofOverhangFront);
+      const soffitMat = new THREE.MeshStandardMaterial({ map: textures.deckCedar, roughness: 0.5 });
+      const soffit = new THREE.Mesh(soffitGeo, soffitMat);
+      soffit.position.set(0, floorThickness + hFront + 0.04, depth / 2 + roofOverhangFront / 2);
+      soffit.rotation.x = slopeAngle;
+      shedGroup.add(soffit);
+
+      // 8. INTERIOR DETAILS (Shell vs Drywall vs Luxury Studio)
+      if (currentConfig.interior === 'shell') {
+        // Build 2x4 interior wood framing studs along walls!
+        const studGeo = new THREE.BoxGeometry(0.05, hRear - 0.1, 0.09);
+        const numStudsRear = Math.floor(width / 0.45);
+        for (let i = 1; i < numStudsRear; i++) {
+          const sx = -width / 2 + (i * 0.45);
+          const stud = new THREE.Mesh(studGeo, woodStudMat);
+          stud.position.set(sx, floorThickness + hRear / 2, -depth / 2 + 0.08);
+          shedGroup.add(stud);
+        }
+
+        // Sloping roof rafter beams
+        const rafterCount = Math.floor(width / 0.6);
+        for (let i = 0; i <= rafterCount; i++) {
+          const rx = -width / 2 + (i * 0.6) + 0.05;
+          const rafterGeo = new THREE.BoxGeometry(0.05, 0.12, depth - 0.2);
+          const rafter = new THREE.Mesh(rafterGeo, woodStudMat);
+          rafter.position.set(rx, roofMidY - 0.12, 0);
+          rafter.rotation.x = slopeAngle;
+          shedGroup.add(rafter);
+        }
+      } else if (currentConfig.interior === 'drywall') {
+        // Interior smooth finished drywall walls
+        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: 0.85 });
+        const dwRearGeo = new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02);
+        const dwRear = new THREE.Mesh(dwRearGeo, dwMat);
+        dwRear.position.set(0, floorThickness + hRear / 2, -depth / 2 + 0.08);
+        shedGroup.add(dwRear);
+
+        // Baseboards
+        const bbGeo = new THREE.BoxGeometry(width - 0.2, 0.1, 0.02);
+        const bbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+        const bb = new THREE.Mesh(bbGeo, bbMat);
+        bb.position.set(0, floorThickness + 0.05, -depth / 2 + 0.09);
+        shedGroup.add(bb);
+      } else if (currentConfig.interior === 'luxury') {
+        // Luxury European Oak finish + vertical cedar slat accent wall!
+        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f3, roughness: 0.8 });
+        const dwRearGeo = new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02);
+        const dwRear = new THREE.Mesh(dwRearGeo, dwMat);
+        dwRear.position.set(0, floorThickness + hRear / 2, -depth / 2 + 0.08);
+        shedGroup.add(dwRear);
+
+        // Vertical Cedar Slats on back accent wall
+        const slatCount = Math.floor((width - 0.6) / 0.12);
+        const slatGeo = new THREE.BoxGeometry(0.035, hRear - 0.2, 0.02);
+        const slatMat = new THREE.MeshStandardMaterial({ color: 0x9e5c32, roughness: 0.45 });
+        for (let i = 0; i < slatCount; i++) {
+          const slatX = -(width - 0.6) / 2 + (i * 0.12);
+          const slat = new THREE.Mesh(slatGeo, slatMat);
+          slat.position.set(slatX, floorThickness + hRear / 2, -depth / 2 + 0.1);
+          shedGroup.add(slat);
+        }
+
+        // Modern baseboards
+        const bbGeo = new THREE.BoxGeometry(width - 0.2, 0.09, 0.02);
+        const bbMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+        const bb = new THREE.Mesh(bbGeo, bbMat);
+        bb.position.set(0, floorThickness + 0.05, -depth / 2 + 0.11);
+        shedGroup.add(bb);
+      }
+
+      // 9. ELECTRICAL & LIGHTING PACKAGES
+      if (currentConfig.power !== 'none') {
+        // Exterior weatherproof electrical disconnect / subpanel on rear wall
+        const panelGeo = new THREE.BoxGeometry(0.24, 0.38, 0.14);
+        const panelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.3 });
+        const panel = new THREE.Mesh(panelGeo, panelMat);
+        panel.position.set(-width / 2 + 0.45, floorThickness + 1.2, -depth / 2 - 0.08);
+        shedGroup.add(panel);
+
+        // Metal conduit running down to ground
+        const conduitGeo = new THREE.CylinderGeometry(0.015, 0.015, 1.2, 8);
+        const conduit = new THREE.Mesh(conduitGeo, panelMat);
+        conduit.position.set(-width / 2 + 0.45, floorThickness + 0.6, -depth / 2 - 0.08);
+        shedGroup.add(conduit);
+
+        // Mini-split Heat Pump Compressor Unit on side wall (if Pro 30A package)
+        if (currentConfig.power === 'pro30') {
+          const compGeo = new THREE.BoxGeometry(0.42, 0.65, 0.78);
+          const compMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.4, roughness: 0.5 });
+          const comp = new THREE.Mesh(compGeo, compMat);
+          comp.position.set(-width / 2 - 0.32, 0.45, -depth / 4);
+          comp.castShadow = true;
+          shedGroup.add(comp);
+
+          // Fan grill on compressor
+          const fanGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.02, 16);
+          const fanMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3 });
+          const fan = new THREE.Mesh(fanGeo, fanMat);
+          fan.rotation.z = Math.PI / 2;
+          fan.position.set(-width / 2 - 0.54, 0.48, -depth / 4);
+          shedGroup.add(fan);
+
+          // Interior wall mini-split head unit
+          const headGeo = new THREE.BoxGeometry(0.85, 0.28, 0.18);
+          const headMat = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.3 });
+          const head = new THREE.Mesh(headGeo, headMat);
+          head.position.set(0, floorThickness + hRear - 0.35, -depth / 2 + 0.16);
+          shedGroup.add(head);
+        }
+
+        // Interior Recessed LED Can Lights (Emits Real Warm Point Lights)
+        const lightPositions = [
+          [-width / 4, roofMidY - 0.18, 0],
+          [width / 4, roofMidY - 0.18, 0]
+        ];
+        if (currentConfig.power === 'pro30' || sizeSpec.w > 16) {
+          lightPositions.push([-width / 3, roofMidY - 0.18, depth / 4]);
+          lightPositions.push([width / 3, roofMidY - 0.18, depth / 4]);
+        }
+
+        lightPositions.forEach(pos => {
+          // Fixture trim ring
+          const potGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16);
+          const potMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: currentConfig.lightsOn ? 0xfff3d6 : 0x000000,
+            emissiveIntensity: currentConfig.lightsOn ? 0.9 : 0
+          });
+          const pot = new THREE.Mesh(potGeo, potMat);
+          pot.position.set(pos[0], pos[1], pos[2]);
+          shedGroup.add(pot);
+
+          if (currentConfig.lightsOn) {
+            const pl = new THREE.PointLight(0xffedd5, 1.25, 6, 2);
+            pl.position.set(pos[0], pos[1] - 0.05, pos[2]);
+            pl.castShadow = true;
+            pl.shadow.bias = -0.002;
+            shedGroup.add(pl);
+            pointLights.push(pl);
+          }
+        });
+      }
+
+      // Exterior Modern Downlight Sconce beside French Door
+      const sconceGeo = new THREE.BoxGeometry(0.08, 0.22, 0.09);
+      const sconceMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.8 });
+      const sconce = new THREE.Mesh(sconceGeo, sconceMat);
+      sconce.position.set(doorWidth / 2 + 0.25, floorThickness + 1.8, depth / 2 + 0.02);
+      shedGroup.add(sconce);
+
+      if (currentConfig.lightsOn) {
+        const sconceBulb = new THREE.PointLight(0xffb74d, 0.9, 3.5, 2);
+        sconceBulb.position.set(doorWidth / 2 + 0.25, floorThickness + 1.72, depth / 2 + 0.08);
+        shedGroup.add(sconceBulb);
+        pointLights.push(sconceBulb);
+      }
+
+      // 10. CUSTOM CEDAR DECK (Porch / Full Deck / Lounge Platform)
+      if (currentConfig.deck !== 'none') {
+        let deckW = 2.4; // 8 ft wide porch
+        let deckD = 1.35; // 4.5 ft deep
+        let deckH = floorThickness;
+
+        if (currentConfig.deck === 'full6') {
+          deckW = width;
+          deckD = 1.85; // 6 ft deep
+        } else if (currentConfig.deck === 'lounge8') {
+          deckW = width + 1.2;
+          deckD = 2.5;  // 8.2 ft deep
+        }
+
+        const deckGroup = new THREE.Group();
+        deckGroup.position.set(0, 0, depth / 2 + deckD / 2);
+
+        // Deck foundation rim & joists
+        const dRimGeo = new THREE.BoxGeometry(deckW, deckH, deckD);
+        const dRimMat = new THREE.MeshStandardMaterial({ color: 0x4a2a16, roughness: 0.8 });
+        const dRim = new THREE.Mesh(dRimGeo, dRimMat);
+        dRim.position.y = deckH / 2;
+        dRim.receiveShadow = true;
+        deckGroup.add(dRim);
+
+        // Individual Cedar Deck Boards with gaps
+        const plankCount = Math.floor(deckD / 0.15);
+        const plankW = deckW - 0.04;
+        const plankD = 0.135;
+        const plankH = 0.028;
+        const deckMat = new THREE.MeshStandardMaterial({
+          map: textures.deckCedar,
+          roughness: 0.55,
+          metalness: 0.05
+        });
+
+        for (let i = 0; i < plankCount; i++) {
+          const pz = -deckD / 2 + 0.08 + (i * 0.15);
+          const pGeo = new THREE.BoxGeometry(plankW, plankH, plankD);
+          const p = new THREE.Mesh(pGeo, deckMat);
+          p.position.set(0, deckH + plankH / 2, pz);
+          p.receiveShadow = true;
+          p.castShadow = true;
+          deckGroup.add(p);
+        }
+
+        // Bullnose Front Stairs
+        const stepW = Math.min(deckW, 2.2);
+        const step1 = new THREE.Mesh(new THREE.BoxGeometry(stepW, deckH * 0.5, 0.4), deckMat);
+        step1.position.set(0, deckH * 0.25, deckD / 2 + 0.2);
+        step1.receiveShadow = true;
+        deckGroup.add(step1);
+
+        shedGroup.add(deckGroup);
+      }
+
+      // 11. HEAVY-DUTY RAMP
+      if (currentConfig.ramp !== 'none') {
+        const rampGroup = new THREE.Group();
+        const rampW = 1.35; // ~4.5 ft wide ramp
+        const rampL = currentConfig.ramp === 'heavy' ? 1.6 : 2.5; // 5ft vs 8ft
+        const rampThickness = 0.06;
+        const rampH = floorThickness;
+        const rampAngle = Math.atan2(rampH, rampL);
+
+        // Start ramp right in front of door threshold (or front of deck if present)
+        const rampStartZ = currentConfig.deck !== 'none'
+          ? depth / 2 + (currentConfig.deck === 'porch4' ? 1.35 : (currentConfig.deck === 'full6' ? 1.85 : 2.5))
+          : depth / 2;
+
+        const rampGeo = new THREE.BoxGeometry(rampW, rampThickness, rampL);
+        const rampMat = new THREE.MeshStandardMaterial({
+          color: currentConfig.ramp === 'heavy' ? 0x6e5239 : 0x4f4942,
+          roughness: 0.85
+        });
+        const rampMesh = new THREE.Mesh(rampGeo, rampMat);
+        rampMesh.rotation.x = -rampAngle;
+        rampMesh.position.set(0, rampH / 2, rampStartZ + (rampL / 2));
+        rampMesh.receiveShadow = true;
+        rampMesh.castShadow = true;
+        rampGroup.add(rampMesh);
+
+        // Safety Traction Cleats for Heavy-Duty Ramp
+        if (currentConfig.ramp === 'heavy') {
+          for (let i = 0; i < 6; i++) {
+            const cleatGeo = new THREE.BoxGeometry(rampW - 0.1, 0.02, 0.035);
+            const cleatMat = new THREE.MeshStandardMaterial({ color: 0x1f2022, roughness: 0.7 });
+            const cleat = new THREE.Mesh(cleatGeo, cleatMat);
+            cleat.rotation.x = -rampAngle;
+            cleat.position.set(0, (rampH / 2) + 0.02, rampStartZ + 0.2 + (i * 0.24));
+            rampGroup.add(cleat);
+          }
+        }
+
+        shedGroup.add(rampGroup);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // CAMERA PRESET ANIMATIONS & VIEWS
+    // -------------------------------------------------------------------------
+    function setCameraView(presetName) {
+      if (!camera || !controls) return;
+      isTransitioningCam = true;
+
+      const sizeSpec = SIZES[currentConfig.size] || SIZES['8x16'];
+      const FT = 0.3048;
+      const w = sizeSpec.w * FT;
+      const d = sizeSpec.d * FT;
+      const h = sizeSpec.hFront * FT;
+
+      // Update button active state
+      ['exterior', 'side', 'entrance', 'interior', 'aerial'].forEach(p => {
+        const btn = document.getElementById('cam-btn-' + p);
+        if (btn) {
+          if (p === presetName) {
+            btn.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold text-white bg-zinc-800 hover:bg-zinc-700 transition-all cursor-pointer flex items-center gap-1 shadow-xs';
+          } else {
+            btn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1';
+          }
+        }
+      });
+
+      if (presetName === 'exterior') {
+        targetCamPos.set(w * 0.95, h * 0.85, d * 1.6);
+        targetLookAt.set(0, h * 0.4, 0);
+      } else if (presetName === 'side') {
+        targetCamPos.set(w * 1.15, h * 0.65, 0.1);
+        targetLookAt.set(0, h * 0.45, 0);
+      } else if (presetName === 'entrance') {
+        const deckOffset = currentConfig.deck !== 'none' ? 1.5 : 0;
+        targetCamPos.set(0, 1.45, d * 1.1 + deckOffset + 2.8);
+        targetLookAt.set(0, 1.25, d * 0.35);
+      } else if (presetName === 'interior') {
+        targetCamPos.set(0, 1.35, 0.65);
+        targetLookAt.set(0, 1.35, -d * 0.35);
+      } else if (presetName === 'aerial') {
+        targetCamPos.set(w * 0.9, h * 2.2, d * 1.5);
+        targetLookAt.set(0, 0, 0);
+      }
+    }
+
+    function resetCamera() {
+      setCameraView('exterior');
+    }
+
+    // -------------------------------------------------------------------------
+    // LIGHTING & ENVIRONMENT CONTROL
+    // -------------------------------------------------------------------------
+    function setEnvironment(mode) {
+      currentConfig.env = mode;
+      ['day', 'sunset', 'night'].forEach(m => {
+        const btn = document.getElementById('env-btn-' + m);
+        if (btn) {
+          if (m === mode) {
+            btn.className = 'p-1.5 rounded-full text-amber-400 bg-zinc-800 hover:bg-zinc-700 transition-all cursor-pointer shadow-xs';
+          } else {
+            btn.className = 'p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer';
+          }
+        }
+      });
+
+      if (!scene || !sunLight || !ambientLight) return;
+
+      if (mode === 'day') {
+        scene.background.set(0xdce7eb);
+        scene.fog.color.set(0xdce7eb);
+        ambientLight.color.set(0xffffff);
+        ambientLight.intensity = 0.65;
+        sunLight.color.set(0xfff7e6);
+        sunLight.intensity = 1.35;
+        sunLight.position.set(12, 18, 10);
+      } else if (mode === 'sunset') {
+        scene.background.set(0x3a2624);
+        scene.fog.color.set(0x3a2624);
+        ambientLight.color.set(0xff9e79);
+        ambientLight.intensity = 0.45;
+        sunLight.color.set(0xff6e38);
+        sunLight.intensity = 1.5;
+        sunLight.position.set(18, 6, 12);
+      } else if (mode === 'night') {
+        scene.background.set(0x0a0c12);
+        scene.fog.color.set(0x0a0c12);
+        ambientLight.color.set(0x232938);
+        ambientLight.intensity = 0.22;
+        sunLight.color.set(0x738cb3);
+        sunLight.intensity = 0.35;
+        sunLight.position.set(-10, 15, -10);
+        // Turn interior lights on automatically for night view
+        if (!currentConfig.lightsOn) toggleLights();
+      }
+    }
+
+    function toggleLights() {
+      currentConfig.lightsOn = !currentConfig.lightsOn;
+      const label = document.getElementById('lights-label');
+      if (label) {
+        label.innerText = currentConfig.lightsOn ? 'Lights: ON' : 'Lights: OFF';
+      }
+      rebuildShed();
+    }
+
+    function toggleTurntable() {
+      currentConfig.turntable = !currentConfig.turntable;
+      const btn = document.getElementById('btn-toggle-turntable');
+      if (btn) {
+        btn.classList.toggle('text-amber-400', currentConfig.turntable);
+      }
+    }
+
+    function captureScreenshot() {
+      if (!renderer) return;
+      renderer.render(scene, camera);
+      const dataURL = renderer.domElement.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.download = `TOCHE-Reno-Custom-Shed-${currentConfig.size}-${currentConfig.paint}.png`;
+      a.href = dataURL;
+      a.click();
+    }
+
+    // -------------------------------------------------------------------------
+    // USER CONFIGURATION & PRICING LOGIC
+    // -------------------------------------------------------------------------
+    function selectOption(category, value) {
+      currentConfig[category] = value;
+
+      // Update UI active card states in DOM
+      const cards = document.querySelectorAll(`button[data-category="${category}"]`);
+      cards.forEach(card => {
+        const val = card.getAttribute('data-value');
+        if (category === 'paint') {
+          card.classList.toggle('active', val === value);
+        } else {
+          card.classList.toggle('active', val === value);
+          card.classList.toggle('ring-2', val === value);
+          card.classList.toggle('ring-zinc-900', val === value);
+          card.classList.toggle('bg-white', val === value);
+        }
+      });
+
+      // Camera smart focus
+      if (category === 'interior') {
+        setCameraView('interior');
+      } else if (category === 'windows') {
+        setCameraView('side');
+      } else if (category === 'deck' || category === 'ramp') {
+        setCameraView('entrance');
+      }
+
+      // Rebuild 3D Model
+      rebuildShed();
+
+      // Recalculate and update UI badges & prices
+      updateSummaryUI();
+    }
+
+    function updateSummaryUI() {
+      const sizeSpec = SIZES[currentConfig.size];
+      const paintSpec = PAINTS[currentConfig.paint];
+      const interiorSpec = INTERIORS[currentConfig.interior];
+      const powerSpec = POWERS[currentConfig.power];
+      const windowSpec = WINDOWS[currentConfig.windows];
+      const deckSpec = DECKS[currentConfig.deck];
+      const rampSpec = RAMPS[currentConfig.ramp];
+
+      // Calculate Total Estimated Price
+      const totalPrice = sizeSpec.basePrice + 
+                         paintSpec.price + 
+                         interiorSpec.price + 
+                         powerSpec.price + 
+                         windowSpec.price + 
+                         deckSpec.price + 
+                         rampSpec.price;
+
+      const formattedPrice = '$' + totalPrice.toLocaleString();
+
+      // Update Displays
+      const sidePrice = document.getElementById('sidebar-price-display');
+      if (sidePrice) sidePrice.innerText = formattedPrice;
+
+      const buildDays = document.getElementById('build-days-label');
+      if (buildDays) buildDays.innerText = sizeSpec.buildDays;
+
+      const paintLabel = document.getElementById('paint-name-label');
+      if (paintLabel) paintLabel.innerText = paintSpec.name;
+
+      const powerLabel = document.getElementById('power-summary-label');
+      if (powerLabel) powerLabel.innerText = powerSpec.name;
+
+      const rampLabel = document.getElementById('ramp-summary-label');
+      if (rampLabel) rampLabel.innerText = rampSpec.name;
+
+      // Floating Badge in 3D Viewport
+      const badgeSize = document.getElementById('badge-size-title');
+      if (badgeSize) badgeSize.innerText = `${sizeSpec.label}`;
+
+      const badgeInt = document.getElementById('badge-interior-status');
+      if (badgeInt) badgeInt.innerText = interiorSpec.name.replace('Finish', '').trim();
+
+      const badgePwr = document.getElementById('badge-power-status');
+      if (badgePwr) badgePwr.innerText = currentConfig.power === 'none' ? 'No Power' : (currentConfig.power === 'basic15' ? '15A Power' : '30A Mini-Split');
+
+      const badgeDck = document.getElementById('badge-deck-status');
+      if (badgeDck) badgeDck.innerText = currentConfig.deck === 'none' ? 'No Deck' : 'Cedar Deck';
+
+      // Update Modal Pre-fill Summary
+      const mSize = document.getElementById('modal-summary-size');
+      if (mSize) mSize.innerText = `${sizeSpec.label} Modern Studio Shed`;
+
+      const mPrice = document.getElementById('modal-summary-price');
+      if (mPrice) mPrice.innerText = formattedPrice;
+
+      const mPaint = document.getElementById('modal-summary-paint');
+      if (mPaint) mPaint.innerText = paintSpec.name;
+
+      const mInt = document.getElementById('modal-summary-interior');
+      if (mInt) mInt.innerText = interiorSpec.name;
+
+      const mPwr = document.getElementById('modal-summary-power');
+      if (mPwr) mPwr.innerText = powerSpec.name;
+
+      const mWin = document.getElementById('modal-summary-windows');
+      if (mWin) mWin.innerText = windowSpec.name;
+
+      const mDck = document.getElementById('modal-summary-deck');
+      if (mDck) mDck.innerText = deckSpec.name;
+
+      const mRmp = document.getElementById('modal-summary-ramp');
+      if (mRmp) mRmp.innerText = rampSpec.name;
+    }
+
+    function resetDefaults() {
+      selectOption('size', '8x16');
+      selectOption('paint', 'charcoal');
+      selectOption('interior', 'shell');
+      selectOption('power', 'none');
+      selectOption('windows', '1window');
+      selectOption('deck', 'none');
+      selectOption('ramp', 'none');
+      setEnvironment('day');
+      setCameraView('exterior');
+    }
+
+    function shareConfiguration() {
+      const params = new URLSearchParams({
+        size: currentConfig.size,
+        paint: currentConfig.paint,
+        interior: currentConfig.interior,
+        power: currentConfig.power,
+        windows: currentConfig.windows,
+        deck: currentConfig.deck,
+        ramp: currentConfig.ramp
+      });
+      const shareUrl = window.location.origin + window.location.pathname + '?' + params.toString();
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        alert('📋 Custom shed design link copied to clipboard! You can share this URL with your partner or save for later.');
+      }).catch(() => {
+        prompt('Copy your custom shed link:', shareUrl);
+      });
+    }
+
+    function loadURLParams() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('size')) selectOption('size', params.get('size'));
+      if (params.has('paint')) selectOption('paint', params.get('paint'));
+      if (params.has('interior')) selectOption('interior', params.get('interior'));
+      if (params.has('power')) selectOption('power', params.get('power'));
+      if (params.has('windows')) selectOption('windows', params.get('windows'));
+      if (params.has('deck')) selectOption('deck', params.get('deck'));
+      if (params.has('ramp')) selectOption('ramp', params.get('ramp'));
+    }
+
+    // -------------------------------------------------------------------------
+    // MODAL & GOOGLE SHEETS / BOOKING DISPATCH
+    // -------------------------------------------------------------------------
+    const DEFAULT_SHEETS_URL = "https://script.google.com/macros/s/AKfycbx1ny2CObuDGGI70fLdVlPqsvDnIZkhq2PkDy8cdFROT8nix9mPzKQLHOBTNS0CHS4/exec";
+
+    function openQuoteModal() {
+      updateSummaryUI();
+      const modal = document.getElementById('quote-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeQuoteModal() {
+      const modal = document.getElementById('quote-modal');
+      if (modal) modal.classList.add('hidden');
+      const success = document.getElementById('quote-success-view');
+      const form = document.getElementById('shed-quote-form');
+      if (success) success.classList.add('hidden');
+      if (form) form.classList.remove('hidden');
+    }
+
+    async function handleQuoteSubmit(event) {
+      event.preventDefault();
+      const name = document.getElementById('quote-name').value.trim();
+      const phone = document.getElementById('quote-phone').value.trim();
+      const email = document.getElementById('quote-email').value.trim();
+      const location = document.getElementById('quote-location').value.trim();
+      const timeline = document.getElementById('quote-timeline').value;
+      const notes = document.getElementById('quote-notes').value.trim();
+
+      const btn = document.getElementById('quote-submit-btn');
+      btn.disabled = true;
+      btn.innerText = 'Locking In Quote...';
+
+      const sizeSpec = SIZES[currentConfig.size];
+      const paintSpec = PAINTS[currentConfig.paint];
+      const interiorSpec = INTERIORS[currentConfig.interior];
+      const powerSpec = POWERS[currentConfig.power];
+      const windowSpec = WINDOWS[currentConfig.windows];
+      const deckSpec = DECKS[currentConfig.deck];
+      const rampSpec = RAMPS[currentConfig.ramp];
+
+      const totalPrice = sizeSpec.basePrice + paintSpec.price + interiorSpec.price + powerSpec.price + windowSpec.price + deckSpec.price + rampSpec.price;
+
+      const messageContent = [
+        `[3D SHED CONFIGURATOR SUBMISSION]`,
+        `Dimensions: ${sizeSpec.label}`,
+        `Paint & Siding: ${paintSpec.name}`,
+        `Interior Finish: ${interiorSpec.name}`,
+        `Power Package: ${powerSpec.name}`,
+        `Side Windows: ${windowSpec.name}`,
+        `Deck Option: ${deckSpec.name}`,
+        `Ramp Option: ${rampSpec.name}`,
+        `Estimated Total: $${totalPrice.toLocaleString()}`,
+        `Site Location: ${location}`,
+        `Desired Timeline: ${timeline}`,
+        `Client Notes: ${notes || 'None'}`
+      ].join('\n');
+
+      const bookingPayload = {
+        type: "booking",
+        name: name,
+        email: email,
+        phone: phone,
+        message: messageContent,
+        timestamp: new Date().toISOString()
+      };
+
+      const url = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
+
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify(bookingPayload)
+        });
+      } catch (err) {
+        console.warn("Sheets dispatch fallback:", err);
+      }
+
+      // Show success screen
+      btn.disabled = false;
+      btn.innerText = 'Send Quote & Consultation Request';
+      document.getElementById('shed-quote-form').classList.add('hidden');
+      document.getElementById('quote-success-view').classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // INITIALIZATION ON LOAD
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      // Initialize Three.js 3D canvas
+      if (typeof THREE !== 'undefined') {
+        init3D();
+      } else {
+        console.error('Three.js failed to load.');
+      }
+      // Load query params if any
+      loadURLParams();
+      // Update UI specs
+      updateSummaryUI();
+    });
+  </script>
+</body>
+</html>
