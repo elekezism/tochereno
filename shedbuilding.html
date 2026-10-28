@@ -65,14 +65,14 @@
       background: rgba(0, 0, 0, 0.4);
     }
     .glass-pill {
-      background: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.88);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.6);
       box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.07);
     }
     .glass-pill-dark {
-      background: rgba(18, 18, 20, 0.82);
+      background: rgba(18, 20, 24, 0.86);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -93,20 +93,12 @@
       box-shadow: 0 0 0 3px #18181b;
       transform: scale(1.08);
     }
-    /* Pulse for lighting toggle */
-    @keyframes subtlePulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.6; }
-    }
-    .pulse-amber {
-      animation: subtlePulse 2.5s infinite ease-in-out;
-    }
   </style>
 </head>
-<body class="antialiased min-h-screen flex flex-col font-sans bg-[#F7F7F5] text-zinc-900 selection:bg-zinc-900 selection:text-white">
+<body class="antialiased min-h-screen flex flex-col font-sans bg-[#F5F5F3] text-zinc-900 selection:bg-zinc-900 selection:text-white">
 
   <!-- Header Navigation -->
-  <header class="sticky top-0 w-full z-40 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md transition-all">
+  <header class="sticky top-0 w-full z-40 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md transition-all">
     <div class="max-w-[1560px] mx-auto px-4 sm:px-8 flex justify-between items-center h-[70px]">
       
       <!-- Brand Logo & Back to Home -->
@@ -121,7 +113,7 @@
         <span class="hidden md:inline-block text-zinc-300">|</span>
         <div class="hidden md:flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200/80 rounded-full">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-          <span class="font-mono text-[10px] font-bold text-amber-900 uppercase tracking-wider">3D Shed Studio</span>
+          <span class="font-mono text-[10px] font-bold text-amber-900 uppercase tracking-wider">3D Architectural Studio</span>
         </div>
       </div>
 
@@ -152,17 +144,17 @@
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-mono text-[10px] font-bold tracking-widest uppercase text-amber-600 bg-amber-100/70 px-2 py-0.5 rounded">CUSTOM ARCHITECTURAL BUILDER</span>
-            <span class="font-mono text-[10px] text-zinc-400">MODEL // MODERN STUDIO SHED</span>
+            <span class="font-mono text-[10px] font-bold tracking-widest uppercase text-amber-700 bg-amber-100 px-2 py-0.5 rounded">ARCHITECTURAL 3D BLUEPRINT</span>
+            <span class="font-mono text-[10px] text-zinc-400">SKETCHUP-STYLE ILLUSTRATION // MODERN STUDIO SHED</span>
           </div>
           <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-zinc-950 mt-0.5">
-            Design Your Custom Backyard Studio Shed
+            Design & Customize Your Modern Studio Shed
           </h1>
         </div>
         <div class="flex items-center gap-2 text-xs font-mono text-zinc-500">
           <span class="inline-flex items-center gap-1 bg-white border border-zinc-200 px-2.5 py-1 rounded-full shadow-2xs">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Real-Time 3D Rendering</span>
+            <span>Interactive 3D Engine</span>
           </span>
           <button onclick="resetDefaults()" class="hover:text-zinc-950 underline cursor-pointer text-[11px]">Reset Defaults</button>
         </div>
@@ -172,14 +164,14 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-grow items-stretch">
         
         <!-- 3D VIEWPORT CONTAINER (Lg: 7 cols) -->
-        <div class="lg:col-span-7 flex flex-col min-h-[480px] lg:min-h-[640px] relative rounded-2xl overflow-hidden border border-zinc-300/80 bg-linear-to-b from-zinc-900 to-zinc-950 shadow-md">
+        <div class="lg:col-span-7 flex flex-col min-h-[480px] lg:min-h-[640px] relative rounded-2xl overflow-hidden border border-zinc-300/80 bg-[#e8eef3] shadow-md">
           
           <!-- WebGL Three.js Canvas Container -->
           <div id="three-viewport" class="viewport-container w-full h-full flex-grow relative cursor-grab active:cursor-grabbing">
             <!-- Loading indicator -->
-            <div id="canvas-loader" class="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 text-white z-20 transition-opacity duration-500">
-              <div class="w-10 h-10 border-3 border-zinc-700 border-t-amber-500 rounded-full animate-spin mb-3"></div>
-              <span class="font-mono text-xs uppercase tracking-widest text-zinc-400">Loading 3D Studio Engine...</span>
+            <div id="canvas-loader" class="absolute inset-0 flex flex-col items-center justify-center bg-[#e8eef3] text-zinc-800 z-20 transition-opacity duration-500">
+              <div class="w-10 h-10 border-3 border-zinc-300 border-t-amber-500 rounded-full animate-spin mb-3"></div>
+              <span class="font-mono text-xs uppercase tracking-widest text-zinc-600">Loading 3D Architectural Engine...</span>
             </div>
           </div>
 
@@ -193,10 +185,10 @@
                 <span>🚗</span> <span>Exterior 360°</span>
               </button>
               <button onclick="setCameraView('side')" id="cam-btn-side" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
-                <span>🪟</span> <span>Side Wall</span>
+                <span>🪟</span> <span>Side Windows</span>
               </button>
               <button onclick="setCameraView('entrance')" id="cam-btn-entrance" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
-                <span>🚪</span> <span>Deck & Door</span>
+                <span>🚪</span> <span>White Door & Deck</span>
               </button>
               <button onclick="setCameraView('interior')" id="cam-btn-interior" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1">
                 <span>🛋️</span> <span>Inside View</span>
@@ -208,13 +200,13 @@
 
             <!-- Lighting Environment Preset Toggle -->
             <div class="glass-pill-dark px-2 py-1.5 rounded-full flex items-center gap-1 pointer-events-auto shadow-lg">
-              <button onclick="setEnvironment('day')" id="env-btn-day" class="p-1.5 rounded-full text-amber-400 bg-zinc-800 hover:bg-zinc-700 transition-all cursor-pointer" title="Daylight Clear Sky">
+              <button onclick="setEnvironment('day')" id="env-btn-day" class="p-1.5 rounded-full text-amber-400 bg-zinc-800 hover:bg-zinc-700 transition-all cursor-pointer" title="Daylight Clear Blueprint">
                 <span class="material-symbols-outlined text-[16px]">sunny</span>
               </button>
-              <button onclick="setEnvironment('sunset')" id="env-btn-sunset" class="p-1.5 rounded-full text-zinc-400 hover:text-amber-400 hover:bg-zinc-800 transition-all cursor-pointer" title="Golden Hour Sunset">
+              <button onclick="setEnvironment('sunset')" id="env-btn-sunset" class="p-1.5 rounded-full text-zinc-400 hover:text-amber-400 hover:bg-zinc-800 transition-all cursor-pointer" title="Golden Hour Watercolor">
                 <span class="material-symbols-outlined text-[16px]">wb_twilight</span>
               </button>
-              <button onclick="setEnvironment('night')" id="env-btn-night" class="p-1.5 rounded-full text-zinc-400 hover:text-indigo-300 hover:bg-zinc-800 transition-all cursor-pointer" title="Night Studio Glow">
+              <button onclick="setEnvironment('night')" id="env-btn-night" class="p-1.5 rounded-full text-zinc-400 hover:text-indigo-300 hover:bg-zinc-800 transition-all cursor-pointer" title="Night Blueprint Glow">
                 <span class="material-symbols-outlined text-[16px]">bedtime</span>
               </button>
             </div>
@@ -233,6 +225,8 @@
                 <span id="badge-interior-status">Exterior Shell</span>
                 <span>•</span>
                 <span id="badge-power-status">No Power</span>
+                <span>•</span>
+                <span id="badge-windows-status">1 Window (Front)</span>
                 <span>•</span>
                 <span id="badge-deck-status">No Deck</span>
               </div>
@@ -266,8 +260,8 @@
           </div>
 
           <!-- Interaction Hint Overlay -->
-          <div class="absolute top-16 left-3 pointer-events-none text-[10px] font-mono text-zinc-400 bg-black/40 backdrop-blur-sm px-2 py-1 rounded border border-white/5 hidden md:block">
-            <span>🖱️ Drag to orbit • Scroll to zoom • Right-click to pan</span>
+          <div class="absolute top-16 left-3 pointer-events-none text-[10px] font-mono text-zinc-600 bg-white/70 backdrop-blur-sm px-2 py-1 rounded border border-black/5 hidden md:block">
+            <span>🖱️ Drag to orbit 360° • Scroll to zoom • Right-click to pan</span>
           </div>
 
         </div>
@@ -367,7 +361,7 @@
                 <span class="font-mono text-[10px] text-amber-700 font-semibold" id="paint-name-label">Midnight Charcoal</span>
               </div>
               <p class="text-xs text-zinc-500 leading-relaxed">
-                Vertical Board & Batten architectural siding inspired by TOCHE Reno's signature studio build.
+                Vertical Board & Batten architectural siding. Paired with crisp white doors & window trim.
               </p>
 
               <!-- Color Palette Swatches -->
@@ -430,7 +424,7 @@
                 </button>
               </div>
               <p class="text-xs text-zinc-500 leading-relaxed">
-                Choose the interior delivery status. The default is exterior shell only with exposed 2x4 framing.
+                Choose the interior delivery status. The default is exterior shell only with exposed structural 2x4 framing.
               </p>
 
               <div class="space-y-2 pt-1">
@@ -545,14 +539,14 @@
               <div class="flex justify-between items-center">
                 <label class="font-bold text-xs uppercase tracking-wider text-zinc-800 flex items-center gap-1.5">
                   <span class="w-5 h-5 rounded-full bg-zinc-900 text-white text-[10px] font-mono flex items-center justify-center font-bold">5</span>
-                  <span>Side Windows & Glazing</span>
+                  <span>Windows & Glazing</span>
                 </label>
                 <button type="button" onclick="setCameraView('side')" class="text-[10px] font-mono text-zinc-500 hover:text-zinc-900 underline flex items-center gap-1">
-                  <span>View Side Wall 🪟</span>
+                  <span>View Windows 🪟</span>
                 </button>
               </div>
               <p class="text-xs text-zinc-500 leading-relaxed">
-                Default includes 1 oversized upper clerestory transom window band across the high front roofline plus glass French doors. Add side windows for natural cross-ventilation.
+                Default includes 1 large picture window with white trim on the front facade plus the high clerestory transom window band. Add side windows for natural cross-ventilation.
               </p>
 
               <div class="grid grid-cols-2 gap-2 pt-1">
@@ -560,21 +554,21 @@
                 <button type="button" onclick="selectOption('windows', '1window')" data-category="windows" data-value="1window" class="option-card active p-3 rounded-xl border border-zinc-900 text-left bg-white cursor-pointer relative ring-2 ring-zinc-900">
                   <span class="absolute -top-2 right-2 bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
                   <div class="font-bold text-xs text-zinc-900">1 Window (Default)</div>
-                  <p class="text-[10px] text-zinc-500 mt-1">Clerestory front transom glass + glass French doors</p>
+                  <p class="text-[10px] text-zinc-500 mt-1">1 Front Picture Window + High Clerestory Transom Band</p>
                   <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">INCLUDED</div>
                 </button>
 
                 <!-- +1 Side Picture Window -->
                 <button type="button" onclick="selectOption('windows', 'plus1')" data-category="windows" data-value="plus1" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
                   <div class="font-bold text-xs text-zinc-900">+1 Side Picture Window</div>
-                  <p class="text-[10px] text-zinc-500 mt-1">36"x48" Low-E black-framed architectural window on side</p>
+                  <p class="text-[10px] text-zinc-500 mt-1">36"x48" Low-E white-casing window on right side wall</p>
                   <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">+$750</div>
                 </button>
 
                 <!-- +2 Side Casement Windows -->
                 <button type="button" onclick="selectOption('windows', 'plus2')" data-category="windows" data-value="plus2" class="option-card p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative">
                   <div class="font-bold text-xs text-zinc-900">+2 Side Windows</div>
-                  <p class="text-[10px] text-zinc-500 mt-1">Dual side windows for cross-breeze and balanced lighting</p>
+                  <p class="text-[10px] text-zinc-500 mt-1">Dual operable side casement windows for cross-breeze</p>
                   <div class="font-mono font-bold text-[11px] text-zinc-900 mt-2">+$1,400</div>
                 </button>
 
@@ -612,7 +606,7 @@
                       <span class="font-bold text-xs text-zinc-900">No Deck (Ground Entry)</span>
                       <span class="bg-zinc-900 text-white font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">DEFAULT</span>
                     </div>
-                    <span class="text-[11px] text-zinc-500">Standard flush door threshold with architectural ground stepping pavers</span>
+                    <span class="text-[11px] text-zinc-500">Standard flush door threshold with architectural stepping pavers</span>
                   </div>
                   <span class="font-mono font-bold text-xs text-zinc-900">INCLUDED</span>
                 </button>
@@ -633,7 +627,7 @@
                       <span class="font-bold text-xs text-zinc-900">6' x 16' Full-Width Studio Deck</span>
                       <span class="bg-amber-100 text-amber-900 font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">FAVORITE</span>
                     </div>
-                    <span class="text-[11px] text-zinc-500">Spans the entire 16ft front facade for indoor-outdoor lounge living</span>
+                    <span class="text-[11px] text-zinc-500">Spans the entire front facade for indoor-outdoor lounge living</span>
                   </div>
                   <span class="font-mono font-bold text-xs text-zinc-900">+$3,400</span>
                 </button>
@@ -741,7 +735,7 @@
           From 3D Blueprint to Finished Sanctuary
         </h2>
         <p class="text-sm text-zinc-600 mt-2 leading-relaxed">
-          Every TOCHE Reno studio shed is engineered with precision, from the initial SketchUp 3D model through ground foundation, heavy-duty 2x4 framing, single-slope rafters, Andersen transom glass, and custom tiered Western Red Cedar decking.
+          Every TOCHE Reno studio shed is engineered with precision, from the initial SketchUp 3D model through ground foundation, heavy-duty 2x4 framing, single-slope rafters, Andersen transom glass, white French doors, and custom tiered Western Red Cedar decking.
         </p>
       </div>
 
@@ -755,8 +749,8 @@
           </div>
           <div class="p-3.5">
             <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">COMPLETED EXTERIOR</span>
-            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">Midnight Charcoal Board & Batten</h3>
-            <p class="text-[11px] text-zinc-500 mt-1">Single-slope roofline, Andersen clerestory transom glass, French doors, and cedar porch.</p>
+            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">Midnight Charcoal & White Doors</h3>
+            <p class="text-[11px] text-zinc-500 mt-1">Single-slope high roofline, Andersen clerestory transom glass, white French doors, and cedar porch.</p>
           </div>
         </div>
 
@@ -767,8 +761,8 @@
           </div>
           <div class="p-3.5">
             <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">3D BLUEPRINTING</span>
-            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">Architectural Modeling</h3>
-            <p class="text-[11px] text-zinc-500 mt-1">Custom 16x10 ft digital blueprint engineered for optimal daylighting and slope runoff.</p>
+            <h3 class="font-bold text-sm text-zinc-900 mt-0.5">SketchUp Architectural Model</h3>
+            <p class="text-[11px] text-zinc-500 mt-1">10 ft front height sloping to 8.5 ft rear, maximizing daylight and rainwater runoff.</p>
           </div>
         </div>
 
@@ -870,7 +864,7 @@
           <div><span class="text-zinc-400">Outside Paint:</span> <strong id="modal-summary-paint">Midnight Charcoal</strong></div>
           <div><span class="text-zinc-400">Interior Status:</span> <strong id="modal-summary-interior">Exterior Shell Only</strong></div>
           <div><span class="text-zinc-400">Power Hook Up:</span> <strong id="modal-summary-power">No Power</strong></div>
-          <div><span class="text-zinc-400">Side Windows:</span> <strong id="modal-summary-windows">1 Clerestory (Default)</strong></div>
+          <div><span class="text-zinc-400">Side Windows:</span> <strong id="modal-summary-windows">1 Window (Front)</strong></div>
           <div><span class="text-zinc-400">Deck:</span> <strong id="modal-summary-deck">No Deck</strong></div>
           <div><span class="text-zinc-400">Ramp:</span> <strong id="modal-summary-ramp">No Ramp</strong></div>
         </div>
@@ -957,12 +951,12 @@
     };
 
     const PAINTS = {
-      'charcoal': { name: 'Midnight Charcoal', hex: 0x222326, hexCode: '#222326', trimHex: 0x111112, price: 0, desc: 'TOCHE Signature Matte Charcoal Board & Batten' },
-      'white': { name: 'Studio Crisp White', hex: 0xf4f4f5, hexCode: '#f4f4f5', trimHex: 0x18181b, price: 0, desc: 'Scandinavian White with Black Architectural Trim' },
-      'cedar': { name: 'Pacific Natural Cedar', hex: 0xa86539, hexCode: '#a86539', trimHex: 0x5a3118, price: 850, desc: 'Vertical Cedar Tone Siding with Marine UV Satin Finish' },
-      'sage': { name: 'Coastal Sage Green', hex: 0x556353, hexCode: '#556353', trimHex: 0x272e26, price: 250, desc: 'Pacific Northwest Contemporary Muted Earthy Green' },
-      'navy': { name: 'Deep Industrial Navy', hex: 0x1e2d3d, hexCode: '#1e2d3d', trimHex: 0x0f172a, price: 250, desc: 'Architectural Dark Navy with Matte Black Metal Hardware' },
-      'grey': { name: 'Slate Stone Grey', hex: 0x474e54, hexCode: '#474e54', trimHex: 0x262b30, price: 0, desc: 'Clean Modern Mineral Grey with Charcoal Trim' }
+      'charcoal': { name: 'Midnight Charcoal', hex: 0x24272c, hexCode: '#24272c', trimHex: 0x141619, edgeHex: 0x101114, price: 0, desc: 'TOCHE Signature Matte Charcoal Board & Batten' },
+      'white': { name: 'Studio Crisp White', hex: 0xf6f7f9, hexCode: '#f6f7f9', trimHex: 0xd4d4d8, edgeHex: 0x1e2024, price: 0, desc: 'Scandinavian White with Clean Architectural Trim' },
+      'cedar': { name: 'Pacific Natural Cedar', hex: 0xb56d39, hexCode: '#b56d39', trimHex: 0x6e3d1b, edgeHex: 0x3d200e, price: 850, desc: 'Vertical Cedar Tone Siding with Marine UV Satin Finish' },
+      'sage': { name: 'Coastal Sage Green', hex: 0x576b55, hexCode: '#576b55', trimHex: 0x2e3b2c, edgeHex: 0x1e271c, price: 250, desc: 'Pacific Northwest Contemporary Muted Earthy Green' },
+      'navy': { name: 'Deep Industrial Navy', hex: 0x1f3044, hexCode: '#1f3044', trimHex: 0x111c29, edgeHex: 0x090f17, price: 250, desc: 'Architectural Dark Navy with Crisp White Accents' },
+      'grey': { name: 'Slate Stone Grey', hex: 0x4d545b, hexCode: '#4d545b', trimHex: 0x2b3036, edgeHex: 0x1c2024, price: 0, desc: 'Clean Modern Mineral Grey with Charcoal Trim' }
     };
 
     const INTERIORS = {
@@ -978,8 +972,8 @@
     };
 
     const WINDOWS = {
-      '1window': { name: '1 Clerestory Transom Window (Default)', price: 0, desc: 'Oversized front clerestory transom window band across high front roofline + French glass doors' },
-      'plus1': { name: '+1 Large Side Picture Window', price: 750, desc: '36"x48" Low-E double-pane black-framed picture window on side wall' },
+      '1window': { name: '1 Window (Default)', price: 0, desc: 'Front Architectural Picture Window + High Front Clerestory Transom Band' },
+      'plus1': { name: '+1 Large Side Picture Window', price: 750, desc: '36"x48" Low-E double-pane white-framed picture window on side wall' },
       'plus2': { name: '+2 Side Casement Windows', price: 1400, desc: 'Dual operable side casement windows for natural cross-ventilation and views' },
       'plus3': { name: '+3 Panoramic Windows', price: 1950, desc: 'Wrap-around daylight package (2 on right wall, 1 on left wall)' }
     };
@@ -1003,7 +997,7 @@
       paint: 'charcoal',      // Default signature charcoal
       interior: 'shell',      // Default exterior shell only
       power: 'none',          // Default no power
-      windows: '1window',     // Default 1 window
+      windows: '1window',     // Default 1 window (front picture window + clerestory)
       deck: 'none',           // Default no deck
       ramp: 'none',           // Default no ramp
       lightsOn: true,
@@ -1012,7 +1006,7 @@
     };
 
     // -------------------------------------------------------------------------
-    // THREE.JS 3D PROCEDURAL ENGINE
+    // THREE.JS 3D PROCEDURAL ENGINE (ILLUSTRATION CAD STYLE)
     // -------------------------------------------------------------------------
     let scene, camera, renderer, controls;
     let shedGroup = null;
@@ -1020,18 +1014,23 @@
     let pointLights = [];
     let sunLight = null;
     let ambientLight = null;
-    let exteriorSconceLight = null;
     let isTransitioningCam = false;
     let targetCamPos = new THREE.Vector3();
     let targetLookAt = new THREE.Vector3();
 
-    // Procedural textures generator
-    const textures = {
-      woodPlank: createWoodTexture('#c9935a', '#8b5a2b', true),
-      deckCedar: createWoodTexture('#b36f3c', '#7c431b', false),
-      plywoodSubfloor: createPlywoodTexture(),
-      grassGround: createGrassTexture()
-    };
+    // Helper: Add Crisp Architectural Illustration Outline Strokes
+    function addIllustrationLines(mesh, color = 0x15171c, thresholdAngle = 20) {
+      if (!mesh || !mesh.geometry) return;
+      const edges = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+        color: color,
+        linewidth: 1.5,
+        transparent: true,
+        opacity: 0.95
+      }));
+      mesh.add(line);
+      return line;
+    }
 
     function init3D() {
       const container = document.getElementById('three-viewport');
@@ -1040,54 +1039,59 @@
       const width = container.clientWidth || 800;
       const height = container.clientHeight || 500;
 
-      // 1. Scene
+      // 1. Scene with Architectural Blueprint Sky
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xdce7eb); // Soft daytime sky
-      scene.fog = new THREE.FogExp2(0xdce7eb, 0.025);
+      scene.background = new THREE.Color(0xe4ecf2); // Crisp drafting sky
+      scene.fog = new THREE.FogExp2(0xe4ecf2, 0.02);
 
-      // 2. Camera
-      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-      camera.position.set(7.5, 3.8, 8.5);
+      // 2. Camera: Positioned at 3/4 Front Angle viewing high front wall, white doors, front window, and deck
+      camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+      camera.position.set(6.8, 3.4, 7.8);
 
-      // 3. Renderer
+      // 3. Renderer with Clean Cel / Illustrative Shading Tone
       renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.1;
       container.appendChild(renderer.domElement);
 
       // 4. OrbitControls
       controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
-      controls.dampingFactor = 0.06;
+      controls.dampingFactor = 0.08;
       controls.maxPolarAngle = Math.PI / 2 - 0.02; // Keep camera above ground
-      controls.minDistance = 3;
-      controls.maxDistance = 24;
-      controls.target.set(0, 1.4, 0);
+      controls.minDistance = 3.5;
+      controls.maxDistance = 25;
+      controls.target.set(0, 1.45, 0);
 
-      // 5. Lighting Setup
-      ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      // 5. Architectural Lighting: Crisp sunlight and bright ambient fill
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
       scene.add(ambientLight);
 
-      sunLight = new THREE.DirectionalLight(0xfff7e6, 1.35);
-      sunLight.position.set(12, 18, 10);
+      sunLight = new THREE.DirectionalLight(0xfffbf2, 1.25);
+      sunLight.position.set(10, 16, 12);
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.width = 2048;
       sunLight.shadow.mapSize.height = 2048;
       sunLight.shadow.camera.near = 0.5;
       sunLight.shadow.camera.far = 40;
-      const d = 10;
+      const d = 11;
       sunLight.shadow.camera.left = -d;
       sunLight.shadow.camera.right = d;
       sunLight.shadow.camera.top = d;
       sunLight.shadow.camera.bottom = -d;
-      sunLight.shadow.bias = -0.0003;
+      sunLight.shadow.bias = -0.0004;
       scene.add(sunLight);
 
-      // 6. Build Ground Environment
+      // Secondary soft rim light for illustrative contours
+      const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.45);
+      rimLight.position.set(-10, 10, -10);
+      scene.add(rimLight);
+
+      // 6. Build Stylized Ground Environment
       buildGround();
 
       // 7. Initial Build of Procedural Shed
@@ -1097,7 +1101,7 @@
       const loader = document.getElementById('canvas-loader');
       if (loader) {
         loader.style.opacity = '0';
-        setTimeout(() => loader.remove(), 500);
+        setTimeout(() => loader.remove(), 400);
       }
 
       // 8. Event Listeners
@@ -1124,7 +1128,7 @@
       if (isTransitioningCam) {
         camera.position.lerp(targetCamPos, 0.08);
         controls.target.lerp(targetLookAt, 0.08);
-        if (camera.position.distanceTo(targetCamPos) < 0.05 && controls.target.distanceTo(targetLookAt) < 0.05) {
+        if (camera.position.distanceTo(targetCamPos) < 0.04 && controls.target.distanceTo(targetLookAt) < 0.04) {
           isTransitioningCam = false;
         }
       }
@@ -1139,123 +1143,52 @@
     }
 
     // -------------------------------------------------------------------------
-    // PROCEDURAL TEXTURE GENERATORS
-    // -------------------------------------------------------------------------
-    function createWoodTexture(primaryColor, darkColor, isInterior) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-
-      ctx.fillStyle = primaryColor;
-      ctx.fillRect(0, 0, 512, 512);
-
-      const plankWidth = isInterior ? 64 : 42;
-      for (let x = 0; x < 512; x += plankWidth) {
-        // Plank separator
-        ctx.strokeStyle = darkColor;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 512);
-        ctx.stroke();
-
-        // Subtle grain lines
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
-        for (let i = 0; i < 4; i++) {
-          ctx.beginPath();
-          ctx.moveTo(x + Math.random() * plankWidth, 0);
-          ctx.lineTo(x + Math.random() * plankWidth, 512);
-          ctx.stroke();
-        }
-      }
-
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(2, 2);
-      return texture;
-    }
-
-    function createPlywoodTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#c7a977';
-      ctx.fillRect(0, 0, 256, 256);
-
-      // Noise speckles
-      for (let i = 0; i < 2000; i++) {
-        const x = Math.random() * 256;
-        const y = Math.random() * 256;
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.07)';
-        ctx.fillRect(x, y, Math.random() * 4, Math.random() * 2);
-      }
-
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(2, 2);
-      return texture;
-    }
-
-    function createGrassTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#4c6439';
-      ctx.fillRect(0, 0, 256, 256);
-
-      for (let i = 0; i < 1500; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? '#3c522b' : '#577542';
-        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-      }
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(20, 20);
-      return texture;
-    }
-
-    // -------------------------------------------------------------------------
-    // GROUND & ENVIRONMENT
+    // STYLIZED GROUND ENVIRONMENT (ILLUSTRATIVE PEDESTAL / LAWN)
     // -------------------------------------------------------------------------
     function buildGround() {
       groundGroup = new THREE.Group();
 
-      // Grass lawn plane
-      const grassGeo = new THREE.PlaneGeometry(60, 60);
-      const grassMat = new THREE.MeshStandardMaterial({
-        map: textures.grassGround,
-        roughness: 0.9,
+      // Circular Architectural Display Plinth
+      const plinthGeo = new THREE.CylinderGeometry(13.5, 14, 0.25, 64);
+      const plinthMat = new THREE.MeshStandardMaterial({
+        color: 0x5b7543, // Stylized architectural lawn green
+        roughness: 0.85,
         metalness: 0.05
       });
-      const grass = new THREE.Mesh(grassGeo, grassMat);
-      grass.rotation.x = -Math.PI / 2;
-      grass.position.y = -0.01;
-      grass.receiveShadow = true;
-      groundGroup.add(grass);
+      const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+      plinth.position.y = -0.125;
+      plinth.receiveShadow = true;
+      addIllustrationLines(plinth, 0x273b18, 40);
+      groundGroup.add(plinth);
 
-      // Foundation Gravel Pad
-      const padGeo = new THREE.BoxGeometry(9.5, 0.12, 6.5);
+      // Subtle Outer Drafting Ring
+      const ringGeo = new THREE.RingGeometry(14.05, 14.15, 64);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.24;
+      groundGroup.add(ring);
+
+      // Crushed Charcoal Foundation Gravel Pad under the shed
+      const padGeo = new THREE.BoxGeometry(9.2, 0.1, 5.8);
       const padMat = new THREE.MeshStandardMaterial({
-        color: 0x47494a,
+        color: 0x3b3d40,
         roughness: 0.95
       });
       const pad = new THREE.Mesh(padGeo, padMat);
-      pad.position.set(0, 0.05, 0);
+      pad.position.set(0, 0.04, 0);
       pad.receiveShadow = true;
+      addIllustrationLines(pad, 0x1f2124);
       groundGroup.add(pad);
 
-      // Modern Slate Stepping Stones leading to front door
+      // Architectural Modern Slate Stepping Stones leading to front door
       for (let i = 0; i < 4; i++) {
-        const stoneGeo = new THREE.BoxGeometry(0.8, 0.05, 0.5);
-        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.8 });
+        const stoneGeo = new THREE.BoxGeometry(0.85, 0.04, 0.48);
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.7 });
         const stone = new THREE.Mesh(stoneGeo, stoneMat);
-        stone.position.set(0, 0.03, 2.4 + (i * 0.75));
+        stone.position.set(-0.4, 0.03, 2.35 + (i * 0.72));
         stone.receiveShadow = true;
+        addIllustrationLines(stone, 0x52525b);
         groundGroup.add(stone);
       }
 
@@ -1263,7 +1196,86 @@
     }
 
     // -------------------------------------------------------------------------
-    // REBUILD PROCEDURAL SHED 3D MODEL
+    // HELPER: CREATE ARCHITECTURAL WINDOW WITH WHITE TRIM & ILLUSTATION GLASS
+    // -------------------------------------------------------------------------
+    function createArchitecturalWindow(winWidth = 1.0, winHeight = 1.25, casingColor = 0xffffff, dividedCols = 2, dividedRows = 2) {
+      const winGroup = new THREE.Group();
+
+      const trimThickness = 0.05;
+      const casingWidth = 0.08;
+
+      // 1. Exterior Casing Trim (Crisp White)
+      const casingMat = new THREE.MeshStandardMaterial({
+        color: casingColor,
+        roughness: 0.35,
+        metalness: 0.05
+      });
+
+      // Frame box
+      const frameGeo = new THREE.BoxGeometry(winWidth + (casingWidth * 2), winHeight + (casingWidth * 2), trimThickness);
+      const frame = new THREE.Mesh(frameGeo, casingMat);
+      frame.castShadow = true;
+      addIllustrationLines(frame, 0x18181b);
+      winGroup.add(frame);
+
+      // 2. Projecting Window Sill at Bottom
+      const sillGeo = new THREE.BoxGeometry(winWidth + (casingWidth * 2) + 0.12, 0.05, trimThickness + 0.07);
+      const sill = new THREE.Mesh(sillGeo, casingMat);
+      sill.position.set(0, -(winHeight / 2) - casingWidth, 0.02);
+      sill.castShadow = true;
+      addIllustrationLines(sill, 0x18181b);
+      winGroup.add(sill);
+
+      // 3. Illustrative Sky-Blue Glass with Soft Transparency
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xcae8f5,
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.12,
+        metalness: 0.4,
+        transmission: 0.6,
+        ior: 1.5
+      });
+
+      const glassGeo = new THREE.BoxGeometry(winWidth, winHeight, 0.02);
+      const glass = new THREE.Mesh(glassGeo, glassMat);
+      glass.position.z = 0.01;
+      addIllustrationLines(glass, 0x2563eb, 30);
+      winGroup.add(glass);
+
+      // 4. White Divided Lite Mullion Bars
+      const barMat = casingMat;
+      const barThick = 0.022;
+
+      // Vertical mullions
+      for (let c = 1; c < dividedCols; c++) {
+        const mx = -winWidth / 2 + (c * (winWidth / dividedCols));
+        const barV = new THREE.Mesh(new THREE.BoxGeometry(barThick, winHeight, 0.028), barMat);
+        barV.position.set(mx, 0, 0.012);
+        addIllustrationLines(barV, 0x18181b);
+        winGroup.add(barV);
+      }
+
+      // Horizontal mullions
+      for (let r = 1; r < dividedRows; r++) {
+        const my = -winHeight / 2 + (r * (winHeight / dividedRows));
+        const barH = new THREE.Mesh(new THREE.BoxGeometry(winWidth, barThick, 0.028), barMat);
+        barH.position.set(0, my, 0.012);
+        addIllustrationLines(barH, 0x18181b);
+        winGroup.add(barH);
+      }
+
+      // Interior Dark Depth Backing
+      const backingMat = new THREE.MeshBasicMaterial({ color: 0x1a1c20 });
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(winWidth, winHeight, 0.01), backingMat);
+      backing.position.z = -0.02;
+      winGroup.add(backing);
+
+      return winGroup;
+    }
+
+    // -------------------------------------------------------------------------
+    // REBUILD PROCEDURAL SHED 3D MODEL (CORRECT ROOF, WHITE DOORS & WINDOWS)
     // -------------------------------------------------------------------------
     function rebuildShed() {
       if (shedGroup) {
@@ -1280,407 +1292,563 @@
       const paintSpec = PAINTS[currentConfig.paint] || PAINTS['charcoal'];
       const interiorSpec = INTERIORS[currentConfig.interior];
 
-      // Convert feet to Three.js units (1 ft = ~0.3048m)
+      // Convert feet to Three.js units (1 ft = 0.3048m)
       const FT = 0.3048;
-      const width = sizeSpec.w * FT;    // Width along X
-      const depth = sizeSpec.d * FT;    // Depth along Z
-      const hFront = sizeSpec.hFront * FT; // 10 ft front height
-      const hRear = sizeSpec.hRear * FT;   // 8.5 ft rear height
-      const hAvg = (hFront + hRear) / 2;
+      const width = sizeSpec.w * FT;       // Width along X
+      const depth = sizeSpec.d * FT;       // Depth along Z
+      const hFront = sizeSpec.hFront * FT; // 10 ft front height (HIGH WALL)
+      const hRear = sizeSpec.hRear * FT;   // 8.5 ft rear height (LOWER WALL)
+      const floorThickness = 0.18;
+      const wallThick = 0.12;
+
+      // EXACT SLOPE: Roof slopes DOWN towards the rear (-Z)
+      // Front is at Z = +depth/2 with height hFront
+      // Rear is at Z = -depth/2 with height hRear
       const slopeAngle = Math.atan2(hFront - hRear, depth);
 
-      // Materials
+      // MATERIALS (Architectural Illustration Style)
       const sidingMat = new THREE.MeshStandardMaterial({
         color: paintSpec.hex,
-        roughness: currentConfig.paint === 'cedar' ? 0.6 : 0.75,
-        metalness: 0.1,
-        map: currentConfig.paint === 'cedar' ? textures.deckCedar : null
+        roughness: currentConfig.paint === 'cedar' ? 0.55 : 0.72,
+        metalness: 0.08
       });
 
-      const trimMat = new THREE.MeshStandardMaterial({
-        color: paintSpec.trimHex,
-        roughness: 0.6,
-        metalness: 0.2
+      // WHITE ARCHITECTURAL TRIM & DOORS (User Request: "the door should be white by default")
+      const whiteTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.32,
+        metalness: 0.05
+      });
+
+      const darkHardwareMat = new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.3,
+        metalness: 0.8
       });
 
       const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
+        color: 0xcfeaf8,
         transparent: true,
-        opacity: 0.32,
-        roughness: 0.08,
-        metalness: 0.9,
-        transmission: 0.7,
+        opacity: 0.55,
+        roughness: 0.1,
+        metalness: 0.35,
+        transmission: 0.65,
         ior: 1.5
       });
 
-      const frameBlackMat = new THREE.MeshStandardMaterial({
-        color: 0x18181b,
-        roughness: 0.4,
-        metalness: 0.6
-      });
-
       const woodStudMat = new THREE.MeshStandardMaterial({
-        color: 0xd9b48f,
-        roughness: 0.8
+        color: 0xd9b388,
+        roughness: 0.75
       });
 
-      // 1. FLOOR & FOUNDATION JOISTS
-      const floorThickness = 0.18;
+      // 1. FLOOR & SUBFLOOR
       const floorGeo = new THREE.BoxGeometry(width, floorThickness, depth);
       const floorMat = currentConfig.interior === 'luxury' 
-        ? new THREE.MeshStandardMaterial({ map: textures.woodPlank, roughness: 0.45 })
+        ? new THREE.MeshStandardMaterial({ color: 0xb57845, roughness: 0.45 })
         : (currentConfig.interior === 'drywall'
             ? new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.7 })
-            : new THREE.MeshStandardMaterial({ map: textures.plywoodSubfloor, roughness: 0.85 }));
+            : new THREE.MeshStandardMaterial({ color: 0xc4a675, roughness: 0.85 }));
 
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.position.set(0, floorThickness / 2, 0);
       floor.receiveShadow = true;
       floor.castShadow = true;
+      addIllustrationLines(floor, 0x1e2024);
       shedGroup.add(floor);
 
       // Perimeter floor rim joist band (dark bronze/black)
       const rimGeo = new THREE.BoxGeometry(width + 0.04, floorThickness + 0.02, depth + 0.04);
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0x1f2124, roughness: 0.7 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.7 });
       const rim = new THREE.Mesh(rimGeo, rimMat);
       rim.position.set(0, floorThickness / 2, 0);
+      addIllustrationLines(rim, 0x141518);
       shedGroup.add(rim);
 
-      // 2. REAR WALL (Solid Wall)
-      const wallThick = 0.12;
+      // 2. REAR WALL (Low Wall: Height = hRear at Z = -depth / 2)
       const rearWallGeo = new THREE.BoxGeometry(width, hRear, wallThick);
       const rearWall = new THREE.Mesh(rearWallGeo, sidingMat);
       rearWall.position.set(0, floorThickness + hRear / 2, -depth / 2 + wallThick / 2);
       rearWall.castShadow = true;
       rearWall.receiveShadow = true;
+      addIllustrationLines(rearWall, paintSpec.edgeHex);
       shedGroup.add(rearWall);
 
-      // 3. FRONT WALL WITH FRENCH DOOR CUTOUT & CLERESTORY TRANSOM
-      const doorWidth = 1.85;   // ~6 ft wide double French door
-      const doorHeight = 2.15;  // ~7 ft tall
-      const transomHeight = hFront - doorHeight - 0.25; // Upper transom glass band
-      const leftFrontWidth = (width - doorWidth) / 2;
+      // 3. FRONT WALL (High Wall: Height = hFront at Z = +depth / 2)
+      // Features:
+      // - Crisp WHITE 15-Lite Double French Doors
+      // - Clear Architectural Front Window (Default 1 Window)
+      // - High Clerestory Transom Window band across the top!
+      const doorWidth = 1.8;   // 6 ft wide double French door
+      const doorHeight = 2.15; // 7 ft tall
+      const transomHeight = hFront - doorHeight - 0.22; // ~2.5 ft clerestory transom glass
 
-      // Left front siding panel
-      const leftFrontGeo = new THREE.BoxGeometry(leftFrontWidth, doorHeight, wallThick);
-      const leftFront = new THREE.Mesh(leftFrontGeo, sidingMat);
-      leftFront.position.set(-width / 2 + leftFrontWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
-      leftFront.castShadow = true;
-      leftFront.receiveShadow = true;
-      shedGroup.add(leftFront);
+      // In 16ft+ shed, place doors centered-left and large picture window on the right
+      // In 12ft shed, adjust spacing proportionally
+      const doorCenterX = width >= 4.5 ? -0.65 : -0.35;
+      const frontWinCenterX = width >= 4.5 ? (doorCenterX + doorWidth / 2 + 1.15) : (doorCenterX + doorWidth / 2 + 0.75);
+      const frontWinWidth = width >= 4.5 ? 1.05 : 0.85;
+      const frontWinHeight = 1.25;
 
-      // Right front siding panel
-      const rightFront = leftFront.clone();
-      rightFront.position.x = width / 2 - leftFrontWidth / 2;
-      shedGroup.add(rightFront);
-
-      // Header beam above doors
-      const headerGeo = new THREE.BoxGeometry(doorWidth, 0.14, wallThick);
-      const header = new THREE.Mesh(headerGeo, trimMat);
-      header.position.set(0, floorThickness + doorHeight + 0.07, depth / 2 - wallThick / 2);
-      shedGroup.add(header);
-
-      // CLERESTORY TRANSOM WINDOW (Default 1 Window across high front wall)
-      const transomY = floorThickness + doorHeight + 0.14 + (transomHeight / 2);
-      const transomFrameGeo = new THREE.BoxGeometry(width - 0.2, transomHeight, 0.08);
-      const transomFrame = new THREE.Mesh(transomFrameGeo, frameBlackMat);
-      transomFrame.position.set(0, transomY, depth / 2 - wallThick / 2);
-      shedGroup.add(transomFrame);
-
-      const transomGlassGeo = new THREE.BoxGeometry(width - 0.35, transomHeight - 0.1, 0.02);
-      const transomGlass = new THREE.Mesh(transomGlassGeo, glassMat);
-      transomGlass.position.set(0, transomY, depth / 2 - wallThick / 2);
-      shedGroup.add(transomGlass);
-
-      // Transom vertical mullion dividers
-      const numMullions = Math.max(3, Math.round(sizeSpec.w / 4));
-      for (let i = 1; i < numMullions; i++) {
-        const mulX = -width / 2 + 0.2 + (i * ((width - 0.4) / numMullions));
-        const mulGeo = new THREE.BoxGeometry(0.04, transomHeight - 0.05, 0.05);
-        const mul = new THREE.Mesh(mulGeo, frameBlackMat);
-        mul.position.set(mulX, transomY, depth / 2 - wallThick / 2);
-        shedGroup.add(mul);
+      // Solid Front Siding panels around doors & windows
+      // Left of door
+      const leftSidingWidth = (doorCenterX - doorWidth / 2) - (-width / 2);
+      if (leftSidingWidth > 0.05) {
+        const leftFrontGeo = new THREE.BoxGeometry(leftSidingWidth, doorHeight, wallThick);
+        const leftFront = new THREE.Mesh(leftFrontGeo, sidingMat);
+        leftFront.position.set(-width / 2 + leftSidingWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
+        leftFront.castShadow = true;
+        addIllustrationLines(leftFront, paintSpec.edgeHex);
+        shedGroup.add(leftFront);
       }
 
-      // FRENCH DOUBLE DOORS
-      const doorFrameGeo = new THREE.BoxGeometry(doorWidth, doorHeight, 0.1);
-      const doorFrame = new THREE.Mesh(doorFrameGeo, frameBlackMat);
-      doorFrame.position.set(0, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
-      shedGroup.add(doorFrame);
+      // Between door and window
+      const midSidingWidth = (frontWinCenterX - frontWinWidth / 2) - (doorCenterX + doorWidth / 2);
+      if (midSidingWidth > 0.05) {
+        const midFrontGeo = new THREE.BoxGeometry(midSidingWidth, doorHeight, wallThick);
+        const midFront = new THREE.Mesh(midFrontGeo, sidingMat);
+        midFront.position.set((doorCenterX + doorWidth / 2) + midSidingWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
+        midFront.castShadow = true;
+        addIllustrationLines(midFront, paintSpec.edgeHex);
+        shedGroup.add(midFront);
+      }
 
-      // Left & Right Glass Leaf Doors
+      // Right of window
+      const rightSidingWidth = (width / 2) - (frontWinCenterX + frontWinWidth / 2);
+      if (rightSidingWidth > 0.05) {
+        const rightFrontGeo = new THREE.BoxGeometry(rightSidingWidth, doorHeight, wallThick);
+        const rightFront = new THREE.Mesh(rightFrontGeo, sidingMat);
+        rightFront.position.set((frontWinCenterX + frontWinWidth / 2) + rightSidingWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
+        rightFront.castShadow = true;
+        addIllustrationLines(rightFront, paintSpec.edgeHex);
+        shedGroup.add(rightFront);
+      }
+
+      // Siding under the front window
+      const underWinHeight = floorThickness + (doorHeight - frontWinHeight) / 2;
+      const underWinGeo = new THREE.BoxGeometry(frontWinWidth, (doorHeight - frontWinHeight) / 2, wallThick);
+      const underWin = new THREE.Mesh(underWinGeo, sidingMat);
+      underWin.position.set(frontWinCenterX, floorThickness + ((doorHeight - frontWinHeight) / 4), depth / 2 - wallThick / 2);
+      underWin.castShadow = true;
+      addIllustrationLines(underWin, paintSpec.edgeHex);
+      shedGroup.add(underWin);
+
+      // Siding above the front window (under transom)
+      const aboveWinGeo = new THREE.BoxGeometry(frontWinWidth, (doorHeight - frontWinHeight) / 2, wallThick);
+      const aboveWin = new THREE.Mesh(aboveWinGeo, sidingMat);
+      aboveWin.position.set(frontWinCenterX, floorThickness + doorHeight - ((doorHeight - frontWinHeight) / 4), depth / 2 - wallThick / 2);
+      aboveWin.castShadow = true;
+      addIllustrationLines(aboveWin, paintSpec.edgeHex);
+      shedGroup.add(aboveWin);
+
+      // Header beam spanning above doors & window
+      const headerGeo = new THREE.BoxGeometry(width, 0.12, wallThick + 0.02);
+      const header = new THREE.Mesh(headerGeo, whiteTrimMat);
+      header.position.set(0, floorThickness + doorHeight + 0.06, depth / 2 - wallThick / 2);
+      header.castShadow = true;
+      addIllustrationLines(header, 0x18181b);
+      shedGroup.add(header);
+
+      // 4. CRISP WHITE 15-LITE DOUBLE FRENCH DOORS (User Request: "the door should be white by default")
+      const doorGroup = new THREE.Group();
+      doorGroup.position.set(doorCenterX, floorThickness + doorHeight / 2, depth / 2);
+
+      // White Door Outer Frame & Casing
+      const doorCasingGeo = new THREE.BoxGeometry(doorWidth + 0.14, doorHeight + 0.07, 0.06);
+      const doorCasing = new THREE.Mesh(doorCasingGeo, whiteTrimMat);
+      doorCasing.position.set(0, 0, 0);
+      addIllustrationLines(doorCasing, 0x18181b);
+      doorGroup.add(doorCasing);
+
+      // Two White French Door Leaves
+      const leafWidth = (doorWidth - 0.06) / 2;
       [-1, 1].forEach(side => {
-        const leafWidth = (doorWidth - 0.12) / 2;
-        const leafGeo = new THREE.BoxGeometry(leafWidth, doorHeight - 0.12, 0.04);
-        const leaf = new THREE.Mesh(leafGeo, frameBlackMat);
-        leaf.position.set(side * (leafWidth / 2 + 0.02), floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
-        shedGroup.add(leaf);
+        const leafGroup = new THREE.Group();
+        leafGroup.position.set(side * (leafWidth / 2 + 0.015), 0, 0.02);
 
-        const leafGlassGeo = new THREE.BoxGeometry(leafWidth - 0.16, doorHeight - 0.28, 0.02);
+        // White perimeter stiles & rails
+        const leafFrameGeo = new THREE.BoxGeometry(leafWidth, doorHeight - 0.04, 0.04);
+        const leafFrame = new THREE.Mesh(leafFrameGeo, whiteTrimMat);
+        addIllustrationLines(leafFrame, 0x18181b);
+        leafGroup.add(leafFrame);
+
+        // Glass pane
+        const paneW = leafWidth - 0.14;
+        const paneH = doorHeight - 0.28;
+        const leafGlassGeo = new THREE.BoxGeometry(paneW, paneH, 0.02);
         const leafGlass = new THREE.Mesh(leafGlassGeo, glassMat);
-        leafGlass.position.copy(leaf.position);
-        shedGroup.add(leafGlass);
+        leafGlass.position.z = 0.01;
+        addIllustrationLines(leafGlass, 0x2563eb, 30);
+        leafGroup.add(leafGlass);
 
-        // Sleek Vertical Modern Door Handle
-        const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.45, 12);
-        const handleMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.9, roughness: 0.2 });
-        const handle = new THREE.Mesh(handleGeo, handleMat);
-        handle.position.set(side * 0.08, floorThickness + 1.05, depth / 2 + 0.02);
-        shedGroup.add(handle);
+        // 15-Lite White Grid Mullions (3 columns x 5 rows)
+        const gridCols = 3;
+        const gridRows = 5;
+        const gridBarMat = whiteTrimMat;
+        const barThick = 0.022;
+
+        // Vertical grid bars
+        for (let c = 1; c < gridCols; c++) {
+          const gx = -paneW / 2 + (c * (paneW / gridCols));
+          const gv = new THREE.Mesh(new THREE.BoxGeometry(barThick, paneH, 0.025), gridBarMat);
+          gv.position.set(gx, 0, 0.012);
+          addIllustrationLines(gv, 0x18181b);
+          leafGroup.add(gv);
+        }
+
+        // Horizontal grid bars
+        for (let r = 1; r < gridRows; r++) {
+          const gy = -paneH / 2 + (r * (paneH / gridRows));
+          const gh = new THREE.Mesh(new THREE.BoxGeometry(paneW, barThick, 0.025), gridBarMat);
+          gh.position.set(0, gy, 0.012);
+          addIllustrationLines(gh, 0x18181b);
+          leafGroup.add(gh);
+        }
+
+        // Modern Sleek Matte Black Door Lever Handle
+        const handleStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 12), darkHardwareMat);
+        handleStem.rotation.x = Math.PI / 2;
+        handleStem.position.set(-side * (leafWidth / 2 - 0.08), -0.05, 0.04);
+        leafGroup.add(handleStem);
+
+        const handleLever = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.018), darkHardwareMat);
+        handleLever.position.set(-side * (leafWidth / 2 - 0.12), -0.05, 0.06);
+        addIllustrationLines(handleLever, 0x000000);
+        leafGroup.add(handleLever);
+
+        doorGroup.add(leafGroup);
       });
 
-      // 4. SIDE WALLS (Angled sloping top from hFront to hRear)
-      [-1, 1].forEach(side => {
-        const sideGroup = new THREE.Group();
-        const sideWallShape = new THREE.Shape();
-        sideWallShape.moveTo(-depth / 2, 0);
-        sideWallShape.lineTo(depth / 2, 0);
-        sideWallShape.lineTo(depth / 2, hFront);
-        sideWallShape.lineTo(-depth / 2, hRear);
-        sideWallShape.closePath();
+      shedGroup.add(doorGroup);
 
-        const extrudeSettings = { depth: wallThick, bevelEnabled: false };
-        const sideWallGeo = new THREE.ExtrudeGeometry(sideWallShape, extrudeSettings);
-        const sideWall = new THREE.Mesh(sideWallGeo, sidingMat);
-        sideWall.rotation.y = side === 1 ? -Math.PI / 2 : Math.PI / 2;
-        sideWall.position.set(side * (width / 2 - (side === 1 ? wallThick : 0)), floorThickness, side === 1 ? 0 : 0);
-        sideWall.castShadow = true;
-        sideWall.receiveShadow = true;
-        sideGroup.add(sideWall);
-        shedGroup.add(sideGroup);
-      });
+      // 5. THE DEFAULT 1 WINDOW (Prominent Front Architectural Window with White Trim)
+      // (User Request: "theres no window showing... default shed has 1 window")
+      const frontWindow = createArchitecturalWindow(frontWinWidth, frontWinHeight, 0xffffff, 2, 3);
+      frontWindow.position.set(frontWinCenterX, floorThickness + doorHeight / 2, depth / 2 + 0.01);
+      shedGroup.add(frontWindow);
 
-      // 5. VERTICAL BOARD & BATTEN TRIM STRIPS
-      // Generates vertical 3D battens every 0.35m (~14") along exterior walls
-      const battenThick = 0.03;
-      const battenWidth = 0.04;
+      // 6. HIGH FRONT CLERESTORY TRANSOM WINDOW BAND
+      // Across the high front wall directly beneath the high roofline
+      const transomY = floorThickness + doorHeight + 0.12 + (transomHeight / 2);
+      const transomFrameGeo = new THREE.BoxGeometry(width - 0.16, transomHeight, 0.06);
+      const transomFrame = new THREE.Mesh(transomFrameGeo, whiteTrimMat);
+      transomFrame.position.set(0, transomY, depth / 2 - wallThick / 2);
+      addIllustrationLines(transomFrame, 0x18181b);
+      shedGroup.add(transomFrame);
+
+      const transomGlassGeo = new THREE.BoxGeometry(width - 0.32, transomHeight - 0.1, 0.02);
+      const transomGlass = new THREE.Mesh(transomGlassGeo, glassMat);
+      transomGlass.position.set(0, transomY, depth / 2 - wallThick / 2 + 0.01);
+      addIllustrationLines(transomGlass, 0x2563eb, 30);
+      shedGroup.add(transomGlass);
+
+      // Vertical White Dividers for Transom
+      const numTransomMullions = Math.max(3, Math.round(sizeSpec.w / 3.5));
+      for (let i = 1; i < numTransomMullions; i++) {
+        const mx = -width / 2 + 0.2 + (i * ((width - 0.4) / numTransomMullions));
+        const tm = new THREE.Mesh(new THREE.BoxGeometry(0.04, transomHeight - 0.05, 0.04), whiteTrimMat);
+        tm.position.set(mx, transomY, depth / 2 - wallThick / 2 + 0.015);
+        addIllustrationLines(tm, 0x18181b);
+        shedGroup.add(tm);
+      }
+
+      // 7. SIDE WALLS (MATHEMATICALLY EXACT TRAPEZOIDAL PRISMS)
+      // Front is at Z = +depth/2 (height hFront)
+      // Rear is at Z = -depth/2 (height hRear)
+      function createSideWallGeometry(wX, dZ, hF, hR, thickness) {
+        // 8 vertices for the trapezoidal prism
+        const halfT = thickness / 2;
+        const halfD = dZ / 2;
+        const positions = [
+          // Front quad (at Z = +halfD, height hF)
+          -halfT, 0, halfD,   halfT, 0, halfD,   halfT, hF, halfD,  -halfT, hF, halfD,
+          // Rear quad (at Z = -halfD, height hR)
+          -halfT, 0, -halfD,  halfT, 0, -halfD,  halfT, hR, -halfD, -halfT, hR, -halfD
+        ];
+
+        // 6 faces (12 triangles)
+        const indices = [
+          // Front face (+Z)
+          0, 1, 2,  0, 2, 3,
+          // Rear face (-Z)
+          5, 4, 7,  5, 7, 6,
+          // Top sloping face
+          3, 2, 6,  3, 6, 7,
+          // Bottom face
+          4, 5, 1,  4, 1, 0,
+          // Left face (-X)
+          4, 0, 3,  4, 3, 7,
+          // Right face (+X)
+          1, 5, 6,  1, 6, 2
+        ];
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Left Wall
+      const leftWallGeo = createSideWallGeometry(wallThick, depth, hFront, hRear, wallThick);
+      const leftWall = new THREE.Mesh(leftWallGeo, sidingMat);
+      leftWall.position.set(-width / 2 + wallThick / 2, floorThickness, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      addIllustrationLines(leftWall, paintSpec.edgeHex);
+      shedGroup.add(leftWall);
+
+      // Right Wall
+      const rightWallGeo = createSideWallGeometry(wallThick, depth, hFront, hRear, wallThick);
+      const rightWall = new THREE.Mesh(rightWallGeo, sidingMat);
+      rightWall.position.set(width / 2 - wallThick / 2, floorThickness, 0);
+      rightWall.castShadow = true;
+      rightWall.receiveShadow = true;
+      addIllustrationLines(rightWall, paintSpec.edgeHex);
+      shedGroup.add(rightWall);
+
+      // 8. 3D VERTICAL BOARD & BATTEN SIDING STRIPS
+      // Generates vertical strips with crisp illustration edge lines
+      const battenThick = 0.028;
+      const battenW = 0.045;
       const battenMat = sidingMat;
 
-      // Front wall battens (left & right sides of door)
-      const battenCountFront = Math.floor(leftFrontWidth / 0.35);
-      for (let i = 0; i <= battenCountFront; i++) {
-        const bx = -width / 2 + (i * 0.35) + 0.08;
-        if (bx < -doorWidth / 2 - 0.05) {
-          const bGeo = new THREE.BoxGeometry(battenWidth, doorHeight, battenThick);
+      // Front wall battens (where siding is present)
+      const battenSpacing = 0.38;
+      for (let bx = -width / 2 + 0.15; bx < width / 2; bx += battenSpacing) {
+        // Avoid door and front window cutouts
+        const inDoor = (bx > doorCenterX - doorWidth / 2 - 0.05 && bx < doorCenterX + doorWidth / 2 + 0.05);
+        const inWin = (bx > frontWinCenterX - frontWinWidth / 2 - 0.05 && bx < frontWinCenterX + frontWinWidth / 2 + 0.05);
+        if (!inDoor && !inWin) {
+          const bGeo = new THREE.BoxGeometry(battenW, doorHeight, battenThick);
           const b = new THREE.Mesh(bGeo, battenMat);
-          b.position.set(bx, floorThickness + doorHeight / 2, depth / 2 + 0.01);
+          b.position.set(bx, floorThickness + doorHeight / 2, depth / 2 + battenThick / 2);
           b.castShadow = true;
+          addIllustrationLines(b, paintSpec.edgeHex);
           shedGroup.add(b);
-
-          const bRight = b.clone();
-          bRight.position.x = -bx;
-          shedGroup.add(bRight);
         }
       }
 
       // Rear wall battens
-      const battenCountRear = Math.floor(width / 0.35);
-      for (let i = 0; i <= battenCountRear; i++) {
-        const bx = -width / 2 + (i * 0.35) + 0.05;
-        if (bx <= width / 2 - 0.05) {
-          const bGeo = new THREE.BoxGeometry(battenWidth, hRear, battenThick);
+      for (let bx = -width / 2 + 0.15; bx < width / 2; bx += battenSpacing) {
+        const bGeo = new THREE.BoxGeometry(battenW, hRear, battenThick);
+        const b = new THREE.Mesh(bGeo, battenMat);
+        b.position.set(bx, floorThickness + hRear / 2, -depth / 2 - battenThick / 2);
+        b.castShadow = true;
+        addIllustrationLines(b, paintSpec.edgeHex);
+        shedGroup.add(b);
+      }
+
+      // Side walls battens (sloping heights)
+      [-1, 1].forEach(side => {
+        for (let bz = -depth / 2 + 0.25; bz < depth / 2 - 0.15; bz += battenSpacing) {
+          // Height along slope at this Z
+          const normZ = (bz - (-depth / 2)) / depth;
+          const bH = hRear + normZ * (hFront - hRear);
+          const bGeo = new THREE.BoxGeometry(battenThick, bH, battenW);
           const b = new THREE.Mesh(bGeo, battenMat);
-          b.position.set(bx, floorThickness + hRear / 2, -depth / 2 - 0.01);
+          b.position.set(side * (width / 2 + (side === 1 ? battenThick / 2 : -battenThick / 2)), floorThickness + bH / 2, bz);
           b.castShadow = true;
+          addIllustrationLines(b, paintSpec.edgeHex);
           shedGroup.add(b);
         }
-      }
-
-      // 6. DYNAMIC SIDE WINDOWS
-      // Depending on currentConfig.windows ('1window', 'plus1', 'plus2', 'plus3')
-      const windowSpecs = [];
-      if (currentConfig.windows === 'plus1') {
-        windowSpecs.push({ side: 1, z: 0 }); // 1 on right wall
-      } else if (currentConfig.windows === 'plus2') {
-        windowSpecs.push({ side: 1, z: 0 });  // 1 on right
-        windowSpecs.push({ side: -1, z: 0 }); // 1 on left
-      } else if (currentConfig.windows === 'plus3') {
-        windowSpecs.push({ side: 1, z: -0.6 }); // 2 on right
-        windowSpecs.push({ side: 1, z: 0.6 });
-        windowSpecs.push({ side: -1, z: 0 });   // 1 on left
-      }
-
-      windowSpecs.forEach(win => {
-        const winW = 0.9;
-        const winH = 1.15;
-        const winY = floorThickness + 1.45;
-        const winFrameGeo = new THREE.BoxGeometry(0.14, winH, winW);
-        const winFrame = new THREE.Mesh(winFrameGeo, frameBlackMat);
-        winFrame.position.set(win.side * (width / 2), winY, win.z);
-        shedGroup.add(winFrame);
-
-        const winGlassGeo = new THREE.BoxGeometry(0.02, winH - 0.1, winW - 0.1);
-        const winGlass = new THREE.Mesh(winGlassGeo, glassMat);
-        winGlass.position.set(win.side * (width / 2), winY, win.z);
-        shedGroup.add(winGlass);
-
-        // Window exterior sill
-        const sillGeo = new THREE.BoxGeometry(0.2, 0.05, winW + 0.12);
-        const sill = new THREE.Mesh(sillGeo, trimMat);
-        sill.position.set(win.side * (width / 2 + win.side * 0.02), winY - winH / 2, win.z);
-        shedGroup.add(sill);
       });
 
-      // 7. ROOF & FASCIA (Single-Slope Mono-Pitch Roof with Overhangs)
-      const roofOverhangFront = 0.55; // ~22 inches front overhang
-      const roofOverhangRear = 0.35;  // ~14 inches rear overhang
-      const roofOverhangSide = 0.35;  // ~14 inches side overhang
-      const roofLength = (depth + roofOverhangFront + roofOverhangRear) / Math.cos(slopeAngle);
+      // 9. DYNAMIC SIDE WINDOWS (User options: 1window [default], plus1, plus2, plus3)
+      const sideWindowSpecs = [];
+      if (currentConfig.windows === 'plus1') {
+        sideWindowSpecs.push({ side: 1, z: 0.1 }); // 1 large picture window on right wall
+      } else if (currentConfig.windows === 'plus2') {
+        sideWindowSpecs.push({ side: 1, z: 0.1 });  // 1 on right
+        sideWindowSpecs.push({ side: -1, z: 0.1 }); // 1 on left
+      } else if (currentConfig.windows === 'plus3') {
+        sideWindowSpecs.push({ side: 1, z: -depth * 0.25 }); // 2 on right
+        sideWindowSpecs.push({ side: 1, z: depth * 0.25 });
+        sideWindowSpecs.push({ side: -1, z: 0 });             // 1 on left
+      }
+
+      sideWindowSpecs.forEach(swin => {
+        const sideWinMesh = createArchitecturalWindow(0.95, 1.2, 0xffffff, 2, 2);
+        // Rotate to align with side wall
+        sideWinMesh.rotation.y = swin.side === 1 ? Math.PI / 2 : -Math.PI / 2;
+        // Height on side wall
+        const normZ = (swin.z - (-depth / 2)) / depth;
+        const wallHAtZ = hRear + normZ * (hFront - hRear);
+        const winY = floorThickness + (wallHAtZ * 0.52);
+        sideWinMesh.position.set(swin.side * (width / 2 + 0.02), winY, swin.z);
+        shedGroup.add(sideWinMesh);
+      });
+
+      // 10. ROOF & FASCIA (CORRECTLY ORIENTED: FRONT IS HIGH, SLOPING DOWN TO REAR)
+      // (User Request: "the roof is in reverse")
+      const roofOverhangFront = 0.55; // 22 inches front overhang
+      const roofOverhangRear = 0.35;  // 14 inches rear overhang
+      const roofOverhangSide = 0.38;  // 15 inches side overhang
+      const roofThickness = 0.18;
+
+      const totalZSpan = depth + roofOverhangFront + roofOverhangRear;
+      const roofLength = totalZSpan / Math.cos(slopeAngle);
       const roofWidth = width + (roofOverhangSide * 2);
-      const roofThickness = 0.16;
 
       const roofGeo = new THREE.BoxGeometry(roofWidth, roofThickness, roofLength);
       const roofMat = new THREE.MeshStandardMaterial({
-        color: 0x18191b,
-        roughness: 0.45,
-        metalness: 0.4
+        color: 0x1e2025, // Sleek dark charcoal metal standing seam
+        roughness: 0.4,
+        metalness: 0.35
       });
       const roof = new THREE.Mesh(roofGeo, roofMat);
 
-      // Position roof at the sloping plane
-      const roofMidY = floorThickness + ((hFront + hRear) / 2) + 0.12;
-      const roofMidZ = (roofOverhangFront - roofOverhangRear) / 2;
-      roof.position.set(0, roofMidY, roofMidZ);
-      roof.rotation.x = slopeAngle;
+      // Exact mathematical center position of the roof:
+      const roofCenterZ = (roofOverhangFront - roofOverhangRear) / 2;
+      const roofCenterY = floorThickness + ((hFront + hRear) / 2) + (roofCenterZ * Math.tan(slopeAngle)) + (roofThickness / 2) + 0.05;
+
+      roof.position.set(0, roofCenterY, roofCenterZ);
+      // NEGATIVE ROTATION ensures Front (+Z) is TILTED UP and Rear (-Z) is TILTED DOWN!
+      roof.rotation.x = -slopeAngle;
       roof.castShadow = true;
       roof.receiveShadow = true;
+      addIllustrationLines(roof, 0x0a0b0d);
       shedGroup.add(roof);
 
+      // Standing Seam Metal Roof Ribs (Every 16 inches along roof surface)
+      const numRibs = Math.floor(roofWidth / 0.42);
+      const ribMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.3 });
+      for (let i = 0; i <= numRibs; i++) {
+        const ribX = -roofWidth / 2 + (i * 0.42) + 0.05;
+        if (ribX <= roofWidth / 2 - 0.05) {
+          const ribGeo = new THREE.BoxGeometry(0.025, 0.04, roofLength);
+          const rib = new THREE.Mesh(ribGeo, ribMat);
+          rib.position.set(ribX, roofCenterY + (roofThickness / 2) * Math.cos(slopeAngle) + 0.02, roofCenterZ);
+          rib.rotation.x = -slopeAngle;
+          addIllustrationLines(rib, 0x050608);
+          shedGroup.add(rib);
+        }
+      }
+
       // Cedar Soffit underside of front overhang
-      const soffitGeo = new THREE.BoxGeometry(roofWidth - 0.1, 0.03, roofOverhangFront);
-      const soffitMat = new THREE.MeshStandardMaterial({ map: textures.deckCedar, roughness: 0.5 });
+      const soffitGeo = new THREE.BoxGeometry(roofWidth - 0.1, 0.025, roofOverhangFront);
+      const soffitMat = new THREE.MeshStandardMaterial({ color: 0xb56d39, roughness: 0.45 });
       const soffit = new THREE.Mesh(soffitGeo, soffitMat);
-      soffit.position.set(0, floorThickness + hFront + 0.04, depth / 2 + roofOverhangFront / 2);
-      soffit.rotation.x = slopeAngle;
+      soffit.position.set(0, floorThickness + hFront + 0.06, depth / 2 + roofOverhangFront / 2);
+      soffit.rotation.x = -slopeAngle;
+      addIllustrationLines(soffit, 0x3d200e);
       shedGroup.add(soffit);
 
-      // 8. INTERIOR DETAILS (Shell vs Drywall vs Luxury Studio)
+      // 11. INTERIOR DETAILS (Shell vs Drywall vs Luxury Studio)
       if (currentConfig.interior === 'shell') {
-        // Build 2x4 interior wood framing studs along walls!
-        const studGeo = new THREE.BoxGeometry(0.05, hRear - 0.1, 0.09);
-        const numStudsRear = Math.floor(width / 0.45);
-        for (let i = 1; i < numStudsRear; i++) {
-          const sx = -width / 2 + (i * 0.45);
-          const stud = new THREE.Mesh(studGeo, woodStudMat);
-          stud.position.set(sx, floorThickness + hRear / 2, -depth / 2 + 0.08);
+        // Structural 2x4 framing studs on 16" centers along rear wall
+        const studMat = woodStudMat;
+        const studCount = Math.floor(width / 0.42);
+        for (let i = 1; i < studCount; i++) {
+          const sx = -width / 2 + (i * 0.42);
+          const stud = new THREE.Mesh(new THREE.BoxGeometry(0.045, hRear - 0.1, 0.09), studMat);
+          stud.position.set(sx, floorThickness + (hRear - 0.1) / 2, -depth / 2 + 0.08);
+          addIllustrationLines(stud, 0x5a3d1b);
           shedGroup.add(stud);
         }
 
-        // Sloping roof rafter beams
-        const rafterCount = Math.floor(width / 0.6);
+        // Sloping roof rafters visible inside
+        const rafterCount = Math.floor(width / 0.55);
         for (let i = 0; i <= rafterCount; i++) {
-          const rx = -width / 2 + (i * 0.6) + 0.05;
-          const rafterGeo = new THREE.BoxGeometry(0.05, 0.12, depth - 0.2);
-          const rafter = new THREE.Mesh(rafterGeo, woodStudMat);
-          rafter.position.set(rx, roofMidY - 0.12, 0);
-          rafter.rotation.x = slopeAngle;
+          const rx = -width / 2 + (i * 0.55) + 0.1;
+          const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, depth - 0.2), studMat);
+          rafter.position.set(rx, roofCenterY - 0.14, 0);
+          rafter.rotation.x = -slopeAngle;
+          addIllustrationLines(rafter, 0x5a3d1b);
           shedGroup.add(rafter);
         }
       } else if (currentConfig.interior === 'drywall') {
-        // Interior smooth finished drywall walls
-        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: 0.85 });
-        const dwRearGeo = new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02);
-        const dwRear = new THREE.Mesh(dwRearGeo, dwMat);
-        dwRear.position.set(0, floorThickness + hRear / 2, -depth / 2 + 0.08);
+        // Finished smooth drywall
+        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f3, roughness: 0.8 });
+        const dwRear = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02), dwMat);
+        dwRear.position.set(0, floorThickness + (hRear - 0.1) / 2, -depth / 2 + 0.08);
         shedGroup.add(dwRear);
 
-        // Baseboards
-        const bbGeo = new THREE.BoxGeometry(width - 0.2, 0.1, 0.02);
-        const bbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
-        const bb = new THREE.Mesh(bbGeo, bbMat);
-        bb.position.set(0, floorThickness + 0.05, -depth / 2 + 0.09);
+        // White baseboard
+        const bb = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.09, 0.02), whiteTrimMat);
+        bb.position.set(0, floorThickness + 0.045, -depth / 2 + 0.09);
+        addIllustrationLines(bb, 0x18181b);
         shedGroup.add(bb);
       } else if (currentConfig.interior === 'luxury') {
-        // Luxury European Oak finish + vertical cedar slat accent wall!
-        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f3, roughness: 0.8 });
-        const dwRearGeo = new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02);
-        const dwRear = new THREE.Mesh(dwRearGeo, dwMat);
-        dwRear.position.set(0, floorThickness + hRear / 2, -depth / 2 + 0.08);
+        // Luxury European oak flooring + vertical cedar slat accent wall!
+        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.8 });
+        const dwRear = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02), dwMat);
+        dwRear.position.set(0, floorThickness + (hRear - 0.1) / 2, -depth / 2 + 0.08);
         shedGroup.add(dwRear);
 
         // Vertical Cedar Slats on back accent wall
         const slatCount = Math.floor((width - 0.6) / 0.12);
-        const slatGeo = new THREE.BoxGeometry(0.035, hRear - 0.2, 0.02);
-        const slatMat = new THREE.MeshStandardMaterial({ color: 0x9e5c32, roughness: 0.45 });
+        const slatMat = new THREE.MeshStandardMaterial({ color: 0xa86539, roughness: 0.45 });
         for (let i = 0; i < slatCount; i++) {
           const slatX = -(width - 0.6) / 2 + (i * 0.12);
-          const slat = new THREE.Mesh(slatGeo, slatMat);
-          slat.position.set(slatX, floorThickness + hRear / 2, -depth / 2 + 0.1);
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.035, hRear - 0.2, 0.02), slatMat);
+          slat.position.set(slatX, floorThickness + (hRear - 0.2) / 2, -depth / 2 + 0.1);
+          addIllustrationLines(slat, 0x3d200e);
           shedGroup.add(slat);
         }
 
-        // Modern baseboards
-        const bbGeo = new THREE.BoxGeometry(width - 0.2, 0.09, 0.02);
-        const bbMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
-        const bb = new THREE.Mesh(bbGeo, bbMat);
-        bb.position.set(0, floorThickness + 0.05, -depth / 2 + 0.11);
+        // Modern black baseboard
+        const bb = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.09, 0.02), darkHardwareMat);
+        bb.position.set(0, floorThickness + 0.045, -depth / 2 + 0.11);
+        addIllustrationLines(bb, 0x000000);
         shedGroup.add(bb);
       }
 
-      // 9. ELECTRICAL & LIGHTING PACKAGES
+      // 12. ELECTRICAL & LIGHTING PACKAGES
       if (currentConfig.power !== 'none') {
-        // Exterior weatherproof electrical disconnect / subpanel on rear wall
-        const panelGeo = new THREE.BoxGeometry(0.24, 0.38, 0.14);
-        const panelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.3 });
-        const panel = new THREE.Mesh(panelGeo, panelMat);
+        // Weatherproof exterior disconnect / subpanel on rear wall
+        const panelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3 });
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.38, 0.14), panelMat);
         panel.position.set(-width / 2 + 0.45, floorThickness + 1.2, -depth / 2 - 0.08);
+        addIllustrationLines(panel, 0x1e293b);
         shedGroup.add(panel);
 
-        // Metal conduit running down to ground
-        const conduitGeo = new THREE.CylinderGeometry(0.015, 0.015, 1.2, 8);
-        const conduit = new THREE.Mesh(conduitGeo, panelMat);
+        const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 8), panelMat);
         conduit.position.set(-width / 2 + 0.45, floorThickness + 0.6, -depth / 2 - 0.08);
         shedGroup.add(conduit);
 
         // Mini-split Heat Pump Compressor Unit on side wall (if Pro 30A package)
         if (currentConfig.power === 'pro30') {
-          const compGeo = new THREE.BoxGeometry(0.42, 0.65, 0.78);
           const compMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.4, roughness: 0.5 });
-          const comp = new THREE.Mesh(compGeo, compMat);
+          const comp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.65, 0.78), compMat);
           comp.position.set(-width / 2 - 0.32, 0.45, -depth / 4);
           comp.castShadow = true;
+          addIllustrationLines(comp, 0x3f3f46);
           shedGroup.add(comp);
 
-          // Fan grill on compressor
-          const fanGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.02, 16);
-          const fanMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.3 });
-          const fan = new THREE.Mesh(fanGeo, fanMat);
+          const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 16), darkHardwareMat);
           fan.rotation.z = Math.PI / 2;
           fan.position.set(-width / 2 - 0.54, 0.48, -depth / 4);
           shedGroup.add(fan);
 
           // Interior wall mini-split head unit
-          const headGeo = new THREE.BoxGeometry(0.85, 0.28, 0.18);
-          const headMat = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.3 });
-          const head = new THREE.Mesh(headGeo, headMat);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.18), whiteTrimMat);
           head.position.set(0, floorThickness + hRear - 0.35, -depth / 2 + 0.16);
+          addIllustrationLines(head, 0x18181b);
           shedGroup.add(head);
         }
 
         // Interior Recessed LED Can Lights (Emits Real Warm Point Lights)
         const lightPositions = [
-          [-width / 4, roofMidY - 0.18, 0],
-          [width / 4, roofMidY - 0.18, 0]
+          [-width / 4, roofCenterY - 0.22, 0],
+          [width / 4, roofCenterY - 0.22, 0]
         ];
         if (currentConfig.power === 'pro30' || sizeSpec.w > 16) {
-          lightPositions.push([-width / 3, roofMidY - 0.18, depth / 4]);
-          lightPositions.push([width / 3, roofMidY - 0.18, depth / 4]);
+          lightPositions.push([-width / 3, roofCenterY - 0.22, depth / 4]);
+          lightPositions.push([width / 3, roofCenterY - 0.22, depth / 4]);
         }
 
         lightPositions.forEach(pos => {
-          // Fixture trim ring
-          const potGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16);
           const potMat = new THREE.MeshStandardMaterial({
             color: 0xffffff,
-            emissive: currentConfig.lightsOn ? 0xfff3d6 : 0x000000,
-            emissiveIntensity: currentConfig.lightsOn ? 0.9 : 0
+            emissive: currentConfig.lightsOn ? 0xffe6a3 : 0x000000,
+            emissiveIntensity: currentConfig.lightsOn ? 1.0 : 0
           });
-          const pot = new THREE.Mesh(potGeo, potMat);
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16), potMat);
           pot.position.set(pos[0], pos[1], pos[2]);
           shedGroup.add(pot);
 
           if (currentConfig.lightsOn) {
-            const pl = new THREE.PointLight(0xffedd5, 1.25, 6, 2);
+            const pl = new THREE.PointLight(0xffedd5, 1.35, 6.5, 2);
             pl.position.set(pos[0], pos[1] - 0.05, pos[2]);
             pl.castShadow = true;
             pl.shadow.bias = -0.002;
@@ -1691,42 +1859,44 @@
       }
 
       // Exterior Modern Downlight Sconce beside French Door
-      const sconceGeo = new THREE.BoxGeometry(0.08, 0.22, 0.09);
-      const sconceMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.8 });
-      const sconce = new THREE.Mesh(sconceGeo, sconceMat);
-      sconce.position.set(doorWidth / 2 + 0.25, floorThickness + 1.8, depth / 2 + 0.02);
+      const sconce = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.09), darkHardwareMat);
+      sconce.position.set(doorCenterX + doorWidth / 2 + 0.18, floorThickness + 1.8, depth / 2 + 0.04);
+      addIllustrationLines(sconce, 0x000000);
       shedGroup.add(sconce);
 
       if (currentConfig.lightsOn) {
-        const sconceBulb = new THREE.PointLight(0xffb74d, 0.9, 3.5, 2);
-        sconceBulb.position.set(doorWidth / 2 + 0.25, floorThickness + 1.72, depth / 2 + 0.08);
+        const sconceBulb = new THREE.PointLight(0xffb74d, 0.95, 3.8, 2);
+        sconceBulb.position.set(doorCenterX + doorWidth / 2 + 0.18, floorThickness + 1.72, depth / 2 + 0.1);
         shedGroup.add(sconceBulb);
         pointLights.push(sconceBulb);
       }
 
-      // 10. CUSTOM CEDAR DECK (Porch / Full Deck / Lounge Platform)
+      // 13. CUSTOM CEDAR DECK (Porch / Full Deck / Lounge Platform)
       if (currentConfig.deck !== 'none') {
-        let deckW = 2.4; // 8 ft wide porch
+        let deckW = 2.4;  // 8 ft wide porch
         let deckD = 1.35; // 4.5 ft deep
         let deckH = floorThickness;
+        let deckCenterX = doorCenterX; // Aligned with the French door!
 
         if (currentConfig.deck === 'full6') {
           deckW = width;
           deckD = 1.85; // 6 ft deep
+          deckCenterX = 0;
         } else if (currentConfig.deck === 'lounge8') {
           deckW = width + 1.2;
           deckD = 2.5;  // 8.2 ft deep
+          deckCenterX = 0;
         }
 
         const deckGroup = new THREE.Group();
-        deckGroup.position.set(0, 0, depth / 2 + deckD / 2);
+        deckGroup.position.set(deckCenterX, 0, depth / 2 + deckD / 2);
 
         // Deck foundation rim & joists
-        const dRimGeo = new THREE.BoxGeometry(deckW, deckH, deckD);
-        const dRimMat = new THREE.MeshStandardMaterial({ color: 0x4a2a16, roughness: 0.8 });
-        const dRim = new THREE.Mesh(dRimGeo, dRimMat);
+        const dRimMat = new THREE.MeshStandardMaterial({ color: 0x4a2814, roughness: 0.8 });
+        const dRim = new THREE.Mesh(new THREE.BoxGeometry(deckW, deckH, deckD), dRimMat);
         dRim.position.y = deckH / 2;
         dRim.receiveShadow = true;
+        addIllustrationLines(dRim, 0x241208);
         deckGroup.add(dRim);
 
         // Individual Cedar Deck Boards with gaps
@@ -1734,19 +1904,15 @@
         const plankW = deckW - 0.04;
         const plankD = 0.135;
         const plankH = 0.028;
-        const deckMat = new THREE.MeshStandardMaterial({
-          map: textures.deckCedar,
-          roughness: 0.55,
-          metalness: 0.05
-        });
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0xb86835, roughness: 0.55 });
 
         for (let i = 0; i < plankCount; i++) {
           const pz = -deckD / 2 + 0.08 + (i * 0.15);
-          const pGeo = new THREE.BoxGeometry(plankW, plankH, plankD);
-          const p = new THREE.Mesh(pGeo, deckMat);
+          const p = new THREE.Mesh(new THREE.BoxGeometry(plankW, plankH, plankD), deckMat);
           p.position.set(0, deckH + plankH / 2, pz);
           p.receiveShadow = true;
           p.castShadow = true;
+          addIllustrationLines(p, 0x4d2209);
           deckGroup.add(p);
         }
 
@@ -1755,12 +1921,13 @@
         const step1 = new THREE.Mesh(new THREE.BoxGeometry(stepW, deckH * 0.5, 0.4), deckMat);
         step1.position.set(0, deckH * 0.25, deckD / 2 + 0.2);
         step1.receiveShadow = true;
+        addIllustrationLines(step1, 0x4d2209);
         deckGroup.add(step1);
 
         shedGroup.add(deckGroup);
       }
 
-      // 11. HEAVY-DUTY RAMP
+      // 14. HEAVY-DUTY RAMP
       if (currentConfig.ramp !== 'none') {
         const rampGroup = new THREE.Group();
         const rampW = 1.35; // ~4.5 ft wide ramp
@@ -1769,31 +1936,31 @@
         const rampH = floorThickness;
         const rampAngle = Math.atan2(rampH, rampL);
 
-        // Start ramp right in front of door threshold (or front of deck if present)
+        // Start ramp aligned with the door
+        const rampCenterX = doorCenterX;
         const rampStartZ = currentConfig.deck !== 'none'
           ? depth / 2 + (currentConfig.deck === 'porch4' ? 1.35 : (currentConfig.deck === 'full6' ? 1.85 : 2.5))
           : depth / 2;
 
-        const rampGeo = new THREE.BoxGeometry(rampW, rampThickness, rampL);
         const rampMat = new THREE.MeshStandardMaterial({
           color: currentConfig.ramp === 'heavy' ? 0x6e5239 : 0x4f4942,
           roughness: 0.85
         });
-        const rampMesh = new THREE.Mesh(rampGeo, rampMat);
+        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampW, rampThickness, rampL), rampMat);
         rampMesh.rotation.x = -rampAngle;
-        rampMesh.position.set(0, rampH / 2, rampStartZ + (rampL / 2));
+        rampMesh.position.set(rampCenterX, rampH / 2, rampStartZ + (rampL / 2));
         rampMesh.receiveShadow = true;
         rampMesh.castShadow = true;
+        addIllustrationLines(rampMesh, 0x1f2022);
         rampGroup.add(rampMesh);
 
         // Safety Traction Cleats for Heavy-Duty Ramp
         if (currentConfig.ramp === 'heavy') {
           for (let i = 0; i < 6; i++) {
-            const cleatGeo = new THREE.BoxGeometry(rampW - 0.1, 0.02, 0.035);
-            const cleatMat = new THREE.MeshStandardMaterial({ color: 0x1f2022, roughness: 0.7 });
-            const cleat = new THREE.Mesh(cleatGeo, cleatMat);
+            const cleat = new THREE.Mesh(new THREE.BoxGeometry(rampW - 0.1, 0.02, 0.035), darkHardwareMat);
             cleat.rotation.x = -rampAngle;
-            cleat.position.set(0, (rampH / 2) + 0.02, rampStartZ + 0.2 + (i * 0.24));
+            cleat.position.set(rampCenterX, (rampH / 2) + 0.02, rampStartZ + 0.2 + (i * 0.24));
+            addIllustrationLines(cleat, 0x000000);
             rampGroup.add(cleat);
           }
         }
@@ -1828,20 +1995,25 @@
       });
 
       if (presetName === 'exterior') {
-        targetCamPos.set(w * 0.95, h * 0.85, d * 1.6);
-        targetLookAt.set(0, h * 0.4, 0);
+        // Optimal 3/4 front view showing high front wall, white French doors, front window, and sloping roof
+        targetCamPos.set(w * 0.85, h * 0.85, d * 1.75);
+        targetLookAt.set(0, h * 0.42, 0);
       } else if (presetName === 'side') {
-        targetCamPos.set(w * 1.15, h * 0.65, 0.1);
+        // Direct side elevation view showing side windows & roof slope
+        targetCamPos.set(w * 1.25, h * 0.72, 0.2);
         targetLookAt.set(0, h * 0.45, 0);
       } else if (presetName === 'entrance') {
+        // Close-up on white doors, front window, porch deck, and steps
         const deckOffset = currentConfig.deck !== 'none' ? 1.5 : 0;
-        targetCamPos.set(0, 1.45, d * 1.1 + deckOffset + 2.8);
-        targetLookAt.set(0, 1.25, d * 0.35);
+        targetCamPos.set(-0.3, 1.45, d * 1.05 + deckOffset + 2.7);
+        targetLookAt.set(-0.3, 1.35, d * 0.35);
       } else if (presetName === 'interior') {
+        // Inside room view
         targetCamPos.set(0, 1.35, 0.65);
         targetLookAt.set(0, 1.35, -d * 0.35);
       } else if (presetName === 'aerial') {
-        targetCamPos.set(w * 0.9, h * 2.2, d * 1.5);
+        // 45° overhead view showing whole structure and roof slope
+        targetCamPos.set(w * 0.85, h * 2.2, d * 1.6);
         targetLookAt.set(0, 0, 0);
       }
     }
@@ -1851,7 +2023,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // LIGHTING & ENVIRONMENT CONTROL
+    // LIGHTING & ENVIRONMENT CONTROL (ARCHITECTURAL DRAFTING MODES)
     // -------------------------------------------------------------------------
     function setEnvironment(mode) {
       currentConfig.env = mode;
@@ -1869,30 +2041,30 @@
       if (!scene || !sunLight || !ambientLight) return;
 
       if (mode === 'day') {
-        scene.background.set(0xdce7eb);
-        scene.fog.color.set(0xdce7eb);
+        scene.background.set(0xe4ecf2);
+        scene.fog.color.set(0xe4ecf2);
         ambientLight.color.set(0xffffff);
-        ambientLight.intensity = 0.65;
-        sunLight.color.set(0xfff7e6);
-        sunLight.intensity = 1.35;
-        sunLight.position.set(12, 18, 10);
+        ambientLight.intensity = 0.75;
+        sunLight.color.set(0xfffbf2);
+        sunLight.intensity = 1.25;
+        sunLight.position.set(10, 16, 12);
       } else if (mode === 'sunset') {
-        scene.background.set(0x3a2624);
-        scene.fog.color.set(0x3a2624);
-        ambientLight.color.set(0xff9e79);
-        ambientLight.intensity = 0.45;
-        sunLight.color.set(0xff6e38);
-        sunLight.intensity = 1.5;
-        sunLight.position.set(18, 6, 12);
+        scene.background.set(0x3e2926);
+        scene.fog.color.set(0x3e2926);
+        ambientLight.color.set(0xffa17a);
+        ambientLight.intensity = 0.55;
+        sunLight.color.set(0xff753a);
+        sunLight.intensity = 1.45;
+        sunLight.position.set(16, 6, 12);
       } else if (mode === 'night') {
-        scene.background.set(0x0a0c12);
-        scene.fog.color.set(0x0a0c12);
-        ambientLight.color.set(0x232938);
-        ambientLight.intensity = 0.22;
+        scene.background.set(0x0e131f);
+        scene.fog.color.set(0x0e131f);
+        ambientLight.color.set(0x28334a);
+        ambientLight.intensity = 0.3;
         sunLight.color.set(0x738cb3);
-        sunLight.intensity = 0.35;
+        sunLight.intensity = 0.4;
         sunLight.position.set(-10, 15, -10);
-        // Turn interior lights on automatically for night view
+        // Automatically turn on warm lights at night
         if (!currentConfig.lightsOn) toggleLights();
       }
     }
@@ -1948,7 +2120,11 @@
       if (category === 'interior') {
         setCameraView('interior');
       } else if (category === 'windows') {
-        setCameraView('side');
+        if (value === '1window') {
+          setCameraView('exterior');
+        } else {
+          setCameraView('side');
+        }
       } else if (category === 'deck' || category === 'ramp') {
         setCameraView('entrance');
       }
@@ -2005,6 +2181,9 @@
 
       const badgePwr = document.getElementById('badge-power-status');
       if (badgePwr) badgePwr.innerText = currentConfig.power === 'none' ? 'No Power' : (currentConfig.power === 'basic15' ? '15A Power' : '30A Mini-Split');
+
+      const badgeWin = document.getElementById('badge-windows-status');
+      if (badgeWin) badgeWin.innerText = windowSpec.name.replace('(Default)', '').trim();
 
       const badgeDck = document.getElementById('badge-deck-status');
       if (badgeDck) badgeDck.innerText = currentConfig.deck === 'none' ? 'No Deck' : 'Cedar Deck';
@@ -2125,7 +2304,7 @@
         `Paint & Siding: ${paintSpec.name}`,
         `Interior Finish: ${interiorSpec.name}`,
         `Power Package: ${powerSpec.name}`,
-        `Side Windows: ${windowSpec.name}`,
+        `Windows: ${windowSpec.name}`,
         `Deck Option: ${deckSpec.name}`,
         `Ramp Option: ${rampSpec.name}`,
         `Estimated Total: $${totalPrice.toLocaleString()}`,
