@@ -426,7 +426,7 @@
                       <span class="bg-amber-100 text-amber-900 font-mono text-[8px] px-1.5 py-0.2 rounded uppercase">SIGNATURE</span>
                     </div>
                     <p class="text-[11px] text-zinc-500 mt-1 leading-snug">
-                      Complete turnkey living space: Painted drywall, premium European oak luxury vinyl plank flooring, custom vertical cedar slat accent wall & ceiling detailing, and matte black trim.
+                      Complete turnkey living space: Painted drywall, premium European oak luxury vinyl plank flooring, warm cedar ceiling detailing, and matte black trim. Furniture shown for styling only.
                     </p>
                   </div>
                   <div class="text-right shrink-0">
@@ -922,7 +922,7 @@
     const INTERIORS = {
       'shell': { name: 'Exterior Shell Only', price: 0, desc: 'Raw 2x4 framing studs, plywood subfloor, exposed ceiling rafters (Default)' },
       'drywall': { name: 'Insulated & Drywalled', price: 3200, desc: 'R-13/R-21 insulation, hung & finished 5/8" drywall in Alabaster white, primed baseboards' },
-      'luxury': { name: 'Full Luxury Studio Finish', price: 6500, desc: 'Finished drywall, luxury European oak vinyl plank floors, custom vertical cedar slat accent wall & ceiling' }
+      'luxury': { name: 'Full Luxury Studio Finish', price: 6500, desc: 'Finished drywall, luxury European oak vinyl plank floors, cedar ceiling detailing' }
     };
 
     const POWERS = {
@@ -1340,7 +1340,25 @@
         // floor
         rectY(xi0, xi1, zi0, zi1, Y0 + 0.01, floorIn, '#3f3a35');
         if (fin === 'luxury') {
-          for (let x = xi0 + 0.6; x < xi1; x += 0.6) rectY(x - 0.012, x + 0.012, zi0, zi1, Y0 + 0.015, '#6b5747', 'transparent', { shade: false });
+          // wide oak planks running front-to-back with staggered end joints and natural tone variation
+          const tones = ['#a47a52', '#94694a', '#b0865c', '#8a6143', '#9c7350', '#a98058'];
+          const plankW = 0.58, plankL = 4.0;
+          let col = 0;
+          for (let x = xi0; x < xi1 - 0.01; x += plankW, col++) {
+            const x1 = Math.min(xi1, x + plankW);
+            let z = zi0 - ((col * 1.37) % plankL);            // stagger the joints
+            let k = 0;
+            while (z < zi1) {
+              const za = Math.max(zi0, z), zb = Math.min(zi1, z + plankL);
+              if (zb - za > 0.05) {
+                const tone = tones[(col * 7 + k * 3) % tones.length];
+                rectY(x, x1, za, zb, Y0 + 0.015, tone, '#5a3f2a', { strokeWidth: 0.6 });
+                // subtle grain line along the plank
+                rectY(x + plankW * 0.38, x + plankW * 0.4, za + 0.15, zb - 0.15, Y0 + 0.018, tintHex(tone, 0.88), 'transparent', { shade: false });
+              }
+              z += plankL; k++;
+            }
+          }
         } else {
           for (let x = xi0 + 4; x < xi1; x += 4) rectY(x - 0.02, x + 0.02, zi0, zi1, Y0 + 0.015, '#8f6f42', 'transparent', { shade: false });
           rectY(xi0, xi1, -0.02, 0.02, Y0 + 0.015, '#8f6f42', 'transparent', { shade: false });
@@ -1367,8 +1385,7 @@
           for (let x = xi0 + 1.333; x < xi1 - 0.3; x += 1.333) ceilStrip(x - 0.08, x + 0.08, zi0, zi1, '#e8cc9c');
         } else {
           if (fin === 'luxury') {
-            // cedar slat accent wall and cedar ceiling boards
-            for (let x = xi0 + 0.35; x < xi1 - 0.2; x += 0.45) rearIn(x - 0.11, x + 0.11, Y0 + 0.3, yc(zi0) - 0.05, 0.03, '#b8763f', '#5c3416', { strokeWidth: 0.7 });
+            // cedar ceiling boards
             for (let x = xi0 + 0.5; x < xi1; x += 0.5) ceilStrip(x - 0.015, x + 0.015, zi0, zi1, '#8d5f36');
           }
           // white baseboards
@@ -1397,6 +1414,76 @@
           if (currentConfig.power === 'pro30') {
             addBox(xi0 + W * 0.3, yc(zi0) - 1.0, zi0 + 0.33, 2.7, 0.9, 0.6, '#f4f4f4', '#9ca3af');
           }
+        }
+
+        // furnished staging for the luxury finish (drawn back-to-front)
+        if (fin === 'luxury') {
+          const fy = Y0 + 0.02;
+          const lampGlow = currentConfig.lightsOn && currentConfig.env !== 'day';
+
+          // --- lounge: sofa against the rear wall, left half ---
+          const sofaL = Math.max(4.0, Math.min(6.5, -xi0 - 1.0));
+          const sofaX = xi0 + 0.6 + sofaL / 2;
+          const zb = zi0 + 0.1, zf = zi0 + 3.0;            // sofa back / front
+          const SOFA = '#6f7c84', CUSH = '#808d95';
+
+          // area rug under the coffee table
+          const rugZ0 = zf - 0.6, rugZ1 = Math.min(zi1 - 0.5, zf + 3.6);
+          rectY(sofaX - sofaL / 2 - 0.2, sofaX + sofaL / 2 + 0.2, rugZ0, rugZ1, fy + 0.01, '#d9d0c0', '#a39a88', { shade: false });
+          rectY(sofaX - sofaL / 2 + 0.15, sofaX + sofaL / 2 - 0.15, rugZ0 + 0.35, rugZ1 - 0.35, fy + 0.015, '#cbbfa9', 'transparent', { shade: false });
+
+          // framed art above the sofa
+          rearIn(sofaX - 1.6, sofaX + 1.6, Y0 + 4.4, Y0 + 6.3, 0.04, '#1f1f22', '#000000');
+          rearIn(sofaX - 1.45, sofaX + 1.45, Y0 + 4.55, Y0 + 6.15, 0.05, '#ece5d8', '#52525b', { shade: false });
+          rearIn(sofaX - 1.15, sofaX - 0.1, Y0 + 4.85, Y0 + 5.85, 0.06, '#c8794b', 'transparent', { shade: false });
+          rearIn(sofaX + 0.1, sofaX + 1.15, Y0 + 4.95, Y0 + 5.7, 0.06, '#5e7b8c', 'transparent', { shade: false });
+
+          // sofa: plinth, backrest, seat, cushions, pillows, arms
+          addBox(sofaX, fy + 0.12, (zb + zf) / 2, sofaL - 0.3, 0.24, zf - zb - 0.3, '#2a2a2d', '#000000');
+          addBox(sofaX, fy + 1.45, zb + 0.38, sofaL, 2.2, 0.75, SOFA, '#3f474d');
+          addBox(sofaX, fy + 0.8, (zb + 0.75 + zf) / 2, sofaL, 1.1, zf - zb - 0.75, SOFA, '#3f474d');
+          const cushL = (sofaL - 1.2) / 2;
+          [-1, 1].forEach(i => addBox(sofaX + i * (cushL / 2 + 0.02), fy + 1.5, (zb + 0.8 + zf) / 2, cushL - 0.06, 0.32, zf - zb - 0.9, CUSH, '#3f474d'));
+          addBox(sofaX - sofaL / 2 + 1.0, fy + 2.05, zb + 0.95, 0.9, 0.85, 0.25, '#d9a441', '#7a5a1c');
+          addBox(sofaX + sofaL / 2 - 1.0, fy + 2.05, zb + 0.95, 0.9, 0.85, 0.25, '#ece6da', '#9a9384');
+          [-1, 1].forEach(i => addBox(sofaX + i * (sofaL / 2 - 0.3), fy + 1.15, (zb + zf) / 2, 0.6, 1.9, zf - zb, SOFA, '#3f474d'));
+
+          // floor lamp beside the sofa
+          const lx = Math.min(-0.4, sofaX + sofaL / 2 + 0.6), lz = zi0 + 0.6;
+          addBox(lx, fy + 0.04, lz, 0.8, 0.08, 0.8, '#1c1c1f', '#000000');
+          addBox(lx, fy + 2.4, lz, 0.08, 4.7, 0.08, '#1c1c1f', '#000000');
+          addBox(lx, fy + 4.85, lz, 0.95, 0.75, 0.95, lampGlow ? '#ffe7a8' : '#efe6d2', '#8a8170', { shade: !lampGlow });
+
+          // coffee table on the rug
+          const tz = zf + 1.5, tW = Math.min(3.6, sofaL - 1.0), tD = 1.7, tY = fy + 1.35;
+          [[-1, -1], [1, -1]].forEach(([a, b]) => addBox(sofaX + a * (tW / 2 - 0.2), fy + 0.65, tz + b * (tD / 2 - 0.2), 0.12, 1.3, 0.12, '#1c1c1f', '#000000'));
+          addBox(sofaX, tY, tz, tW, 0.12, tD, '#7a5233', '#3b2414', { topFill: '#8a5f3c' });
+          [[-1, 1], [1, 1]].forEach(([a, b]) => addBox(sofaX + a * (tW / 2 - 0.2), fy + 0.65, tz + b * (tD / 2 - 0.2), 0.12, 1.3, 0.12, '#1c1c1f', '#000000'));
+          addBox(sofaX + 0.6, tY + 0.2, tz, 0.9, 0.28, 0.7, '#e8e2d6', '#9a9384');               // books
+          addBox(sofaX - 0.8, tY + 0.25, tz - 0.1, 0.35, 0.38, 0.35, '#f1efe9', '#9a9384');        // vase
+          addBox(sofaX - 0.8, tY + 0.62, tz - 0.1, 0.55, 0.4, 0.55, '#5b8a4a', '#2f4f24');         // greenery
+
+          // --- work corner: desk against the rear wall, right half ---
+          const deskW = Math.max(3.2, Math.min(5.0, xi1 - 1.6));
+          const deskX = xi1 - 0.6 - deskW / 2, dz0 = zi0 + 0.1, dz1 = zi0 + 2.3, dTop = fy + 2.45;
+          [-1, 1].forEach(a => addBox(deskX + a * (deskW / 2 - 0.15), (fy + dTop) / 2, dz0 + 0.2, 0.1, dTop - fy, 0.1, '#1c1c1f', '#000000'));
+          addBox(deskX, dTop, (dz0 + dz1) / 2, deskW, 0.12, dz1 - dz0, '#c9a27a', '#6b4a2f', { topFill: '#d4ad84' });
+          // monitor, keyboard, desk plant
+          addBox(deskX, dTop + 0.45, dz0 + 0.55, 0.18, 0.8, 0.18, '#27272a', '#000000');
+          addBox(deskX, dTop + 1.35, dz0 + 0.6, 2.2, 1.3, 0.1, '#1f2023', '#000000');
+          rectZ(deskX - 1.0, deskX + 1.0, dTop + 0.78, dTop + 1.92, dz0 + 0.66, N.front, lampGlow ? '#4b6b8f' : '#2a3b4f', '#111111', { shade: false });
+          addBox(deskX, dTop + 0.1, dz0 + 1.35, 1.5, 0.06, 0.5, '#3f3f46', '#18181b');
+          addBox(deskX + deskW / 2 - 0.5, dTop + 0.3, dz0 + 0.5, 0.42, 0.5, 0.42, '#f1efe9', '#9a9384');
+          addBox(deskX + deskW / 2 - 0.5, dTop + 0.8, dz0 + 0.5, 0.65, 0.55, 0.65, '#4f7d40', '#2f4f24');
+          [-1, 1].forEach(a => addBox(deskX + a * (deskW / 2 - 0.15), (fy + dTop) / 2, dz1 - 0.2, 0.1, dTop - fy, 0.1, '#1c1c1f', '#000000'));
+
+          // office chair facing the desk
+          const cz = dz1 + 0.75;
+          addBox(deskX, fy + 0.06, cz, 1.6, 0.12, 1.6, '#27272a', '#000000');
+          addBox(deskX, fy + 0.8, cz, 0.14, 1.4, 0.14, '#3f3f46', '#000000');
+          addBox(deskX, fy + 1.6, cz, 1.6, 0.28, 1.55, '#2f2f33', '#000000');
+          addBox(deskX, fy + 2.55, cz + 0.72, 1.5, 1.7, 0.18, '#2f2f33', '#000000');
+
         }
 
         // section cut faces where the front wall was removed
