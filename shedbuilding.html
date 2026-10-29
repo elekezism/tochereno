@@ -19,30 +19,6 @@
   <!-- Compiled Tailwind CSS & Base Styles -->
   <link href="/style.css" rel="stylesheet">
 
-  <!-- Three.js & OrbitControls with CDN fallback -->
-  <script src="/shedbuilding/js/three.min.js"></script>
-  <script>
-    if (typeof THREE === 'undefined') {
-      document.write('<script src="/js/three.min.js"><\/script>');
-    }
-  </script>
-  <script>
-    if (typeof THREE === 'undefined') {
-      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
-    }
-  </script>
-  <script src="/shedbuilding/js/OrbitControls.js"></script>
-  <script>
-    if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
-      document.write('<script src="/js/OrbitControls.js"><\/script>');
-    }
-  </script>
-  <script>
-    if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls === 'undefined') {
-      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>');
-    }
-  </script>
-
   <style>
     /* Custom UI Accents for 3D Configurator */
     .viewport-container {
@@ -95,6 +71,7 @@
     }
   </style>
 </head>
+
 <body class="antialiased min-h-screen flex flex-col font-sans bg-[#F5F5F3] text-zinc-900 selection:bg-zinc-900 selection:text-white">
 
   <!-- Header Navigation -->
@@ -166,13 +143,9 @@
         <!-- 3D VIEWPORT CONTAINER (Lg: 7 cols) -->
         <div class="lg:col-span-7 flex flex-col min-h-[480px] lg:min-h-[640px] relative rounded-2xl overflow-hidden border border-zinc-300/80 bg-[#e8eef3] shadow-md">
           
-          <!-- WebGL Three.js Canvas Container -->
-          <div id="three-viewport" class="viewport-container w-full h-full flex-grow relative cursor-grab active:cursor-grabbing">
-            <!-- Loading indicator -->
-            <div id="canvas-loader" class="absolute inset-0 flex flex-col items-center justify-center bg-[#e8eef3] text-zinc-800 z-20 transition-opacity duration-500">
-              <div class="w-10 h-10 border-3 border-zinc-300 border-t-amber-500 rounded-full animate-spin mb-3"></div>
-              <span class="font-mono text-xs uppercase tracking-widest text-zinc-600">Loading 3D Architectural Engine...</span>
-            </div>
+          <!-- Fast 2D Canvas Architectural Illustration Viewport (No Pan/Zoom, Instant Load) -->
+          <div id="three-viewport" class="viewport-container w-full h-full flex-grow relative flex items-center justify-center overflow-hidden bg-gradient-to-b from-[#e4ecf2] to-[#cbd8e2]">
+            <canvas id="shed-canvas" class="w-full h-full block"></canvas>
           </div>
 
           <!-- FLOATING TOP OVERLAY: Camera Presets (Automotive Style) -->
@@ -232,7 +205,7 @@
               </div>
             </div>
 
-            <!-- Action Controls: Turntable, Light Switch, Snapshot -->
+            <!-- Action Controls: Light Switch & Snapshot -->
             <div class="flex items-center gap-1.5 glass-pill-dark p-1.5 rounded-full pointer-events-auto shadow-lg">
               <!-- Light switch -->
               <button onclick="toggleLights()" id="btn-toggle-lights" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-amber-300 hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1" title="Toggle Interior & Sconce Lights">
@@ -240,33 +213,17 @@
                 <span class="hidden sm:inline" id="lights-label">Lights: ON</span>
               </button>
 
-              <!-- Turntable rotate -->
-              <button onclick="toggleTurntable()" id="btn-toggle-turntable" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1" title="Auto-Rotate Showcase">
-                <span class="material-symbols-outlined text-[15px]">sync</span>
-                <span class="hidden sm:inline">360° Rotate</span>
-              </button>
-
               <!-- Snapshot PNG -->
               <button onclick="captureScreenshot()" class="px-2.5 py-1 rounded-full text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer flex items-center gap-1" title="Download High-Res 3D Image">
                 <span class="material-symbols-outlined text-[15px]">photo_camera</span>
                 <span class="hidden sm:inline">Snapshot</span>
               </button>
-
-              <!-- Reset Camera -->
-              <button onclick="resetCamera()" class="p-1 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer" title="Reset Camera">
-                <span class="material-symbols-outlined text-[15px]">restart_alt</span>
-              </button>
             </div>
-          </div>
-
-          <!-- Interaction Hint Overlay -->
-          <div class="absolute top-16 left-3 pointer-events-none text-[10px] font-mono text-zinc-600 bg-white/70 backdrop-blur-sm px-2 py-1 rounded border border-black/5 hidden md:block">
-            <span>🖱️ Drag to orbit 360° • Scroll to zoom • Right-click to pan</span>
           </div>
 
         </div>
 
-        <!-- CUSTOMIZATION CONTROLS PANEL (Lg: 5 cols) -->
+<!-- CUSTOMIZATION CONTROLS PANEL (Lg: 5 cols) -->
         <div class="lg:col-span-5 flex flex-col bg-white rounded-2xl border border-zinc-200/90 shadow-sm overflow-hidden">
           
           <!-- Sticky Header inside Controls Panel -->
@@ -936,7 +893,8 @@
     </div>
   </div>
 
-  <!-- JAVASCRIPT: 3D ENGINE & CONFIGURATOR LOGIC -->
+
+  <!-- JAVASCRIPT: FAST CANVAS 2D 3D ILLUSTRATION ENGINE & CONFIGURATOR LOGIC -->
   <script>
     // -------------------------------------------------------------------------
     // CONFIGURATION DATA & SPECIFICATIONS
@@ -951,12 +909,12 @@
     };
 
     const PAINTS = {
-      'charcoal': { name: 'Midnight Charcoal', hex: 0x24272c, hexCode: '#24272c', trimHex: 0x141619, edgeHex: 0x101114, price: 0, desc: 'TOCHE Signature Matte Charcoal Board & Batten' },
-      'white': { name: 'Studio Crisp White', hex: 0xf6f7f9, hexCode: '#f6f7f9', trimHex: 0xd4d4d8, edgeHex: 0x1e2024, price: 0, desc: 'Scandinavian White with Clean Architectural Trim' },
-      'cedar': { name: 'Pacific Natural Cedar', hex: 0xb56d39, hexCode: '#b56d39', trimHex: 0x6e3d1b, edgeHex: 0x3d200e, price: 850, desc: 'Vertical Cedar Tone Siding with Marine UV Satin Finish' },
-      'sage': { name: 'Coastal Sage Green', hex: 0x576b55, hexCode: '#576b55', trimHex: 0x2e3b2c, edgeHex: 0x1e271c, price: 250, desc: 'Pacific Northwest Contemporary Muted Earthy Green' },
-      'navy': { name: 'Deep Industrial Navy', hex: 0x1f3044, hexCode: '#1f3044', trimHex: 0x111c29, edgeHex: 0x090f17, price: 250, desc: 'Architectural Dark Navy with Crisp White Accents' },
-      'grey': { name: 'Slate Stone Grey', hex: 0x4d545b, hexCode: '#4d545b', trimHex: 0x2b3036, edgeHex: 0x1c2024, price: 0, desc: 'Clean Modern Mineral Grey with Charcoal Trim' }
+      'charcoal': { name: 'Midnight Charcoal', hexCode: '#24272c', trimHex: '#141619', edgeHex: '#101114', price: 0, desc: 'TOCHE Signature Matte Charcoal Board & Batten' },
+      'white': { name: 'Studio Crisp White', hexCode: '#f6f7f9', trimHex: '#d4d4d8', edgeHex: '#1e2024', price: 0, desc: 'Scandinavian White with Clean Architectural Trim' },
+      'cedar': { name: 'Pacific Natural Cedar', hexCode: '#b56d39', trimHex: '#6e3d1b', edgeHex: '#3d200e', price: 850, desc: 'Vertical Cedar Tone Siding with Marine UV Satin Finish' },
+      'sage': { name: 'Coastal Sage Green', hexCode: '#576b55', trimHex: '#2e3b2c', edgeHex: '#1e271c', price: 250, desc: 'Pacific Northwest Contemporary Muted Earthy Green' },
+      'navy': { name: 'Deep Industrial Navy', hexCode: '#1f3044', trimHex: '#111c29', edgeHex: '#090f17', price: 250, desc: 'Architectural Dark Navy with Crisp White Accents' },
+      'grey': { name: 'Slate Stone Grey', hexCode: '#4d545b', trimHex: '#2b3036', edgeHex: '#1c2024', price: 0, desc: 'Clean Modern Mineral Grey with Charcoal Trim' }
     };
 
     const INTERIORS = {
@@ -991,998 +949,872 @@
       'ada': { name: 'Low-Incline Accessible Ramp', price: 1100, desc: '8ft gentle slope ADA-grade ramp with safety side curbs' }
     };
 
-    // Current State (Initialized with User's Requested Defaults)
+    // Current Config State (Default 8x16, Charcoal, Shell, No Power, 1 Window, No Deck, No Ramp)
     const currentConfig = {
-      size: '8x16',           // Default 8' by 16'
-      paint: 'charcoal',      // Default signature charcoal
-      interior: 'shell',      // Default exterior shell only
-      power: 'none',          // Default no power
-      windows: '1window',     // Default 1 window (front picture window + clerestory)
-      deck: 'none',           // Default no deck
-      ramp: 'none',           // Default no ramp
+      size: '8x16',
+      paint: 'charcoal',
+      interior: 'shell',
+      power: 'none',
+      windows: '1window',
+      deck: 'none',
+      ramp: 'none',
       lightsOn: true,
-      env: 'day',
-      turntable: false
+      env: 'day'
     };
 
     // -------------------------------------------------------------------------
-    // THREE.JS 3D PROCEDURAL ENGINE (ILLUSTRATION CAD STYLE)
+    // CANVAS 2D 3D ENGINE STATE & PROJECTION MATH
     // -------------------------------------------------------------------------
-    let scene, camera, renderer, controls;
-    let shedGroup = null;
-    let groundGroup = null;
-    let pointLights = [];
-    let sunLight = null;
-    let ambientLight = null;
-    let isTransitioningCam = false;
-    let targetCamPos = new THREE.Vector3();
-    let targetLookAt = new THREE.Vector3();
+    let canvas, ctx;
+    let cachedPolys = [];
+    let isTransitioning = false;
 
-    // Helper: Add Crisp Architectural Illustration Outline Strokes
-    function addIllustrationLines(mesh, color = 0x15171c, thresholdAngle = 20) {
-      if (!mesh || !mesh.geometry) return;
-      const edges = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
-      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
-        color: color,
-        linewidth: 1.5,
-        transparent: true,
-        opacity: 0.95
-      }));
-      mesh.add(line);
-      return line;
+    // Active Camera Coordinates
+    const camera = {
+      rotY: -35 * Math.PI / 180,
+      rotX: 18 * Math.PI / 180,
+      dist: 28,
+      targetX: 0,
+      targetY: 4.8,
+      targetZ: 0
+    };
+
+    // Target Camera Coordinates for Smooth Preset Transition
+    const targetCam = {
+      rotY: -35 * Math.PI / 180,
+      rotX: 18 * Math.PI / 180,
+      dist: 28,
+      targetX: 0,
+      targetY: 4.8,
+      targetZ: 0
+    };
+
+    // Color Shading & Lighting Math
+    function hexToRgb(hex) {
+      let c = hex.replace('#', '');
+      if (c.length === 3) c = c.split('').map(ch => ch + ch).join('');
+      return {
+        r: parseInt(c.substring(0, 2), 16),
+        g: parseInt(c.substring(2, 4), 16),
+        b: parseInt(c.substring(4, 6), 16)
+      };
     }
 
-    function init3D() {
-      const container = document.getElementById('three-viewport');
-      if (!container) return;
+    function shadeHex(hex, factor, tintHex = null, tintFactor = 0) {
+      const { r, g, b } = hexToRgb(hex);
+      let nr = Math.min(255, Math.max(0, Math.round(r * factor)));
+      let ng = Math.min(255, Math.max(0, Math.round(g * factor)));
+      let nb = Math.min(255, Math.max(0, Math.round(b * factor)));
 
-      const width = container.clientWidth || 800;
-      const height = container.clientHeight || 500;
-
-      // 1. Scene with Architectural Blueprint Sky
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xe4ecf2); // Crisp drafting sky
-      scene.fog = new THREE.FogExp2(0xe4ecf2, 0.02);
-
-      // 2. Camera: Positioned at 3/4 Front Angle viewing high front wall, white doors, front window, and deck
-      camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-      camera.position.set(6.8, 3.4, 7.8);
-
-      // 3. Renderer with Clean Cel / Illustrative Shading Tone
-      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-      renderer.setSize(width, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.1;
-      container.appendChild(renderer.domElement);
-
-      // 4. OrbitControls
-      controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.08;
-      controls.maxPolarAngle = Math.PI / 2 - 0.02; // Keep camera above ground
-      controls.minDistance = 3.5;
-      controls.maxDistance = 25;
-      controls.target.set(0, 1.45, 0);
-
-      // 5. Architectural Lighting: Crisp sunlight and bright ambient fill
-      ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-      scene.add(ambientLight);
-
-      sunLight = new THREE.DirectionalLight(0xfffbf2, 1.25);
-      sunLight.position.set(10, 16, 12);
-      sunLight.castShadow = true;
-      sunLight.shadow.mapSize.width = 2048;
-      sunLight.shadow.mapSize.height = 2048;
-      sunLight.shadow.camera.near = 0.5;
-      sunLight.shadow.camera.far = 40;
-      const d = 11;
-      sunLight.shadow.camera.left = -d;
-      sunLight.shadow.camera.right = d;
-      sunLight.shadow.camera.top = d;
-      sunLight.shadow.camera.bottom = -d;
-      sunLight.shadow.bias = -0.0004;
-      scene.add(sunLight);
-
-      // Secondary soft rim light for illustrative contours
-      const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.45);
-      rimLight.position.set(-10, 10, -10);
-      scene.add(rimLight);
-
-      // 6. Build Stylized Ground Environment
-      buildGround();
-
-      // 7. Initial Build of Procedural Shed
-      rebuildShed();
-
-      // Remove loader
-      const loader = document.getElementById('canvas-loader');
-      if (loader) {
-        loader.style.opacity = '0';
-        setTimeout(() => loader.remove(), 400);
+      if (tintHex && tintFactor > 0) {
+        const trgb = hexToRgb(tintHex);
+        nr = Math.round(nr * (1 - tintFactor) + trgb.r * tintFactor);
+        ng = Math.round(ng * (1 - tintFactor) + trgb.g * tintFactor);
+        nb = Math.round(nb * (1 - tintFactor) + trgb.b * tintFactor);
       }
-
-      // 8. Event Listeners
-      window.addEventListener('resize', onWindowResize);
-
-      // 9. Animation Loop
-      animate();
+      return `rgb(${nr},${ng},${nb})`;
     }
 
-    function onWindowResize() {
-      const container = document.getElementById('three-viewport');
-      if (!container || !renderer || !camera) return;
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
-    }
-
-    function animate() {
-      requestAnimationFrame(animate);
-
-      // Camera lerp transition
-      if (isTransitioningCam) {
-        camera.position.lerp(targetCamPos, 0.08);
-        controls.target.lerp(targetLookAt, 0.08);
-        if (camera.position.distanceTo(targetCamPos) < 0.04 && controls.target.distanceTo(targetLookAt) < 0.04) {
-          isTransitioningCam = false;
-        }
-      }
-
-      // Turntable rotation
-      if (currentConfig.turntable && !isTransitioningCam) {
-        shedGroup.rotation.y += 0.004;
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
+    // Normal calculation of polygon face
+    function getFaceNormal(p0, p1, p2) {
+      const v1x = p1.x - p0.x, v1y = p1.y - p0.y, v1z = p1.z - p0.z;
+      const v2x = p2.x - p0.x, v2y = p2.y - p0.y, v2z = p2.z - p0.z;
+      const nx = v1y * v2z - v1z * v2y;
+      const ny = v1z * v2x - v1x * v2z;
+      const nz = v1x * v2y - v1y * v2x;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      return { x: nx / len, y: ny / len, z: nz / len };
     }
 
     // -------------------------------------------------------------------------
-    // STYLIZED GROUND ENVIRONMENT (ILLUSTRATIVE PEDESTAL / LAWN)
+    // PROCEDURAL SHED GEOMETRY GENERATOR (VANILLA 3D POLYGONS)
     // -------------------------------------------------------------------------
-    function buildGround() {
-      groundGroup = new THREE.Group();
-
-      // Circular Architectural Display Plinth
-      const plinthGeo = new THREE.CylinderGeometry(13.5, 14, 0.25, 64);
-      const plinthMat = new THREE.MeshStandardMaterial({
-        color: 0x5b7543, // Stylized architectural lawn green
-        roughness: 0.85,
-        metalness: 0.05
-      });
-      const plinth = new THREE.Mesh(plinthGeo, plinthMat);
-      plinth.position.y = -0.125;
-      plinth.receiveShadow = true;
-      addIllustrationLines(plinth, 0x273b18, 40);
-      groundGroup.add(plinth);
-
-      // Subtle Outer Drafting Ring
-      const ringGeo = new THREE.RingGeometry(14.05, 14.15, 64);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, side: THREE.DoubleSide });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = -0.24;
-      groundGroup.add(ring);
-
-      // Crushed Charcoal Foundation Gravel Pad under the shed
-      const padGeo = new THREE.BoxGeometry(9.2, 0.1, 5.8);
-      const padMat = new THREE.MeshStandardMaterial({
-        color: 0x3b3d40,
-        roughness: 0.95
-      });
-      const pad = new THREE.Mesh(padGeo, padMat);
-      pad.position.set(0, 0.04, 0);
-      pad.receiveShadow = true;
-      addIllustrationLines(pad, 0x1f2124);
-      groundGroup.add(pad);
-
-      // Architectural Modern Slate Stepping Stones leading to front door
-      for (let i = 0; i < 4; i++) {
-        const stoneGeo = new THREE.BoxGeometry(0.85, 0.04, 0.48);
-        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.7 });
-        const stone = new THREE.Mesh(stoneGeo, stoneMat);
-        stone.position.set(-0.4, 0.03, 2.35 + (i * 0.72));
-        stone.receiveShadow = true;
-        addIllustrationLines(stone, 0x52525b);
-        groundGroup.add(stone);
-      }
-
-      scene.add(groundGroup);
-    }
-
-    // -------------------------------------------------------------------------
-    // HELPER: CREATE ARCHITECTURAL WINDOW WITH WHITE TRIM & ILLUSTATION GLASS
-    // -------------------------------------------------------------------------
-    function createArchitecturalWindow(winWidth = 1.0, winHeight = 1.25, casingColor = 0xffffff, dividedCols = 2, dividedRows = 2) {
-      const winGroup = new THREE.Group();
-
-      const trimThickness = 0.05;
-      const casingWidth = 0.08;
-
-      // 1. Exterior Casing Trim (Crisp White)
-      const casingMat = new THREE.MeshStandardMaterial({
-        color: casingColor,
-        roughness: 0.35,
-        metalness: 0.05
-      });
-
-      // Frame box
-      const frameGeo = new THREE.BoxGeometry(winWidth + (casingWidth * 2), winHeight + (casingWidth * 2), trimThickness);
-      const frame = new THREE.Mesh(frameGeo, casingMat);
-      frame.castShadow = true;
-      addIllustrationLines(frame, 0x18181b);
-      winGroup.add(frame);
-
-      // 2. Projecting Window Sill at Bottom
-      const sillGeo = new THREE.BoxGeometry(winWidth + (casingWidth * 2) + 0.12, 0.05, trimThickness + 0.07);
-      const sill = new THREE.Mesh(sillGeo, casingMat);
-      sill.position.set(0, -(winHeight / 2) - casingWidth, 0.02);
-      sill.castShadow = true;
-      addIllustrationLines(sill, 0x18181b);
-      winGroup.add(sill);
-
-      // 3. Illustrative Sky-Blue Glass with Soft Transparency
-      const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xcae8f5,
-        transparent: true,
-        opacity: 0.52,
-        roughness: 0.12,
-        metalness: 0.4,
-        transmission: 0.6,
-        ior: 1.5
-      });
-
-      const glassGeo = new THREE.BoxGeometry(winWidth, winHeight, 0.02);
-      const glass = new THREE.Mesh(glassGeo, glassMat);
-      glass.position.z = 0.01;
-      addIllustrationLines(glass, 0x2563eb, 30);
-      winGroup.add(glass);
-
-      // 4. White Divided Lite Mullion Bars
-      const barMat = casingMat;
-      const barThick = 0.022;
-
-      // Vertical mullions
-      for (let c = 1; c < dividedCols; c++) {
-        const mx = -winWidth / 2 + (c * (winWidth / dividedCols));
-        const barV = new THREE.Mesh(new THREE.BoxGeometry(barThick, winHeight, 0.028), barMat);
-        barV.position.set(mx, 0, 0.012);
-        addIllustrationLines(barV, 0x18181b);
-        winGroup.add(barV);
-      }
-
-      // Horizontal mullions
-      for (let r = 1; r < dividedRows; r++) {
-        const my = -winHeight / 2 + (r * (winHeight / dividedRows));
-        const barH = new THREE.Mesh(new THREE.BoxGeometry(winWidth, barThick, 0.028), barMat);
-        barH.position.set(0, my, 0.012);
-        addIllustrationLines(barH, 0x18181b);
-        winGroup.add(barH);
-      }
-
-      // Interior Dark Depth Backing
-      const backingMat = new THREE.MeshBasicMaterial({ color: 0x1a1c20 });
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(winWidth, winHeight, 0.01), backingMat);
-      backing.position.z = -0.02;
-      winGroup.add(backing);
-
-      return winGroup;
-    }
-
-    // -------------------------------------------------------------------------
-    // REBUILD PROCEDURAL SHED 3D MODEL (CORRECT ROOF, WHITE DOORS & WINDOWS)
-    // -------------------------------------------------------------------------
-    function rebuildShed() {
-      if (shedGroup) {
-        scene.remove(shedGroup);
-        // Clean lights
-        pointLights.forEach(pl => scene.remove(pl));
-        pointLights = [];
-      }
-
-      shedGroup = new THREE.Group();
-      scene.add(shedGroup);
-
-      const sizeSpec = SIZES[currentConfig.size] || SIZES['8x16'];
-      const paintSpec = PAINTS[currentConfig.paint] || PAINTS['charcoal'];
-      const interiorSpec = INTERIORS[currentConfig.interior];
-
-      // Convert feet to Three.js units (1 ft = 0.3048m)
-      const FT = 0.3048;
-      const width = sizeSpec.w * FT;       // Width along X
-      const depth = sizeSpec.d * FT;       // Depth along Z
-      const hFront = sizeSpec.hFront * FT; // 10 ft front height (HIGH WALL)
-      const hRear = sizeSpec.hRear * FT;   // 8.5 ft rear height (LOWER WALL)
-      const floorThickness = 0.18;
-      const wallThick = 0.12;
-
-      // EXACT SLOPE: Roof slopes DOWN towards the rear (-Z)
-      // Front is at Z = +depth/2 with height hFront
-      // Rear is at Z = -depth/2 with height hRear
-      const slopeAngle = Math.atan2(hFront - hRear, depth);
-
-      // MATERIALS (Architectural Illustration Style)
-      const sidingMat = new THREE.MeshStandardMaterial({
-        color: paintSpec.hex,
-        roughness: currentConfig.paint === 'cedar' ? 0.55 : 0.72,
-        metalness: 0.08
-      });
-
-      // WHITE ARCHITECTURAL TRIM & DOORS (User Request: "the door should be white by default")
-      const whiteTrimMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.32,
-        metalness: 0.05
-      });
-
-      const darkHardwareMat = new THREE.MeshStandardMaterial({
-        color: 0x18181b,
-        roughness: 0.3,
-        metalness: 0.8
-      });
-
-      const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xcfeaf8,
-        transparent: true,
-        opacity: 0.55,
-        roughness: 0.1,
-        metalness: 0.35,
-        transmission: 0.65,
-        ior: 1.5
-      });
-
-      const woodStudMat = new THREE.MeshStandardMaterial({
-        color: 0xd9b388,
-        roughness: 0.75
-      });
-
-      // 1. FLOOR & SUBFLOOR
-      const floorGeo = new THREE.BoxGeometry(width, floorThickness, depth);
-      const floorMat = currentConfig.interior === 'luxury' 
-        ? new THREE.MeshStandardMaterial({ color: 0xb57845, roughness: 0.45 })
-        : (currentConfig.interior === 'drywall'
-            ? new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.7 })
-            : new THREE.MeshStandardMaterial({ color: 0xc4a675, roughness: 0.85 }));
-
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.position.set(0, floorThickness / 2, 0);
-      floor.receiveShadow = true;
-      floor.castShadow = true;
-      addIllustrationLines(floor, 0x1e2024);
-      shedGroup.add(floor);
-
-      // Perimeter floor rim joist band (dark bronze/black)
-      const rimGeo = new THREE.BoxGeometry(width + 0.04, floorThickness + 0.02, depth + 0.04);
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.7 });
-      const rim = new THREE.Mesh(rimGeo, rimMat);
-      rim.position.set(0, floorThickness / 2, 0);
-      addIllustrationLines(rim, 0x141518);
-      shedGroup.add(rim);
-
-      // 2. REAR WALL (Low Wall: Height = hRear at Z = -depth / 2)
-      const rearWallGeo = new THREE.BoxGeometry(width, hRear, wallThick);
-      const rearWall = new THREE.Mesh(rearWallGeo, sidingMat);
-      rearWall.position.set(0, floorThickness + hRear / 2, -depth / 2 + wallThick / 2);
-      rearWall.castShadow = true;
-      rearWall.receiveShadow = true;
-      addIllustrationLines(rearWall, paintSpec.edgeHex);
-      shedGroup.add(rearWall);
-
-      // 3. FRONT WALL (High Wall: Height = hFront at Z = +depth / 2)
-      // Features:
-      // - Crisp WHITE 15-Lite Double French Doors
-      // - Clear Architectural Front Window (Default 1 Window)
-      // - High Clerestory Transom Window band across the top!
-      const doorWidth = 1.8;   // 6 ft wide double French door
-      const doorHeight = 2.15; // 7 ft tall
-      const transomHeight = hFront - doorHeight - 0.22; // ~2.5 ft clerestory transom glass
-
-      // In 16ft+ shed, place doors centered-left and large picture window on the right
-      // In 12ft shed, adjust spacing proportionally
-      const doorCenterX = width >= 4.5 ? -0.65 : -0.35;
-      const frontWinCenterX = width >= 4.5 ? (doorCenterX + doorWidth / 2 + 1.15) : (doorCenterX + doorWidth / 2 + 0.75);
-      const frontWinWidth = width >= 4.5 ? 1.05 : 0.85;
-      const frontWinHeight = 1.25;
-
-      // Solid Front Siding panels around doors & windows
-      // Left of door
-      const leftSidingWidth = (doorCenterX - doorWidth / 2) - (-width / 2);
-      if (leftSidingWidth > 0.05) {
-        const leftFrontGeo = new THREE.BoxGeometry(leftSidingWidth, doorHeight, wallThick);
-        const leftFront = new THREE.Mesh(leftFrontGeo, sidingMat);
-        leftFront.position.set(-width / 2 + leftSidingWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
-        leftFront.castShadow = true;
-        addIllustrationLines(leftFront, paintSpec.edgeHex);
-        shedGroup.add(leftFront);
-      }
-
-      // Between door and window
-      const midSidingWidth = (frontWinCenterX - frontWinWidth / 2) - (doorCenterX + doorWidth / 2);
-      if (midSidingWidth > 0.05) {
-        const midFrontGeo = new THREE.BoxGeometry(midSidingWidth, doorHeight, wallThick);
-        const midFront = new THREE.Mesh(midFrontGeo, sidingMat);
-        midFront.position.set((doorCenterX + doorWidth / 2) + midSidingWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
-        midFront.castShadow = true;
-        addIllustrationLines(midFront, paintSpec.edgeHex);
-        shedGroup.add(midFront);
-      }
-
-      // Right of window
-      const rightSidingWidth = (width / 2) - (frontWinCenterX + frontWinWidth / 2);
-      if (rightSidingWidth > 0.05) {
-        const rightFrontGeo = new THREE.BoxGeometry(rightSidingWidth, doorHeight, wallThick);
-        const rightFront = new THREE.Mesh(rightFrontGeo, sidingMat);
-        rightFront.position.set((frontWinCenterX + frontWinWidth / 2) + rightSidingWidth / 2, floorThickness + doorHeight / 2, depth / 2 - wallThick / 2);
-        rightFront.castShadow = true;
-        addIllustrationLines(rightFront, paintSpec.edgeHex);
-        shedGroup.add(rightFront);
-      }
-
-      // Siding under the front window
-      const underWinHeight = floorThickness + (doorHeight - frontWinHeight) / 2;
-      const underWinGeo = new THREE.BoxGeometry(frontWinWidth, (doorHeight - frontWinHeight) / 2, wallThick);
-      const underWin = new THREE.Mesh(underWinGeo, sidingMat);
-      underWin.position.set(frontWinCenterX, floorThickness + ((doorHeight - frontWinHeight) / 4), depth / 2 - wallThick / 2);
-      underWin.castShadow = true;
-      addIllustrationLines(underWin, paintSpec.edgeHex);
-      shedGroup.add(underWin);
-
-      // Siding above the front window (under transom)
-      const aboveWinGeo = new THREE.BoxGeometry(frontWinWidth, (doorHeight - frontWinHeight) / 2, wallThick);
-      const aboveWin = new THREE.Mesh(aboveWinGeo, sidingMat);
-      aboveWin.position.set(frontWinCenterX, floorThickness + doorHeight - ((doorHeight - frontWinHeight) / 4), depth / 2 - wallThick / 2);
-      aboveWin.castShadow = true;
-      addIllustrationLines(aboveWin, paintSpec.edgeHex);
-      shedGroup.add(aboveWin);
-
-      // Header beam spanning above doors & window
-      const headerGeo = new THREE.BoxGeometry(width, 0.12, wallThick + 0.02);
-      const header = new THREE.Mesh(headerGeo, whiteTrimMat);
-      header.position.set(0, floorThickness + doorHeight + 0.06, depth / 2 - wallThick / 2);
-      header.castShadow = true;
-      addIllustrationLines(header, 0x18181b);
-      shedGroup.add(header);
-
-      // 4. CRISP WHITE 15-LITE DOUBLE FRENCH DOORS (User Request: "the door should be white by default")
-      const doorGroup = new THREE.Group();
-      doorGroup.position.set(doorCenterX, floorThickness + doorHeight / 2, depth / 2);
-
-      // White Door Outer Frame & Casing
-      const doorCasingGeo = new THREE.BoxGeometry(doorWidth + 0.14, doorHeight + 0.07, 0.06);
-      const doorCasing = new THREE.Mesh(doorCasingGeo, whiteTrimMat);
-      doorCasing.position.set(0, 0, 0);
-      addIllustrationLines(doorCasing, 0x18181b);
-      doorGroup.add(doorCasing);
-
-      // Two White French Door Leaves
-      const leafWidth = (doorWidth - 0.06) / 2;
-      [-1, 1].forEach(side => {
-        const leafGroup = new THREE.Group();
-        leafGroup.position.set(side * (leafWidth / 2 + 0.015), 0, 0.02);
-
-        // White perimeter stiles & rails
-        const leafFrameGeo = new THREE.BoxGeometry(leafWidth, doorHeight - 0.04, 0.04);
-        const leafFrame = new THREE.Mesh(leafFrameGeo, whiteTrimMat);
-        addIllustrationLines(leafFrame, 0x18181b);
-        leafGroup.add(leafFrame);
-
-        // Glass pane
-        const paneW = leafWidth - 0.14;
-        const paneH = doorHeight - 0.28;
-        const leafGlassGeo = new THREE.BoxGeometry(paneW, paneH, 0.02);
-        const leafGlass = new THREE.Mesh(leafGlassGeo, glassMat);
-        leafGlass.position.z = 0.01;
-        addIllustrationLines(leafGlass, 0x2563eb, 30);
-        leafGroup.add(leafGlass);
-
-        // 15-Lite White Grid Mullions (3 columns x 5 rows)
-        const gridCols = 3;
-        const gridRows = 5;
-        const gridBarMat = whiteTrimMat;
-        const barThick = 0.022;
-
-        // Vertical grid bars
-        for (let c = 1; c < gridCols; c++) {
-          const gx = -paneW / 2 + (c * (paneW / gridCols));
-          const gv = new THREE.Mesh(new THREE.BoxGeometry(barThick, paneH, 0.025), gridBarMat);
-          gv.position.set(gx, 0, 0.012);
-          addIllustrationLines(gv, 0x18181b);
-          leafGroup.add(gv);
-        }
-
-        // Horizontal grid bars
-        for (let r = 1; r < gridRows; r++) {
-          const gy = -paneH / 2 + (r * (paneH / gridRows));
-          const gh = new THREE.Mesh(new THREE.BoxGeometry(paneW, barThick, 0.025), gridBarMat);
-          gh.position.set(0, gy, 0.012);
-          addIllustrationLines(gh, 0x18181b);
-          leafGroup.add(gh);
-        }
-
-        // Modern Sleek Matte Black Door Lever Handle
-        const handleStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 12), darkHardwareMat);
-        handleStem.rotation.x = Math.PI / 2;
-        handleStem.position.set(-side * (leafWidth / 2 - 0.08), -0.05, 0.04);
-        leafGroup.add(handleStem);
-
-        const handleLever = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.018), darkHardwareMat);
-        handleLever.position.set(-side * (leafWidth / 2 - 0.12), -0.05, 0.06);
-        addIllustrationLines(handleLever, 0x000000);
-        leafGroup.add(handleLever);
-
-        doorGroup.add(leafGroup);
-      });
-
-      shedGroup.add(doorGroup);
-
-      // 5. THE DEFAULT 1 WINDOW (Prominent Front Architectural Window with White Trim)
-      // (User Request: "theres no window showing... default shed has 1 window")
-      const frontWindow = createArchitecturalWindow(frontWinWidth, frontWinHeight, 0xffffff, 2, 3);
-      frontWindow.position.set(frontWinCenterX, floorThickness + doorHeight / 2, depth / 2 + 0.01);
-      shedGroup.add(frontWindow);
-
-      // 6. HIGH FRONT CLERESTORY TRANSOM WINDOW BAND
-      // Across the high front wall directly beneath the high roofline
-      const transomY = floorThickness + doorHeight + 0.12 + (transomHeight / 2);
-      const transomFrameGeo = new THREE.BoxGeometry(width - 0.16, transomHeight, 0.06);
-      const transomFrame = new THREE.Mesh(transomFrameGeo, whiteTrimMat);
-      transomFrame.position.set(0, transomY, depth / 2 - wallThick / 2);
-      addIllustrationLines(transomFrame, 0x18181b);
-      shedGroup.add(transomFrame);
-
-      const transomGlassGeo = new THREE.BoxGeometry(width - 0.32, transomHeight - 0.1, 0.02);
-      const transomGlass = new THREE.Mesh(transomGlassGeo, glassMat);
-      transomGlass.position.set(0, transomY, depth / 2 - wallThick / 2 + 0.01);
-      addIllustrationLines(transomGlass, 0x2563eb, 30);
-      shedGroup.add(transomGlass);
-
-      // Vertical White Dividers for Transom
-      const numTransomMullions = Math.max(3, Math.round(sizeSpec.w / 3.5));
-      for (let i = 1; i < numTransomMullions; i++) {
-        const mx = -width / 2 + 0.2 + (i * ((width - 0.4) / numTransomMullions));
-        const tm = new THREE.Mesh(new THREE.BoxGeometry(0.04, transomHeight - 0.05, 0.04), whiteTrimMat);
-        tm.position.set(mx, transomY, depth / 2 - wallThick / 2 + 0.015);
-        addIllustrationLines(tm, 0x18181b);
-        shedGroup.add(tm);
-      }
-
-      // 7. SIDE WALLS (MATHEMATICALLY EXACT TRAPEZOIDAL PRISMS)
-      // Front is at Z = +depth/2 (height hFront)
-      // Rear is at Z = -depth/2 (height hRear)
-      function createSideWallGeometry(wX, dZ, hF, hR, thickness) {
-        // 8 vertices for the trapezoidal prism
-        const halfT = thickness / 2;
-        const halfD = dZ / 2;
-        const positions = [
-          // Front quad (at Z = +halfD, height hF)
-          -halfT, 0, halfD,   halfT, 0, halfD,   halfT, hF, halfD,  -halfT, hF, halfD,
-          // Rear quad (at Z = -halfD, height hR)
-          -halfT, 0, -halfD,  halfT, 0, -halfD,  halfT, hR, -halfD, -halfT, hR, -halfD
-        ];
-
-        // 6 faces (12 triangles)
-        const indices = [
-          // Front face (+Z)
-          0, 1, 2,  0, 2, 3,
-          // Rear face (-Z)
-          5, 4, 7,  5, 7, 6,
-          // Top sloping face
-          3, 2, 6,  3, 6, 7,
-          // Bottom face
-          4, 5, 1,  4, 1, 0,
-          // Left face (-X)
-          4, 0, 3,  4, 3, 7,
-          // Right face (+X)
-          1, 5, 6,  1, 6, 2
-        ];
-
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geo.setIndex(indices);
-        geo.computeVertexNormals();
-        return geo;
-      }
-
-      // Left Wall
-      const leftWallGeo = createSideWallGeometry(wallThick, depth, hFront, hRear, wallThick);
-      const leftWall = new THREE.Mesh(leftWallGeo, sidingMat);
-      leftWall.position.set(-width / 2 + wallThick / 2, floorThickness, 0);
-      leftWall.castShadow = true;
-      leftWall.receiveShadow = true;
-      addIllustrationLines(leftWall, paintSpec.edgeHex);
-      shedGroup.add(leftWall);
-
-      // Right Wall
-      const rightWallGeo = createSideWallGeometry(wallThick, depth, hFront, hRear, wallThick);
-      const rightWall = new THREE.Mesh(rightWallGeo, sidingMat);
-      rightWall.position.set(width / 2 - wallThick / 2, floorThickness, 0);
-      rightWall.castShadow = true;
-      rightWall.receiveShadow = true;
-      addIllustrationLines(rightWall, paintSpec.edgeHex);
-      shedGroup.add(rightWall);
-
-      // 8. 3D VERTICAL BOARD & BATTEN SIDING STRIPS
-      // Generates vertical strips with crisp illustration edge lines
-      const battenThick = 0.028;
-      const battenW = 0.045;
-      const battenMat = sidingMat;
-
-      // Front wall battens (where siding is present)
-      const battenSpacing = 0.38;
-      for (let bx = -width / 2 + 0.15; bx < width / 2; bx += battenSpacing) {
-        // Avoid door and front window cutouts
-        const inDoor = (bx > doorCenterX - doorWidth / 2 - 0.05 && bx < doorCenterX + doorWidth / 2 + 0.05);
-        const inWin = (bx > frontWinCenterX - frontWinWidth / 2 - 0.05 && bx < frontWinCenterX + frontWinWidth / 2 + 0.05);
-        if (!inDoor && !inWin) {
-          const bGeo = new THREE.BoxGeometry(battenW, doorHeight, battenThick);
-          const b = new THREE.Mesh(bGeo, battenMat);
-          b.position.set(bx, floorThickness + doorHeight / 2, depth / 2 + battenThick / 2);
-          b.castShadow = true;
-          addIllustrationLines(b, paintSpec.edgeHex);
-          shedGroup.add(b);
-        }
-      }
-
-      // Rear wall battens
-      for (let bx = -width / 2 + 0.15; bx < width / 2; bx += battenSpacing) {
-        const bGeo = new THREE.BoxGeometry(battenW, hRear, battenThick);
-        const b = new THREE.Mesh(bGeo, battenMat);
-        b.position.set(bx, floorThickness + hRear / 2, -depth / 2 - battenThick / 2);
-        b.castShadow = true;
-        addIllustrationLines(b, paintSpec.edgeHex);
-        shedGroup.add(b);
-      }
-
-      // Side walls battens (sloping heights)
-      [-1, 1].forEach(side => {
-        for (let bz = -depth / 2 + 0.25; bz < depth / 2 - 0.15; bz += battenSpacing) {
-          // Height along slope at this Z
-          const normZ = (bz - (-depth / 2)) / depth;
-          const bH = hRear + normZ * (hFront - hRear);
-          const bGeo = new THREE.BoxGeometry(battenThick, bH, battenW);
-          const b = new THREE.Mesh(bGeo, battenMat);
-          b.position.set(side * (width / 2 + (side === 1 ? battenThick / 2 : -battenThick / 2)), floorThickness + bH / 2, bz);
-          b.castShadow = true;
-          addIllustrationLines(b, paintSpec.edgeHex);
-          shedGroup.add(b);
-        }
-      });
-
-      // 9. DYNAMIC SIDE WINDOWS (User options: 1window [default], plus1, plus2, plus3)
-      const sideWindowSpecs = [];
-      if (currentConfig.windows === 'plus1') {
-        sideWindowSpecs.push({ side: 1, z: 0.1 }); // 1 large picture window on right wall
-      } else if (currentConfig.windows === 'plus2') {
-        sideWindowSpecs.push({ side: 1, z: 0.1 });  // 1 on right
-        sideWindowSpecs.push({ side: -1, z: 0.1 }); // 1 on left
-      } else if (currentConfig.windows === 'plus3') {
-        sideWindowSpecs.push({ side: 1, z: -depth * 0.25 }); // 2 on right
-        sideWindowSpecs.push({ side: 1, z: depth * 0.25 });
-        sideWindowSpecs.push({ side: -1, z: 0 });             // 1 on left
-      }
-
-      sideWindowSpecs.forEach(swin => {
-        const sideWinMesh = createArchitecturalWindow(0.95, 1.2, 0xffffff, 2, 2);
-        // Rotate to align with side wall
-        sideWinMesh.rotation.y = swin.side === 1 ? Math.PI / 2 : -Math.PI / 2;
-        // Height on side wall
-        const normZ = (swin.z - (-depth / 2)) / depth;
-        const wallHAtZ = hRear + normZ * (hFront - hRear);
-        const winY = floorThickness + (wallHAtZ * 0.52);
-        sideWinMesh.position.set(swin.side * (width / 2 + 0.02), winY, swin.z);
-        shedGroup.add(sideWinMesh);
-      });
-
-      // 10. ROOF & FASCIA (CORRECTLY ORIENTED: FRONT IS HIGH, SLOPING DOWN TO REAR)
-      // (User Request: "the roof is in reverse")
-      const roofOverhangFront = 0.55; // 22 inches front overhang
-      const roofOverhangRear = 0.35;  // 14 inches rear overhang
-      const roofOverhangSide = 0.38;  // 15 inches side overhang
-      const roofThickness = 0.18;
-
-      const totalZSpan = depth + roofOverhangFront + roofOverhangRear;
-      const roofLength = totalZSpan / Math.cos(slopeAngle);
-      const roofWidth = width + (roofOverhangSide * 2);
-
-      const roofGeo = new THREE.BoxGeometry(roofWidth, roofThickness, roofLength);
-      const roofMat = new THREE.MeshStandardMaterial({
-        color: 0x1e2025, // Sleek dark charcoal metal standing seam
-        roughness: 0.4,
-        metalness: 0.35
-      });
-      const roof = new THREE.Mesh(roofGeo, roofMat);
-
-      // Exact mathematical center position of the roof:
-      const roofCenterZ = (roofOverhangFront - roofOverhangRear) / 2;
-      const roofCenterY = floorThickness + ((hFront + hRear) / 2) + (roofCenterZ * Math.tan(slopeAngle)) + (roofThickness / 2) + 0.05;
-
-      roof.position.set(0, roofCenterY, roofCenterZ);
-      // NEGATIVE ROTATION ensures Front (+Z) is TILTED UP and Rear (-Z) is TILTED DOWN!
-      roof.rotation.x = -slopeAngle;
-      roof.castShadow = true;
-      roof.receiveShadow = true;
-      addIllustrationLines(roof, 0x0a0b0d);
-      shedGroup.add(roof);
-
-      // Standing Seam Metal Roof Ribs (Every 16 inches along roof surface)
-      const numRibs = Math.floor(roofWidth / 0.42);
-      const ribMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.3 });
-      for (let i = 0; i <= numRibs; i++) {
-        const ribX = -roofWidth / 2 + (i * 0.42) + 0.05;
-        if (ribX <= roofWidth / 2 - 0.05) {
-          const ribGeo = new THREE.BoxGeometry(0.025, 0.04, roofLength);
-          const rib = new THREE.Mesh(ribGeo, ribMat);
-          rib.position.set(ribX, roofCenterY + (roofThickness / 2) * Math.cos(slopeAngle) + 0.02, roofCenterZ);
-          rib.rotation.x = -slopeAngle;
-          addIllustrationLines(rib, 0x050608);
-          shedGroup.add(rib);
-        }
-      }
-
-      // Cedar Soffit underside of front overhang
-      const soffitGeo = new THREE.BoxGeometry(roofWidth - 0.1, 0.025, roofOverhangFront);
-      const soffitMat = new THREE.MeshStandardMaterial({ color: 0xb56d39, roughness: 0.45 });
-      const soffit = new THREE.Mesh(soffitGeo, soffitMat);
-      soffit.position.set(0, floorThickness + hFront + 0.06, depth / 2 + roofOverhangFront / 2);
-      soffit.rotation.x = -slopeAngle;
-      addIllustrationLines(soffit, 0x3d200e);
-      shedGroup.add(soffit);
-
-      // 11. INTERIOR DETAILS (Shell vs Drywall vs Luxury Studio)
-      if (currentConfig.interior === 'shell') {
-        // Structural 2x4 framing studs on 16" centers along rear wall
-        const studMat = woodStudMat;
-        const studCount = Math.floor(width / 0.42);
-        for (let i = 1; i < studCount; i++) {
-          const sx = -width / 2 + (i * 0.42);
-          const stud = new THREE.Mesh(new THREE.BoxGeometry(0.045, hRear - 0.1, 0.09), studMat);
-          stud.position.set(sx, floorThickness + (hRear - 0.1) / 2, -depth / 2 + 0.08);
-          addIllustrationLines(stud, 0x5a3d1b);
-          shedGroup.add(stud);
-        }
-
-        // Sloping roof rafters visible inside
-        const rafterCount = Math.floor(width / 0.55);
-        for (let i = 0; i <= rafterCount; i++) {
-          const rx = -width / 2 + (i * 0.55) + 0.1;
-          const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, depth - 0.2), studMat);
-          rafter.position.set(rx, roofCenterY - 0.14, 0);
-          rafter.rotation.x = -slopeAngle;
-          addIllustrationLines(rafter, 0x5a3d1b);
-          shedGroup.add(rafter);
-        }
-      } else if (currentConfig.interior === 'drywall') {
-        // Finished smooth drywall
-        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f3, roughness: 0.8 });
-        const dwRear = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02), dwMat);
-        dwRear.position.set(0, floorThickness + (hRear - 0.1) / 2, -depth / 2 + 0.08);
-        shedGroup.add(dwRear);
-
-        // White baseboard
-        const bb = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.09, 0.02), whiteTrimMat);
-        bb.position.set(0, floorThickness + 0.045, -depth / 2 + 0.09);
-        addIllustrationLines(bb, 0x18181b);
-        shedGroup.add(bb);
-      } else if (currentConfig.interior === 'luxury') {
-        // Luxury European oak flooring + vertical cedar slat accent wall!
-        const dwMat = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.8 });
-        const dwRear = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, hRear - 0.1, 0.02), dwMat);
-        dwRear.position.set(0, floorThickness + (hRear - 0.1) / 2, -depth / 2 + 0.08);
-        shedGroup.add(dwRear);
-
-        // Vertical Cedar Slats on back accent wall
-        const slatCount = Math.floor((width - 0.6) / 0.12);
-        const slatMat = new THREE.MeshStandardMaterial({ color: 0xa86539, roughness: 0.45 });
-        for (let i = 0; i < slatCount; i++) {
-          const slatX = -(width - 0.6) / 2 + (i * 0.12);
-          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.035, hRear - 0.2, 0.02), slatMat);
-          slat.position.set(slatX, floorThickness + (hRear - 0.2) / 2, -depth / 2 + 0.1);
-          addIllustrationLines(slat, 0x3d200e);
-          shedGroup.add(slat);
-        }
-
-        // Modern black baseboard
-        const bb = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.09, 0.02), darkHardwareMat);
-        bb.position.set(0, floorThickness + 0.045, -depth / 2 + 0.11);
-        addIllustrationLines(bb, 0x000000);
-        shedGroup.add(bb);
-      }
-
-      // 12. ELECTRICAL & LIGHTING PACKAGES
-      if (currentConfig.power !== 'none') {
-        // Weatherproof exterior disconnect / subpanel on rear wall
-        const panelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3 });
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.38, 0.14), panelMat);
-        panel.position.set(-width / 2 + 0.45, floorThickness + 1.2, -depth / 2 - 0.08);
-        addIllustrationLines(panel, 0x1e293b);
-        shedGroup.add(panel);
-
-        const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 8), panelMat);
-        conduit.position.set(-width / 2 + 0.45, floorThickness + 0.6, -depth / 2 - 0.08);
-        shedGroup.add(conduit);
-
-        // Mini-split Heat Pump Compressor Unit on side wall (if Pro 30A package)
-        if (currentConfig.power === 'pro30') {
-          const compMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.4, roughness: 0.5 });
-          const comp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.65, 0.78), compMat);
-          comp.position.set(-width / 2 - 0.32, 0.45, -depth / 4);
-          comp.castShadow = true;
-          addIllustrationLines(comp, 0x3f3f46);
-          shedGroup.add(comp);
-
-          const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 16), darkHardwareMat);
-          fan.rotation.z = Math.PI / 2;
-          fan.position.set(-width / 2 - 0.54, 0.48, -depth / 4);
-          shedGroup.add(fan);
-
-          // Interior wall mini-split head unit
-          const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.18), whiteTrimMat);
-          head.position.set(0, floorThickness + hRear - 0.35, -depth / 2 + 0.16);
-          addIllustrationLines(head, 0x18181b);
-          shedGroup.add(head);
-        }
-
-        // Interior Recessed LED Can Lights (Emits Real Warm Point Lights)
-        const lightPositions = [
-          [-width / 4, roofCenterY - 0.22, 0],
-          [width / 4, roofCenterY - 0.22, 0]
-        ];
-        if (currentConfig.power === 'pro30' || sizeSpec.w > 16) {
-          lightPositions.push([-width / 3, roofCenterY - 0.22, depth / 4]);
-          lightPositions.push([width / 3, roofCenterY - 0.22, depth / 4]);
-        }
-
-        lightPositions.forEach(pos => {
-          const potMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            emissive: currentConfig.lightsOn ? 0xffe6a3 : 0x000000,
-            emissiveIntensity: currentConfig.lightsOn ? 1.0 : 0
-          });
-          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16), potMat);
-          pot.position.set(pos[0], pos[1], pos[2]);
-          shedGroup.add(pot);
-
-          if (currentConfig.lightsOn) {
-            const pl = new THREE.PointLight(0xffedd5, 1.35, 6.5, 2);
-            pl.position.set(pos[0], pos[1] - 0.05, pos[2]);
-            pl.castShadow = true;
-            pl.shadow.bias = -0.002;
-            shedGroup.add(pl);
-            pointLights.push(pl);
-          }
+    function generateShedPolygons() {
+      const polys = [];
+      const sz = SIZES[currentConfig.size] || SIZES['8x16'];
+      const pt = PAINTS[currentConfig.paint] || PAINTS['charcoal'];
+      const W = sz.w;
+      const D = sz.d;
+      const hF = sz.hFront;
+      const hR = sz.hRear;
+      const wallColor = pt.hexCode;
+      const strokeColor = '#18181b';
+
+      // Check if interior cutaway mode should activate (looking inside from front)
+      const isInteriorView = Math.abs(camera.rotY - Math.PI) < 0.55;
+
+      // Helper: add quadrilateral or n-gon polygon
+      function addPoly(pts, fill, stroke = strokeColor, layer = 10, opts = {}) {
+        polys.push({
+          pts: pts,
+          fill: fill,
+          stroke: stroke,
+          strokeWidth: opts.strokeWidth || 1.3,
+          layer: layer,
+          shade: opts.shade !== false,
+          isGlass: opts.isGlass || false,
+          opacity: opts.opacity || 1.0,
+          isGlow: opts.isGlow || false
         });
       }
 
-      // Exterior Modern Downlight Sconce beside French Door
-      const sconce = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.09), darkHardwareMat);
-      sconce.position.set(doorCenterX + doorWidth / 2 + 0.18, floorThickness + 1.8, depth / 2 + 0.04);
-      addIllustrationLines(sconce, 0x000000);
-      shedGroup.add(sconce);
-
-      if (currentConfig.lightsOn) {
-        const sconceBulb = new THREE.PointLight(0xffb74d, 0.95, 3.8, 2);
-        sconceBulb.position.set(doorCenterX + doorWidth / 2 + 0.18, floorThickness + 1.72, depth / 2 + 0.1);
-        shedGroup.add(sconceBulb);
-        pointLights.push(sconceBulb);
+      // Helper: 3D Box generator
+      function addBox(x, y, z, w, h, d, fill, stroke = strokeColor, layer = 10, opts = {}) {
+        const hw = w / 2, hh = h / 2, hd = d / 2;
+        // Front (+Z)
+        addPoly([
+          { x: x - hw, y: y - hh, z: z + hd },
+          { x: x + hw, y: y - hh, z: z + hd },
+          { x: x + hw, y: y + hh, z: z + hd },
+          { x: x - hw, y: y + hh, z: z + hd }
+        ], fill, stroke, layer, opts);
+        // Back (-Z)
+        addPoly([
+          { x: x + hw, y: y - hh, z: z - hd },
+          { x: x - hw, y: y - hh, z: z - hd },
+          { x: x - hw, y: y + hh, z: z - hd },
+          { x: x + hw, y: y + hh, z: z - hd }
+        ], fill, stroke, layer, opts);
+        // Top (+Y)
+        addPoly([
+          { x: x - hw, y: y + hh, z: z + hd },
+          { x: x + hw, y: y + hh, z: z + hd },
+          { x: x + hw, y: y + hh, z: z - hd },
+          { x: x - hw, y: y + hh, z: z - hd }
+        ], fill, stroke, layer + 1, opts);
+        // Bottom (-Y)
+        addPoly([
+          { x: x - hw, y: y - hh, z: z - hd },
+          { x: x + hw, y: y - hh, z: z - hd },
+          { x: x + hw, y: y - hh, z: z + hd },
+          { x: x - hw, y: y - hh, z: z + hd }
+        ], fill, stroke, layer - 1, opts);
+        // Left (-X)
+        addPoly([
+          { x: x - hw, y: y - hh, z: z - hd },
+          { x: x - hw, y: y - hh, z: z + hd },
+          { x: x - hw, y: y + hh, z: z + hd },
+          { x: x - hw, y: y + hh, z: z - hd }
+        ], fill, stroke, layer, opts);
+        // Right (+X)
+        addPoly([
+          { x: x + hw, y: y - hh, z: z + hd },
+          { x: x + hw, y: y - hh, z: z - hd },
+          { x: x + hw, y: y + hh, z: z - hd },
+          { x: x + hw, y: y + hh, z: z + hd }
+        ], fill, stroke, layer, opts);
       }
 
-      // 13. CUSTOM CEDAR DECK (Porch / Full Deck / Lounge Platform)
-      if (currentConfig.deck !== 'none') {
-        let deckW = 2.4;  // 8 ft wide porch
-        let deckD = 1.35; // 4.5 ft deep
-        let deckH = floorThickness;
-        let deckCenterX = doorCenterX; // Aligned with the French door!
+      // 1. GROUND ENVIRONMENT (Architectural Plinth & Foundation Pad)
+      // Green lawn platform (16-sided polygon)
+      const plinthPts = [];
+      const R = Math.max(22, W * 1.3);
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        plinthPts.push({ x: Math.cos(ang) * R, y: -0.2, z: Math.sin(ang) * R });
+      }
+      addPoly(plinthPts, '#527341', '#273b18', 0, { strokeWidth: 1.5 });
 
-        if (currentConfig.deck === 'full6') {
-          deckW = width;
-          deckD = 1.85; // 6 ft deep
-          deckCenterX = 0;
-        } else if (currentConfig.deck === 'lounge8') {
-          deckW = width + 1.2;
-          deckD = 2.5;  // 8.2 ft deep
-          deckCenterX = 0;
+      // Crushed charcoal foundation pad
+      addBox(0, 0.08, 0, W + 3.2, 0.16, D + 3.2, '#34373b', '#1f2124', 1);
+
+      // Slate stepping stones leading to front
+      for (let i = 0; i < 4; i++) {
+        addBox(-1.8, 0.18, D / 2 + 1.8 + i * 1.8, 2.4, 0.06, 1.2, '#d4d4d8', '#52525b', 2);
+      }
+
+      // 2. SUBFLOOR & INTERIOR FLOOR
+      addBox(0, 0.35, 0, W + 0.25, 0.3, D + 0.25, '#222428', '#141518', 3);
+
+      const floorColor = currentConfig.interior === 'luxury' ? '#b57845' : (currentConfig.interior === 'drywall' ? '#d8d8d8' : '#c4a675');
+      addPoly([
+        { x: -W / 2, y: 0.5, z: D / 2 },
+        { x: W / 2, y: 0.5, z: D / 2 },
+        { x: W / 2, y: 0.5, z: -D / 2 },
+        { x: -W / 2, y: 0.5, z: -D / 2 }
+      ], floorColor, '#1e2024', 4);
+
+      // Floor plank lines for luxury or subfloor seams
+      for (let px = -W / 2 + 1.5; px < W / 2; px += 1.5) {
+        addPoly([
+          { x: px - 0.02, y: 0.51, z: D / 2 },
+          { x: px + 0.02, y: 0.51, z: D / 2 },
+          { x: px + 0.02, y: 0.51, z: -D / 2 },
+          { x: px - 0.02, y: 0.51, z: -D / 2 }
+        ], '#8d5028', 'transparent', 5, { shade: false });
+      }
+
+      // 3. REAR WALL (Low Wall: Height = hR, at Z = -D/2)
+      addPoly([
+        { x: W / 2, y: 0.5, z: -D / 2 },
+        { x: -W / 2, y: 0.5, z: -D / 2 },
+        { x: -W / 2, y: 0.5 + hR, z: -D / 2 },
+        { x: W / 2, y: 0.5 + hR, z: -D / 2 }
+      ], wallColor, pt.edgeHex, 6);
+
+      // Vertical battens on rear wall
+      for (let bx = -W / 2 + 0.8; bx < W / 2; bx += 1.3) {
+        addPoly([
+          { x: bx - 0.06, y: 0.5, z: -D / 2 - 0.04 },
+          { x: bx + 0.06, y: 0.5, z: -D / 2 - 0.04 },
+          { x: bx + 0.06, y: 0.5 + hR, z: -D / 2 - 0.04 },
+          { x: bx - 0.06, y: 0.5 + hR, z: -D / 2 - 0.04 }
+        ], wallColor, pt.edgeHex, 7);
+      }
+
+      // Interior wall detailing on rear wall
+      if (currentConfig.interior === 'shell') {
+        // Raw 2x4 framing studs on 16" centers along rear wall inside
+        for (let sx = -W / 2 + 1.3; sx < W / 2; sx += 1.33) {
+          addBox(sx, 0.5 + (hR - 0.4) / 2, -D / 2 + 0.2, 0.15, hR - 0.4, 0.3, '#d9b388', '#5a3d1b', 8);
+        }
+      } else if (currentConfig.interior === 'drywall') {
+        // Smooth Alabaster painted drywall inside
+        addPoly([
+          { x: -W / 2 + 0.2, y: 0.5, z: -D / 2 + 0.1 },
+          { x: W / 2 - 0.2, y: 0.5, z: -D / 2 + 0.1 },
+          { x: W / 2 - 0.2, y: 0.5 + hR - 0.2, z: -D / 2 + 0.1 },
+          { x: -W / 2 + 0.2, y: 0.5 + hR - 0.2, z: -D / 2 + 0.1 }
+        ], '#f4f4f2', '#e2e8f0', 8);
+        // Baseboard
+        addBox(0, 0.65, -D / 2 + 0.15, W - 0.4, 0.3, 0.08, '#ffffff', '#cbd5e1', 9);
+      } else if (currentConfig.interior === 'luxury') {
+        // Vertical Cedar Slat Accent Wall
+        addPoly([
+          { x: -W / 2 + 0.2, y: 0.5, z: -D / 2 + 0.1 },
+          { x: W / 2 - 0.2, y: 0.5, z: -D / 2 + 0.1 },
+          { x: W / 2 - 0.2, y: 0.5 + hR - 0.2, z: -D / 2 + 0.1 },
+          { x: -W / 2 + 0.2, y: 0.5 + hR - 0.2, z: -D / 2 + 0.1 }
+        ], '#1a1c20', '#000000', 8);
+        for (let lx = -W / 2 + 0.6; lx < W / 2 - 0.4; lx += 0.5) {
+          addBox(lx, 0.5 + (hR - 0.4) / 2, -D / 2 + 0.18, 0.18, hR - 0.4, 0.08, '#a86539', '#3d200e', 9);
+        }
+        // Modern matte black baseboard
+        addBox(0, 0.65, -D / 2 + 0.22, W - 0.4, 0.3, 0.08, '#18181b', '#000000', 10);
+      }
+
+      // 4. SIDE WALLS (Trapezoids from hR at -D/2 to hF at +D/2)
+      // Left Wall at X = -W/2
+      addPoly([
+        { x: -W / 2, y: 0.5, z: -D / 2 },
+        { x: -W / 2, y: 0.5, z: D / 2 },
+        { x: -W / 2, y: 0.5 + hF, z: D / 2 },
+        { x: -W / 2, y: 0.5 + hR, z: -D / 2 }
+      ], wallColor, pt.edgeHex, 6);
+
+      // Right Wall at X = +W/2
+      addPoly([
+        { x: W / 2, y: 0.5, z: D / 2 },
+        { x: W / 2, y: 0.5, z: -D / 2 },
+        { x: W / 2, y: 0.5 + hR, z: -D / 2 },
+        { x: W / 2, y: 0.5 + hF, z: D / 2 }
+      ], wallColor, pt.edgeHex, 6);
+
+      // Sloping battens on side walls
+      [-W / 2 - 0.03, W / 2 + 0.03].forEach((wx, sIdx) => {
+        for (let bz = -D / 2 + 0.8; bz < D / 2 - 0.4; bz += 1.3) {
+          const normZ = (bz - (-D / 2)) / D;
+          const wallH = hR + normZ * (hF - hR);
+          addPoly([
+            { x: wx, y: 0.5, z: bz - 0.06 },
+            { x: wx, y: 0.5, z: bz + 0.06 },
+            { x: wx, y: 0.5 + wallH, z: bz + 0.06 },
+            { x: wx, y: 0.5 + wallH, z: bz - 0.06 }
+          ], wallColor, pt.edgeHex, 7);
+        }
+      });
+
+      // Side Windows (User options: 1window [default], plus1, plus2, plus3)
+      const sideWins = [];
+      if (currentConfig.windows === 'plus1') {
+        sideWins.push({ side: 1, z: 0 }); // 1 on right wall
+      } else if (currentConfig.windows === 'plus2') {
+        sideWins.push({ side: 1, z: 0 });  // 1 on right
+        sideWins.push({ side: -1, z: 0 }); // 1 on left
+      } else if (currentConfig.windows === 'plus3') {
+        sideWins.push({ side: 1, z: -D * 0.25 }); // 2 on right
+        sideWins.push({ side: 1, z: D * 0.25 });
+        sideWins.push({ side: -1, z: 0 });        // 1 on left
+      }
+
+      sideWins.forEach(sw => {
+        const sx = sw.side === 1 ? W / 2 + 0.05 : -W / 2 - 0.05;
+        const normZ = (sw.z - (-D / 2)) / D;
+        const wallH = hR + normZ * (hF - hR);
+        const winY = 0.5 + wallH * 0.52;
+        const winW = 3.2; // along Z
+        const winH = 4.0; // along Y
+
+        // White window casing frame
+        addPoly([
+          { x: sx, y: winY - winH / 2 - 0.3, z: sw.z - winW / 2 - 0.3 },
+          { x: sx, y: winY - winH / 2 - 0.3, z: sw.z + winW / 2 + 0.3 },
+          { x: sx, y: winY + winH / 2 + 0.3, z: sw.z + winW / 2 + 0.3 },
+          { x: sx, y: winY + winH / 2 + 0.3, z: sw.z - winW / 2 - 0.3 }
+        ], '#ffffff', '#18181b', 12);
+
+        // Projecting sill at bottom
+        addBox(sx, winY - winH / 2 - 0.35, sw.z, 0.3, 0.18, winW + 0.8, '#ffffff', '#18181b', 13);
+
+        // Glass pane (sky blue or warm yellow glow)
+        const glassFill = (currentConfig.lightsOn && currentConfig.env === 'night') ? '#ffd56b' : '#cae8f5';
+        addPoly([
+          { x: sx + (sw.side === 1 ? 0.02 : -0.02), y: winY - winH / 2, z: sw.z - winW / 2 },
+          { x: sx + (sw.side === 1 ? 0.02 : -0.02), y: winY - winH / 2, z: sw.z + winW / 2 },
+          { x: sx + (sw.side === 1 ? 0.02 : -0.02), y: winY + winH / 2, z: sw.z + winW / 2 },
+          { x: sx + (sw.side === 1 ? 0.02 : -0.02), y: winY + winH / 2, z: sw.z - winW / 2 }
+        ], glassFill, '#2563eb', 14, { isGlass: true, opacity: 0.8 });
+
+        // Divided lites white mullion cross
+        addBox(sx + (sw.side === 1 ? 0.03 : -0.03), winY, sw.z, 0.05, winH, 0.12, '#ffffff', '#18181b', 15);
+        addBox(sx + (sw.side === 1 ? 0.03 : -0.03), winY, sw.z, 0.05, 0.12, winW, '#ffffff', '#18181b', 15);
+      });
+
+      // 5. FRONT WALL (High Wall at Z = +D/2, Height = hF)
+      // When in interior cutaway view, we omit the front wall to reveal inside!
+      if (!isInteriorView) {
+        // Base High Front Wall
+        addPoly([
+          { x: -W / 2, y: 0.5, z: D / 2 },
+          { x: W / 2, y: 0.5, z: D / 2 },
+          { x: W / 2, y: 0.5 + hF, z: D / 2 },
+          { x: -W / 2, y: 0.5 + hF, z: D / 2 }
+        ], wallColor, pt.edgeHex, 6);
+
+        // Front Wall Battens (spaced to avoid doors and windows)
+        const doorX = -1.8;
+        const doorW = 6.0;
+        const doorH = 7.0;
+        const winX = W >= 16 ? 4.5 : 3.2;
+        const winW = 3.6;
+
+        for (let bx = -W / 2 + 0.8; bx < W / 2; bx += 1.3) {
+          const inDoor = (bx > doorX - doorW / 2 - 0.4 && bx < doorX + doorW / 2 + 0.4);
+          const inWin = (bx > winX - winW / 2 - 0.4 && bx < winX + winW / 2 + 0.4);
+          if (!inDoor && !inWin) {
+            addPoly([
+              { x: bx - 0.06, y: 0.5, z: D / 2 + 0.04 },
+              { x: bx + 0.06, y: 0.5, z: D / 2 + 0.04 },
+              { x: bx + 0.06, y: 0.5 + doorH, z: D / 2 + 0.04 },
+              { x: bx - 0.06, y: 0.5 + doorH, z: D / 2 + 0.04 }
+            ], wallColor, pt.edgeHex, 7);
+          }
         }
 
-        const deckGroup = new THREE.Group();
-        deckGroup.position.set(deckCenterX, 0, depth / 2 + deckD / 2);
+        // --- CRISP WHITE 15-LITE DOUBLE FRENCH DOORS ---
+        // Outer white casing
+        addBox(doorX, 0.5 + doorH / 2, D / 2 + 0.05, doorW + 0.5, doorH + 0.3, 0.1, '#ffffff', '#18181b', 11);
 
-        // Deck foundation rim & joists
-        const dRimMat = new THREE.MeshStandardMaterial({ color: 0x4a2814, roughness: 0.8 });
-        const dRim = new THREE.Mesh(new THREE.BoxGeometry(deckW, deckH, deckD), dRimMat);
-        dRim.position.y = deckH / 2;
-        dRim.receiveShadow = true;
-        addIllustrationLines(dRim, 0x241208);
-        deckGroup.add(dRim);
+        // Left Leaf and Right Leaf
+        [-1, 1].forEach(side => {
+          const leafW = (doorW - 0.2) / 2;
+          const leafX = doorX + side * (leafW / 2 + 0.05);
+          const leafY = 0.5 + doorH / 2;
+          const glassW = leafW - 0.6;
+          const glassH = doorH - 0.8;
 
-        // Individual Cedar Deck Boards with gaps
-        const plankCount = Math.floor(deckD / 0.15);
-        const plankW = deckW - 0.04;
-        const plankD = 0.135;
-        const plankH = 0.028;
-        const deckMat = new THREE.MeshStandardMaterial({ color: 0xb86835, roughness: 0.55 });
+          // White Door leaf frame
+          addBox(leafX, leafY, D / 2 + 0.09, leafW, doorH - 0.1, 0.08, '#ffffff', '#18181b', 12);
 
-        for (let i = 0; i < plankCount; i++) {
-          const pz = -deckD / 2 + 0.08 + (i * 0.15);
-          const p = new THREE.Mesh(new THREE.BoxGeometry(plankW, plankH, plankD), deckMat);
-          p.position.set(0, deckH + plankH / 2, pz);
-          p.receiveShadow = true;
-          p.castShadow = true;
-          addIllustrationLines(p, 0x4d2209);
-          deckGroup.add(p);
+          // Glass pane
+          const glassColor = (currentConfig.lightsOn && currentConfig.env === 'night') ? '#ffd56b' : '#cae8f5';
+          addPoly([
+            { x: leafX - glassW / 2, y: leafY - glassH / 2, z: D / 2 + 0.14 },
+            { x: leafX + glassW / 2, y: leafY - glassH / 2, z: D / 2 + 0.14 },
+            { x: leafX + glassW / 2, y: leafY + glassH / 2, z: D / 2 + 0.14 },
+            { x: leafX - glassW / 2, y: leafY + glassH / 2, z: D / 2 + 0.14 }
+          ], glassColor, '#2563eb', 13, { isGlass: true, opacity: 0.85 });
+
+          // 15-Lite Grid Mullions (3 cols x 5 rows)
+          for (let c = 1; c < 3; c++) {
+            const gx = leafX - glassW / 2 + c * (glassW / 3);
+            addBox(gx, leafY, D / 2 + 0.16, 0.08, glassH, 0.04, '#ffffff', '#18181b', 14);
+          }
+          for (let r = 1; r < 5; r++) {
+            const gy = leafY - glassH / 2 + r * (glassH / 5);
+            addBox(leafX, gy, D / 2 + 0.16, glassW, 0.08, 0.04, '#ffffff', '#18181b', 14);
+          }
+
+          // Matte Black Door Handle Lever
+          const hx = leafX + side * (leafW / 2 - 0.35);
+          addBox(hx, 0.5 + 3.2, D / 2 + 0.22, 0.45, 0.08, 0.1, '#18181b', '#000000', 16);
+        });
+
+        // --- PROMINENT FRONT ARCHITECTURAL WINDOW (WHITE TRIM) ---
+        const winY = 0.5 + 4.6;
+        const winH = 4.2;
+
+        // White casing frame
+        addBox(winX, winY, D / 2 + 0.05, winW + 0.6, winH + 0.5, 0.1, '#ffffff', '#18181b', 11);
+        // Projecting sill at bottom
+        addBox(winX, winY - winH / 2 - 0.3, D / 2 + 0.15, winW + 0.9, 0.2, 0.35, '#ffffff', '#18181b', 12);
+
+        // Front window glass pane
+        const fGlassColor = (currentConfig.lightsOn && currentConfig.env === 'night') ? '#ffd56b' : '#cae8f5';
+        addPoly([
+          { x: winX - winW / 2, y: winY - winH / 2, z: D / 2 + 0.11 },
+          { x: winX + winW / 2, y: winY - winH / 2, z: D / 2 + 0.11 },
+          { x: winX + winW / 2, y: winY + winH / 2, z: D / 2 + 0.11 },
+          { x: winX - winW / 2, y: winY + winH / 2, z: D / 2 + 0.11 }
+        ], fGlassColor, '#2563eb', 13, { isGlass: true, opacity: 0.85 });
+
+        // 2x3 Divided Lite Mullions
+        addBox(winX, winY, D / 2 + 0.14, 0.1, winH, 0.05, '#ffffff', '#18181b', 14);
+        for (let r = 1; r < 3; r++) {
+          const gy = winY - winH / 2 + r * (winH / 3);
+          addBox(winX, gy, D / 2 + 0.14, winW, 0.1, 0.05, '#ffffff', '#18181b', 14);
+        }
+
+        // --- HIGH CLERESTORY TRANSOM WINDOW BAND ---
+        // Runs across the top of the high front wall right under the roofline
+        const transY = 0.5 + doorH + 0.4 + (hF - doorH - 0.6) / 2;
+        const transH = hF - doorH - 0.6;
+        const transW = W - 1.2;
+
+        addBox(0, transY, D / 2 + 0.05, transW + 0.4, transH + 0.3, 0.1, '#ffffff', '#18181b', 11);
+        addPoly([
+          { x: -transW / 2, y: transY - transH / 2, z: D / 2 + 0.11 },
+          { x: transW / 2, y: transY - transH / 2, z: D / 2 + 0.11 },
+          { x: transW / 2, y: transY + transH / 2, z: D / 2 + 0.11 },
+          { x: -transW / 2, y: transY + transH / 2, z: D / 2 + 0.11 }
+        ], fGlassColor, '#2563eb', 13, { isGlass: true, opacity: 0.85 });
+
+        // Transom vertical divider bars
+        const tDivs = Math.max(3, Math.round(W / 3.5));
+        for (let i = 1; i < tDivs; i++) {
+          const tx = -transW / 2 + i * (transW / tDivs);
+          addBox(tx, transY, D / 2 + 0.14, 0.1, transH, 0.05, '#ffffff', '#18181b', 14);
+        }
+
+        // Modern Outdoor Sconce Light beside the door
+        addBox(doorX + doorW / 2 + 0.6, 0.5 + 5.8, D / 2 + 0.2, 0.3, 0.7, 0.3, '#18181b', '#000000', 15);
+        if (currentConfig.lightsOn) {
+          // Glowing warm sconce bulb
+          addBox(doorX + doorW / 2 + 0.6, 0.5 + 5.5, D / 2 + 0.2, 0.18, 0.18, 0.18, '#ffeaa7', '#f39c12', 16, { isGlow: true });
+        }
+      }
+
+      // 6. ROOF & FASCIA (CORRECT MONO-PITCH SLOPE: FRONT HIGH, REAR LOW)
+      const overF = 1.6;  // 19" front overhang
+      const overR = 1.0;  // 12" rear overhang
+      const overS = 1.0;  // 12" side overhangs
+      const roofYFront = 0.5 + hF + 0.38;
+      const roofYRear = 0.5 + hR + 0.38;
+
+      // Roof main top surface (dark standing seam metal)
+      addPoly([
+        { x: -W / 2 - overS, y: roofYFront, z: D / 2 + overF },
+        { x: W / 2 + overS, y: roofYFront, z: D / 2 + overF },
+        { x: W / 2 + overS, y: roofYRear, z: -D / 2 - overR },
+        { x: -W / 2 - overS, y: roofYRear, z: -D / 2 - overR }
+      ], '#1e2025', '#0a0b0d', 20, { strokeWidth: 1.8 });
+
+      // Roof Fascia Edges (Front, Back, Left, Right)
+      const fasciaH = 0.45;
+      // Front fascia
+      addPoly([
+        { x: -W / 2 - overS, y: roofYFront - fasciaH, z: D / 2 + overF },
+        { x: W / 2 + overS, y: roofYFront - fasciaH, z: D / 2 + overF },
+        { x: W / 2 + overS, y: roofYFront, z: D / 2 + overF },
+        { x: -W / 2 - overS, y: roofYFront, z: D / 2 + overF }
+      ], '#141518', '#000000', 21);
+      // Back fascia
+      addPoly([
+        { x: W / 2 + overS, y: roofYRear - fasciaH, z: -D / 2 - overR },
+        { x: -W / 2 - overS, y: roofYRear - fasciaH, z: -D / 2 - overR },
+        { x: -W / 2 - overS, y: roofYRear, z: -D / 2 - overR },
+        { x: W / 2 + overS, y: roofYRear, z: -D / 2 - overR }
+      ], '#141518', '#000000', 21);
+      // Left fascia
+      addPoly([
+        { x: -W / 2 - overS, y: roofYRear - fasciaH, z: -D / 2 - overR },
+        { x: -W / 2 - overS, y: roofYFront - fasciaH, z: D / 2 + overF },
+        { x: -W / 2 - overS, y: roofYFront, z: D / 2 + overF },
+        { x: -W / 2 - overS, y: roofYRear, z: -D / 2 - overR }
+      ], '#141518', '#000000', 21);
+      // Right fascia
+      addPoly([
+        { x: W / 2 + overS, y: roofYFront - fasciaH, z: D / 2 + overF },
+        { x: W / 2 + overS, y: roofYRear - fasciaH, z: -D / 2 - overR },
+        { x: W / 2 + overS, y: roofYRear, z: -D / 2 - overR },
+        { x: W / 2 + overS, y: roofYFront, z: D / 2 + overF }
+      ], '#141518', '#000000', 21);
+
+      // Standing Seam Metal Roof Ribs
+      for (let rx = -W / 2 - overS + 0.6; rx < W / 2 + overS; rx += 1.35) {
+        addPoly([
+          { x: rx - 0.05, y: roofYFront + 0.06, z: D / 2 + overF },
+          { x: rx + 0.05, y: roofYFront + 0.06, z: D / 2 + overF },
+          { x: rx + 0.05, y: roofYRear + 0.06, z: -D / 2 - overR },
+          { x: rx - 0.05, y: roofYRear + 0.06, z: -D / 2 - overR }
+        ], '#121316', '#050608', 22);
+      }
+
+      // Cedar Soffit under the front overhang
+      addPoly([
+        { x: -W / 2 - overS + 0.2, y: roofYFront - fasciaH + 0.05, z: D / 2 },
+        { x: W / 2 + overS - 0.2, y: roofYFront - fasciaH + 0.05, z: D / 2 },
+        { x: W / 2 + overS - 0.2, y: roofYFront - fasciaH + 0.05, z: D / 2 + overF },
+        { x: -W / 2 - overS + 0.2, y: roofYFront - fasciaH + 0.05, z: D / 2 + overF }
+      ], '#b56d39', '#3d200e', 19);
+
+      // 7. ELECTRICAL & POWER PACKAGES
+      if (currentConfig.power !== 'none') {
+        // Exterior weatherproof disconnect box on rear/side wall
+        addBox(-W / 2 + 1.2, 0.5 + 4.2, -D / 2 - 0.3, 0.9, 1.4, 0.45, '#64748b', '#1e293b', 8);
+        // Vertical conduit pipe
+        addBox(-W / 2 + 1.2, 0.5 + 2.1, -D / 2 - 0.3, 0.12, 4.2, 0.12, '#94a3b8', '#1e293b', 8);
+
+        // Mini-split exterior condenser unit on ground (Pro 30A package)
+        if (currentConfig.power === 'pro30') {
+          addBox(-W / 2 - 1.2, 1.3, -D * 0.25, 1.4, 2.2, 2.8, '#d4d4d8', '#3f3f46', 5);
+          // Dark fan circle
+          addBox(-W / 2 - 1.95, 1.3, -D * 0.25, 0.1, 1.4, 1.4, '#18181b', '#000000', 6);
+        }
+
+        // Interior ceiling recessed LED pot lights
+        const lightCols = [-W / 4, W / 4];
+        if (currentConfig.power === 'pro30' || W >= 20) lightCols.push(0);
+        lightCols.forEach(lx => {
+          const ly = 0.5 + (hF + hR) / 2 + 0.1;
+          addBox(lx, ly, 0, 0.4, 0.1, 0.4, currentConfig.lightsOn ? '#fff3bf' : '#cbd5e1', '#d97706', 15, {
+            isGlow: currentConfig.lightsOn
+          });
+        });
+      }
+
+      // 8. CEDAR DECK (Western Red Cedar)
+      if (currentConfig.deck !== 'none') {
+        let deckW = 8.0;
+        let deckD = 4.5;
+        let deckX = -1.8; // aligned with doors
+
+        if (currentConfig.deck === 'full6') {
+          deckW = W;
+          deckD = 6.0;
+          deckX = 0;
+        } else if (currentConfig.deck === 'lounge8') {
+          deckW = W + 4.0;
+          deckD = 8.0;
+          deckX = 0;
+        }
+
+        // Deck foundation rim
+        addBox(deckX, 0.25, D / 2 + deckD / 2, deckW, 0.35, deckD, '#4a2814', '#241208', 3);
+
+        // Cedar surface planks
+        addPoly([
+          { x: deckX - deckW / 2, y: 0.43, z: D / 2 + deckD },
+          { x: deckX + deckW / 2, y: 0.43, z: D / 2 + deckD },
+          { x: deckX + deckW / 2, y: 0.43, z: D / 2 },
+          { x: deckX - deckW / 2, y: 0.43, z: D / 2 }
+        ], '#b86835', '#4d2209', 4);
+
+        // Plank gaps lines
+        for (let pz = D / 2 + 0.5; pz < D / 2 + deckD; pz += 0.5) {
+          addPoly([
+            { x: deckX - deckW / 2 + 0.1, y: 0.44, z: pz },
+            { x: deckX + deckW / 2 - 0.1, y: 0.44, z: pz },
+            { x: deckX + deckW / 2 - 0.1, y: 0.44, z: pz + 0.03 },
+            { x: deckX - deckW / 2 + 0.1, y: 0.44, z: pz + 0.03 }
+          ], '#6e3515', 'transparent', 5, { shade: false });
         }
 
         // Bullnose Front Stairs
-        const stepW = Math.min(deckW, 2.2);
-        const step1 = new THREE.Mesh(new THREE.BoxGeometry(stepW, deckH * 0.5, 0.4), deckMat);
-        step1.position.set(0, deckH * 0.25, deckD / 2 + 0.2);
-        step1.receiveShadow = true;
-        addIllustrationLines(step1, 0x4d2209);
-        deckGroup.add(step1);
-
-        shedGroup.add(deckGroup);
+        const stepW = Math.min(deckW, 7.5);
+        addBox(deckX, 0.18, D / 2 + deckD + 0.7, stepW, 0.2, 1.4, '#b86835', '#4d2209', 4);
       }
 
-      // 14. HEAVY-DUTY RAMP
+      // 9. HEAVY-DUTY OR ACCESSIBLE RAMP
       if (currentConfig.ramp !== 'none') {
-        const rampGroup = new THREE.Group();
-        const rampW = 1.35; // ~4.5 ft wide ramp
-        const rampL = currentConfig.ramp === 'heavy' ? 1.6 : 2.5; // 5ft vs 8ft
-        const rampThickness = 0.06;
-        const rampH = floorThickness;
-        const rampAngle = Math.atan2(rampH, rampL);
+        const rampW = 4.4;
+        const rampL = currentConfig.ramp === 'heavy' ? 5.2 : 8.2;
+        const rampX = -1.8;
+        const deckOffset = currentConfig.deck === 'none' ? 0 : (currentConfig.deck === 'porch4' ? 4.5 : (currentConfig.deck === 'full6' ? 6.0 : 8.0));
+        const startZ = D / 2 + deckOffset;
+        const endZ = startZ + rampL;
 
-        // Start ramp aligned with the door
-        const rampCenterX = doorCenterX;
-        const rampStartZ = currentConfig.deck !== 'none'
-          ? depth / 2 + (currentConfig.deck === 'porch4' ? 1.35 : (currentConfig.deck === 'full6' ? 1.85 : 2.5))
-          : depth / 2;
+        // Sloping ramp surface
+        addPoly([
+          { x: rampX - rampW / 2, y: 0.42, z: startZ },
+          { x: rampX + rampW / 2, y: 0.42, z: startZ },
+          { x: rampX + rampW / 2, y: 0.05, z: endZ },
+          { x: rampX - rampW / 2, y: 0.05, z: endZ }
+        ], currentConfig.ramp === 'heavy' ? '#6e5239' : '#524c46', '#1f2022', 4);
 
-        const rampMat = new THREE.MeshStandardMaterial({
-          color: currentConfig.ramp === 'heavy' ? 0x6e5239 : 0x4f4942,
-          roughness: 0.85
-        });
-        const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(rampW, rampThickness, rampL), rampMat);
-        rampMesh.rotation.x = -rampAngle;
-        rampMesh.position.set(rampCenterX, rampH / 2, rampStartZ + (rampL / 2));
-        rampMesh.receiveShadow = true;
-        rampMesh.castShadow = true;
-        addIllustrationLines(rampMesh, 0x1f2022);
-        rampGroup.add(rampMesh);
-
-        // Safety Traction Cleats for Heavy-Duty Ramp
+        // Traction cleats for heavy-duty ramp
         if (currentConfig.ramp === 'heavy') {
-          for (let i = 0; i < 6; i++) {
-            const cleat = new THREE.Mesh(new THREE.BoxGeometry(rampW - 0.1, 0.02, 0.035), darkHardwareMat);
-            cleat.rotation.x = -rampAngle;
-            cleat.position.set(rampCenterX, (rampH / 2) + 0.02, rampStartZ + 0.2 + (i * 0.24));
-            addIllustrationLines(cleat, 0x000000);
-            rampGroup.add(cleat);
+          for (let i = 1; i <= 6; i++) {
+            const cz = startZ + i * (rampL / 7);
+            const cy = 0.42 - (i / 7) * 0.37;
+            addPoly([
+              { x: rampX - rampW / 2 + 0.2, y: cy + 0.03, z: cz - 0.08 },
+              { x: rampX + rampW / 2 - 0.2, y: cy + 0.03, z: cz - 0.08 },
+              { x: rampX + rampW / 2 - 0.2, y: cy + 0.03, z: cz + 0.08 },
+              { x: rampX - rampW / 2 + 0.2, y: cy + 0.03, z: cz + 0.08 }
+            ], '#18181b', '#000000', 5, { shade: false });
           }
+        } else {
+          // Safety side curbs for ADA ramp
+          [-rampW / 2 + 0.15, rampW / 2 - 0.15].forEach(cx => {
+            addPoly([
+              { x: rampX + cx - 0.1, y: 0.72, z: startZ },
+              { x: rampX + cx + 0.1, y: 0.72, z: startZ },
+              { x: rampX + cx + 0.1, y: 0.35, z: endZ },
+              { x: rampX + cx - 0.1, y: 0.35, z: endZ }
+            ], '#cbd5e1', '#475569', 5);
+          });
+        }
+      }
+
+      return polys;
+    }
+
+    // -------------------------------------------------------------------------
+    // RENDER SCENE TO CANVAS 2D
+    // -------------------------------------------------------------------------
+    function renderScene() {
+      if (!canvas || !ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w === 0 || h === 0) return;
+
+      // 1. Sky & Environment Gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      if (currentConfig.env === 'day') {
+        grad.addColorStop(0, '#dbeafe');
+        grad.addColorStop(0.65, '#f1f5f9');
+        grad.addColorStop(1, '#e2e8f0');
+      } else if (currentConfig.env === 'sunset') {
+        grad.addColorStop(0, '#3e2429');
+        grad.addColorStop(0.5, '#7c3a2b');
+        grad.addColorStop(1, '#b45309');
+      } else {
+        // Night
+        grad.addColorStop(0, '#0b101b');
+        grad.addColorStop(0.6, '#131b2c');
+        grad.addColorStop(1, '#1e293b');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle architectural drafting grid lines in sky
+      ctx.strokeStyle = currentConfig.env === 'night' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)';
+      ctx.lineWidth = 1;
+      const gridSize = 40;
+      for (let gx = 0; gx < w; gx += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, h);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < h; gy += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+        ctx.stroke();
+      }
+
+      // 2. Camera Matrices
+      const cosY = Math.cos(camera.rotY);
+      const sinY = Math.sin(camera.rotY);
+      const cosX = Math.cos(camera.rotX);
+      const sinX = Math.sin(camera.rotX);
+      const fov = Math.min(w, h) * 1.5;
+      const cx = w / 2;
+      const cy = h / 2 + 35; // slightly lower center for ground perspective
+
+      // Light direction in world space
+      let sunL = { x: 0.5, y: 0.8, z: 0.35 };
+      if (currentConfig.env === 'sunset') sunL = { x: 0.8, y: 0.35, z: 0.5 };
+      if (currentConfig.env === 'night') sunL = { x: -0.4, y: 0.6, z: -0.5 };
+      const sunLen = Math.hypot(sunL.x, sunL.y, sunL.z) || 1;
+      sunL.x /= sunLen; sunL.y /= sunLen; sunL.z /= sunLen;
+
+      // 3. Project all polygons and compute depths
+      const projected = [];
+
+      for (let i = 0; i < cachedPolys.length; i++) {
+        const poly = cachedPolys[i];
+        const pts = poly.pts;
+        const len = pts.length;
+        if (len < 3) continue;
+
+        let sumZ = 0;
+        let isBehind = false;
+        const screenPts = new Array(len);
+
+        for (let j = 0; j < len; j++) {
+          const pt = pts[j];
+          // Translate relative to target
+          const tx = pt.x - camera.targetX;
+          const ty = pt.y - camera.targetY;
+          const tz = pt.z - camera.targetZ;
+
+          // Rotate Y (yaw)
+          const x2 = tx * cosY + tz * sinY;
+          const z2 = -tx * sinY + tz * cosY;
+          const y2 = ty;
+
+          // Rotate X (pitch)
+          const y3 = y2 * cosX - z2 * sinX;
+          const z3 = y2 * sinX + z2 * cosX;
+          const x3 = x2;
+
+          // Perspective depth
+          const zCam = z3 + camera.dist;
+          if (zCam < 0.2) {
+            isBehind = true;
+            break;
+          }
+
+          sumZ += zCam;
+          const scale = fov / zCam;
+          screenPts[j] = {
+            x: cx + x3 * scale,
+            y: cy - y3 * scale
+          };
         }
 
-        shedGroup.add(rampGroup);
+        if (isBehind) continue;
+
+        const avgZ = sumZ / len;
+
+        // Compute shading
+        let fillStyle = poly.fill;
+        if (poly.shade && poly.fill.startsWith('#')) {
+          const norm = getFaceNormal(pts[0], pts[1], pts[2]);
+          const dot = norm.x * sunL.x + norm.y * sunL.y + norm.z * sunL.z;
+          let factor = 0.72 + 0.35 * Math.max(0, dot);
+          let tint = null;
+          let tintF = 0;
+
+          if (currentConfig.env === 'sunset') {
+            factor = 0.65 + 0.45 * Math.max(0, dot);
+            tint = '#d97706';
+            tintF = 0.22;
+          } else if (currentConfig.env === 'night') {
+            factor = 0.32 + 0.18 * Math.max(0, dot);
+            tint = '#1e293b';
+            tintF = 0.45;
+          }
+
+          fillStyle = shadeHex(poly.fill, factor, tint, tintF);
+        }
+
+        projected.push({
+          poly: poly,
+          screenPts: screenPts,
+          avgZ: avgZ,
+          layer: poly.layer || 10,
+          fillStyle: fillStyle
+        });
+      }
+
+      // 4. Painter's Algorithm Depth Sort:
+      // Polygons with higher avgZ are further away and drawn first!
+      projected.sort((a, b) => {
+        // Priority layering offset avoids z-fighting on coplanar elements
+        const depthA = a.avgZ - a.layer * 0.025;
+        const depthB = b.avgZ - b.layer * 0.025;
+        return depthB - depthA;
+      });
+
+      // 5. Render Polygons to Canvas
+      for (let i = 0; i < projected.length; i++) {
+        const item = projected[i];
+        const pts = item.screenPts;
+        const poly = item.poly;
+
+        ctx.save();
+        if (poly.opacity < 1.0) ctx.globalAlpha = poly.opacity;
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let j = 1; j < pts.length; j++) {
+          ctx.lineTo(pts[j].x, pts[j].y);
+        }
+        ctx.closePath();
+
+        if (item.fillStyle !== 'transparent') {
+          ctx.fillStyle = item.fillStyle;
+          ctx.fill();
+        }
+
+        if (poly.stroke && poly.stroke !== 'transparent') {
+          ctx.strokeStyle = poly.stroke;
+          ctx.lineWidth = poly.strokeWidth || 1.3;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+
+        ctx.restore();
       }
     }
 
     // -------------------------------------------------------------------------
-    // CAMERA PRESET ANIMATIONS & VIEWS
+    // SMOOTH CAMERA PRESET ANIMATION (NO DRAG, FAST TRANSITION)
     // -------------------------------------------------------------------------
+    function animateCameraStep() {
+      const ease = 0.14;
+      let diff = 0;
+
+      let dRotY = targetCam.rotY - camera.rotY;
+      while (dRotY > Math.PI) dRotY -= Math.PI * 2;
+      while (dRotY < -Math.PI) dRotY += Math.PI * 2;
+      camera.rotY += dRotY * ease;
+      diff += Math.abs(dRotY);
+
+      const dRotX = targetCam.rotX - camera.rotX;
+      camera.rotX += dRotX * ease;
+      diff += Math.abs(dRotX);
+
+      const dDist = targetCam.dist - camera.dist;
+      camera.dist += dDist * ease;
+      diff += Math.abs(dDist);
+
+      const dX = targetCam.targetX - camera.targetX;
+      camera.targetX += dX * ease;
+      diff += Math.abs(dX);
+
+      const dY = targetCam.targetY - camera.targetY;
+      camera.targetY += dY * ease;
+      diff += Math.abs(dY);
+
+      const dZ = targetCam.targetZ - camera.targetZ;
+      camera.targetZ += dZ * ease;
+      diff += Math.abs(dZ);
+
+      // Rebuild geometry to trigger cutaway if entering/leaving interior view
+      cachedPolys = generateShedPolygons();
+      renderScene();
+
+      if (diff > 0.003) {
+        requestAnimationFrame(animateCameraStep);
+      } else {
+        // Snap to exact target values and stop loop
+        camera.rotY = targetCam.rotY;
+        camera.rotX = targetCam.rotX;
+        camera.dist = targetCam.dist;
+        camera.targetX = targetCam.targetX;
+        camera.targetY = targetCam.targetY;
+        camera.targetZ = targetCam.targetZ;
+        cachedPolys = generateShedPolygons();
+        renderScene();
+        isTransitioning = false;
+      }
+    }
+
+    function startCameraTransition() {
+      if (isTransitioning) return;
+      isTransitioning = true;
+      requestAnimationFrame(animateCameraStep);
+    }
+
     function setCameraView(presetName) {
-      if (!camera || !controls) return;
-      isTransitioningCam = true;
+      const sz = SIZES[currentConfig.size] || SIZES['8x16'];
 
-      const sizeSpec = SIZES[currentConfig.size] || SIZES['8x16'];
-      const FT = 0.3048;
-      const w = sizeSpec.w * FT;
-      const d = sizeSpec.d * FT;
-      const h = sizeSpec.hFront * FT;
-
-      // Update button active state
+      // Update button active styling in DOM
       ['exterior', 'side', 'entrance', 'interior', 'aerial'].forEach(p => {
         const btn = document.getElementById('cam-btn-' + p);
         if (btn) {
@@ -1995,27 +1827,48 @@
       });
 
       if (presetName === 'exterior') {
-        // Optimal 3/4 front view showing high front wall, white French doors, front window, and sloping roof
-        targetCamPos.set(w * 0.85, h * 0.85, d * 1.75);
-        targetLookAt.set(0, h * 0.42, 0);
+        // 3/4 Isometric Front Angle (shows high front, white doors, front window, roof slope to rear)
+        targetCam.rotY = -35 * Math.PI / 180;
+        targetCam.rotX = 18 * Math.PI / 180;
+        targetCam.dist = Math.max(26, sz.w * 1.55);
+        targetCam.targetX = 0;
+        targetCam.targetY = 4.8;
+        targetCam.targetZ = 0;
       } else if (presetName === 'side') {
-        // Direct side elevation view showing side windows & roof slope
-        targetCamPos.set(w * 1.25, h * 0.72, 0.2);
-        targetLookAt.set(0, h * 0.45, 0);
+        // Side Elevation View (shows side wall, windows, and single-slope roof pitch)
+        targetCam.rotY = -84 * Math.PI / 180;
+        targetCam.rotX = 12 * Math.PI / 180;
+        targetCam.dist = Math.max(22, sz.d * 2.3);
+        targetCam.targetX = 0;
+        targetCam.targetY = 4.4;
+        targetCam.targetZ = 0;
       } else if (presetName === 'entrance') {
-        // Close-up on white doors, front window, porch deck, and steps
-        const deckOffset = currentConfig.deck !== 'none' ? 1.5 : 0;
-        targetCamPos.set(-0.3, 1.45, d * 1.05 + deckOffset + 2.7);
-        targetLookAt.set(-0.3, 1.35, d * 0.35);
+        // Entrance Close-up (shows white French doors, cedar deck, and ramp)
+        targetCam.rotY = -4 * Math.PI / 180;
+        targetCam.rotX = 8 * Math.PI / 180;
+        targetCam.dist = 18;
+        targetCam.targetX = -1.5;
+        targetCam.targetY = 3.9;
+        targetCam.targetZ = sz.d / 2;
       } else if (presetName === 'interior') {
-        // Inside room view
-        targetCamPos.set(0, 1.35, 0.65);
-        targetLookAt.set(0, 1.35, -d * 0.35);
+        // Cutaway Inside View (shows room finishes, studs/drywall/luxury cedar slats, floor, and lights)
+        targetCam.rotY = 178 * Math.PI / 180;
+        targetCam.rotX = 4 * Math.PI / 180;
+        targetCam.dist = 13;
+        targetCam.targetX = 0;
+        targetCam.targetY = 4.2;
+        targetCam.targetZ = 0;
       } else if (presetName === 'aerial') {
-        // 45° overhead view showing whole structure and roof slope
-        targetCamPos.set(w * 0.85, h * 2.2, d * 1.6);
-        targetLookAt.set(0, 0, 0);
+        // High Axonometric Overhead Blueprint View
+        targetCam.rotY = -35 * Math.PI / 180;
+        targetCam.rotX = 52 * Math.PI / 180;
+        targetCam.dist = Math.max(32, sz.w * 2.0);
+        targetCam.targetX = 0;
+        targetCam.targetY = 2.0;
+        targetCam.targetZ = 0;
       }
+
+      startCameraTransition();
     }
 
     function resetCamera() {
@@ -2023,7 +1876,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // LIGHTING & ENVIRONMENT CONTROL (ARCHITECTURAL DRAFTING MODES)
+    // LIGHTING & ENVIRONMENT CONTROL
     // -------------------------------------------------------------------------
     function setEnvironment(mode) {
       currentConfig.env = mode;
@@ -2038,34 +1891,12 @@
         }
       });
 
-      if (!scene || !sunLight || !ambientLight) return;
-
-      if (mode === 'day') {
-        scene.background.set(0xe4ecf2);
-        scene.fog.color.set(0xe4ecf2);
-        ambientLight.color.set(0xffffff);
-        ambientLight.intensity = 0.75;
-        sunLight.color.set(0xfffbf2);
-        sunLight.intensity = 1.25;
-        sunLight.position.set(10, 16, 12);
-      } else if (mode === 'sunset') {
-        scene.background.set(0x3e2926);
-        scene.fog.color.set(0x3e2926);
-        ambientLight.color.set(0xffa17a);
-        ambientLight.intensity = 0.55;
-        sunLight.color.set(0xff753a);
-        sunLight.intensity = 1.45;
-        sunLight.position.set(16, 6, 12);
-      } else if (mode === 'night') {
-        scene.background.set(0x0e131f);
-        scene.fog.color.set(0x0e131f);
-        ambientLight.color.set(0x28334a);
-        ambientLight.intensity = 0.3;
-        sunLight.color.set(0x738cb3);
-        sunLight.intensity = 0.4;
-        sunLight.position.set(-10, 15, -10);
-        // Automatically turn on warm lights at night
-        if (!currentConfig.lightsOn) toggleLights();
+      // Automatically enable glowing lights at night
+      if (mode === 'night' && !currentConfig.lightsOn) {
+        toggleLights();
+      } else {
+        cachedPolys = generateShedPolygons();
+        renderScene();
       }
     }
 
@@ -2075,21 +1906,13 @@
       if (label) {
         label.innerText = currentConfig.lightsOn ? 'Lights: ON' : 'Lights: OFF';
       }
-      rebuildShed();
-    }
-
-    function toggleTurntable() {
-      currentConfig.turntable = !currentConfig.turntable;
-      const btn = document.getElementById('btn-toggle-turntable');
-      if (btn) {
-        btn.classList.toggle('text-amber-400', currentConfig.turntable);
-      }
+      cachedPolys = generateShedPolygons();
+      renderScene();
     }
 
     function captureScreenshot() {
-      if (!renderer) return;
-      renderer.render(scene, camera);
-      const dataURL = renderer.domElement.toDataURL('image/png');
+      if (!canvas) return;
+      const dataURL = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.download = `TOCHE-Reno-Custom-Shed-${currentConfig.size}-${currentConfig.paint}.png`;
       a.href = dataURL;
@@ -2129,8 +1952,9 @@
         setCameraView('entrance');
       }
 
-      // Rebuild 3D Model
-      rebuildShed();
+      // Rebuild 3D Model geometry & re-render
+      cachedPolys = generateShedPolygons();
+      renderScene();
 
       // Recalculate and update UI badges & prices
       updateSummaryUI();
@@ -2343,18 +2167,58 @@
     }
 
     // -------------------------------------------------------------------------
+    // CANVAS INITIALIZATION & RESIZE
+    // -------------------------------------------------------------------------
+    function resizeCanvas() {
+      const container = document.getElementById('three-viewport');
+      if (!container || !canvas) return;
+      const rect = container.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+
+      if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.scale(dpr, dpr);
+      }
+      renderScene();
+    }
+
+    function initCanvas() {
+      canvas = document.getElementById('shed-canvas');
+      if (!canvas) return;
+      ctx = canvas.getContext('2d');
+
+      const container = document.getElementById('three-viewport');
+      const rect = container.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.round(rect.width) || 800;
+      const height = Math.round(rect.height) || 580;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+
+      // Build initial 3D geometry
+      cachedPolys = generateShedPolygons();
+
+      // Render first frame
+      renderScene();
+
+      // Responsive resize listener
+      window.addEventListener('resize', resizeCanvas);
+    }
+
+    // -------------------------------------------------------------------------
     // INITIALIZATION ON LOAD
     // -------------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', () => {
-      // Initialize Three.js 3D canvas
-      if (typeof THREE !== 'undefined') {
-        init3D();
-      } else {
-        console.error('Three.js failed to load.');
-      }
+      // Initialize lightweight Canvas 2D engine
+      initCanvas();
       // Load query params if any
       loadURLParams();
-      // Update UI specs
+      // Update UI specs & price calculation
       updateSummaryUI();
     });
   </script>
