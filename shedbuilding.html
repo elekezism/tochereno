@@ -8,7 +8,8 @@
   <!-- SEO Meta Tags -->
   <meta name="description" content="Design and customize your modern backyard studio shed with TOCHE Reno's interactive 3D configurator. Choose dimensions, board & batten paint, interior drywall or luxury finish, power packages, side windows, cedar decks, and ramps with instant pricing.">
   <meta name="keywords" content="custom shed builder, 3D shed configurator, studio shed, backyard office, board and batten shed, modern shed WA, TOCHE Reno shed">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+  <link rel="icon" type="image/png" href="/media/logo/favicon-64.png">
+  <link rel="apple-touch-icon" href="/media/logo/apple-touch-icon.png">
 
   <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -81,7 +82,7 @@
       <!-- Brand Logo & Back to Home -->
       <div class="flex items-center gap-3">
         <a href="/" class="flex items-center gap-2 group" title="Return to TOCHE Reno Home">
-          <img src="/Tochereno/logo/IMG_4091_trans.png" alt="TOCHE Reno Logo" class="w-8 h-8 object-contain transition-transform group-hover:scale-105">
+          <img src="/media/logo/IMG_4091_trans.png" alt="TOCHE Reno Logo" class="w-8 h-8 object-contain transition-transform group-hover:scale-105">
           <div class="flex flex-col">
             <span class="font-sans font-bold text-lg sm:text-xl tracking-tight uppercase text-zinc-900 leading-tight">TOCHE Reno</span>
             <span class="font-mono text-[9px] uppercase tracking-widest text-zinc-500">Precision Construction</span>
@@ -702,7 +703,7 @@
         <!-- Photo 1: Hero Exterior (IMG_5116) -->
         <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
           <div class="aspect-4/3 overflow-hidden bg-zinc-100">
-            <img src="/Tochereno/Shed/IMG_5116.jpeg" alt="Finished Modern Studio Shed Exterior" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+            <img loading="lazy" src="/media/Shed/IMG_5116.jpg" alt="Finished Modern Studio Shed Exterior" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
           </div>
           <div class="p-3.5">
             <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">COMPLETED EXTERIOR</span>
@@ -714,7 +715,7 @@
         <!-- Photo 2: 3D SketchUp Blueprint (IMG_4858) -->
         <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
           <div class="aspect-4/3 overflow-hidden bg-zinc-100">
-            <img src="/Tochereno/Shed/IMG_4858.png" alt="SketchUp 3D Blueprinting" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+            <img loading="lazy" src="/media/Shed/IMG_4858.jpg" alt="SketchUp 3D Blueprinting" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
           </div>
           <div class="p-3.5">
             <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">3D BLUEPRINTING</span>
@@ -726,7 +727,7 @@
         <!-- Photo 3: Interior Luxury Finish (IMG_5105) -->
         <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
           <div class="aspect-4/3 overflow-hidden bg-zinc-100">
-            <img src="/Tochereno/Shed/IMG_5105.jpeg" alt="Finished Interior Studio" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+            <img loading="lazy" src="/media/Shed/IMG_5105.jpg" alt="Finished Interior Studio" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
           </div>
           <div class="p-3.5">
             <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">TURNKEY INTERIOR</span>
@@ -738,7 +739,7 @@
         <!-- Photo 4: Framing & Foundation (IMG_4963) -->
         <div class="group relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-2xs hover:shadow-md transition-all">
           <div class="aspect-4/3 overflow-hidden bg-zinc-100">
-            <img src="/Tochereno/Shed/IMG_4963.jpeg" alt="Structural Framing" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+            <img loading="lazy" src="/media/Shed/IMG_4963.jpg" alt="Structural Framing" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
           </div>
           <div class="p-3.5">
             <span class="font-mono text-[9px] uppercase tracking-wider text-amber-600 font-bold">STRUCTURAL FRAMING</span>
@@ -778,7 +779,7 @@
   <footer class="border-t border-zinc-200 bg-white py-8 px-6 text-center text-xs text-zinc-500">
     <div class="max-w-[1560px] mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
       <div class="flex items-center gap-2">
-        <img src="/Tochereno/logo/IMG_4091_trans.png" alt="Logo" class="w-5 h-5 object-contain">
+        <img src="/media/logo/IMG_4091_trans.png" alt="Logo" class="w-5 h-5 object-contain">
         <span class="font-bold text-zinc-900">TOCHE Reno Construction & Precision Handyman</span>
       </div>
       <div>
@@ -870,6 +871,7 @@
             <span>Send Quote & Consultation Request</span>
             <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
           </button>
+          <p id="quote-error" class="hidden text-xs text-center font-semibold text-red-600 mt-3"></p>
           <p class="text-[10px] text-center text-zinc-400 mt-2">
             🔒 No obligation. We will review site accessibility and respond within 24 business hours.
           </p>
@@ -968,6 +970,7 @@
     let canvas, ctx;
     let cachedPolys = [];
     let isTransitioning = false;
+    let activeCameraView = 'exterior';
 
     // Active Camera Coordinates
     const camera = {
@@ -1041,7 +1044,7 @@
       const strokeColor = '#18181b';
 
       // Check if interior cutaway mode should activate (looking inside from front)
-      const isInteriorView = Math.abs(camera.rotY - Math.PI) < 0.55;
+      const isInteriorView = activeCameraView === 'interior' && Math.abs(camera.rotY - targetCam.rotY) < 0.55;
 
       // Helper: add quadrilateral or n-gon polygon
       function addPoly(pts, fill, stroke = strokeColor, layer = 10, opts = {}) {
@@ -1118,8 +1121,8 @@
       // Crushed charcoal foundation pad
       addBox(0, 0.08, 0, W + 3.2, 0.16, D + 3.2, '#34373b', '#1f2124', 1);
 
-      // Slate stepping stones leading to front
-      for (let i = 0; i < 4; i++) {
+      // Slate stepping stones leading to front (only when no deck/ramp covers that spot)
+      for (let i = 0; currentConfig.deck === 'none' && currentConfig.ramp === 'none' && i < 4; i++) {
         addBox(-1.8, 0.18, D / 2 + 1.8 + i * 1.8, 2.4, 0.06, 1.2, '#d4d4d8', '#52525b', 2);
       }
 
@@ -1460,16 +1463,17 @@
 
       // 7. ELECTRICAL & POWER PACKAGES
       if (currentConfig.power !== 'none') {
-        // Exterior weatherproof disconnect box on rear/side wall
-        addBox(-W / 2 + 1.2, 0.5 + 4.2, -D / 2 - 0.3, 0.9, 1.4, 0.45, '#64748b', '#1e293b', 8);
-        // Vertical conduit pipe
-        addBox(-W / 2 + 1.2, 0.5 + 2.1, -D / 2 - 0.3, 0.12, 4.2, 0.12, '#94a3b8', '#1e293b', 8);
+        // Exterior weatherproof disconnect box on the right side wall, near the rear corner
+        // (kept low so it never overlaps the optional side windows)
+        addBox(W / 2 + 0.3, 0.5 + 1.6, -D / 2 + 0.6, 0.45, 1.0, 0.8, '#64748b', '#1e293b', 40);
+        // Vertical conduit pipe down to grade
+        addBox(W / 2 + 0.3, 0.5 + 0.55, -D / 2 + 0.6, 0.12, 1.1, 0.12, '#94a3b8', '#1e293b', 40);
 
         // Mini-split exterior condenser unit on ground (Pro 30A package)
         if (currentConfig.power === 'pro30') {
-          addBox(-W / 2 - 1.2, 1.3, -D * 0.25, 1.4, 2.2, 2.8, '#d4d4d8', '#3f3f46', 5);
-          // Dark fan circle
-          addBox(-W / 2 - 1.95, 1.3, -D * 0.25, 0.1, 1.4, 1.4, '#18181b', '#000000', 6);
+          addBox(W / 2 + 1.4, 1.3, -D / 2 + 2.4, 1.4, 2.2, 1.6, '#d4d4d8', '#3f3f46', 5);
+          // Dark fan grille facing outward
+          addBox(W / 2 + 2.15, 1.3, -D / 2 + 2.4, 0.1, 1.4, 1.2, '#18181b', '#000000', 6);
         }
 
         // Interior ceiling recessed LED pot lights
@@ -1575,8 +1579,10 @@
     // -------------------------------------------------------------------------
     function renderScene() {
       if (!canvas || !ctx) return;
-      const w = canvas.width;
-      const h = canvas.height;
+      // Work in CSS pixels: the context is already scaled by devicePixelRatio
+      const dprScale = ctx.getTransform().a || 1;
+      const w = canvas.width / dprScale;
+      const h = canvas.height / dprScale;
       if (w === 0 || h === 0) return;
 
       // 1. Sky & Environment Gradient
@@ -1620,7 +1626,7 @@
       const sinY = Math.sin(camera.rotY);
       const cosX = Math.cos(camera.rotX);
       const sinX = Math.sin(camera.rotX);
-      const fov = Math.min(w, h) * 1.5;
+      const fov = Math.min(w, h) * 0.9;
       const cx = w / 2;
       const cy = h / 2 + 35; // slightly lower center for ground perspective
 
@@ -1662,7 +1668,7 @@
           const x3 = x2;
 
           // Perspective depth
-          const zCam = z3 + camera.dist;
+          const zCam = camera.dist - z3; // camera sits on the +Z (front) side, looking toward -Z
           if (zCam < 0.2) {
             isBehind = true;
             break;
@@ -1812,6 +1818,7 @@
     }
 
     function setCameraView(presetName) {
+      activeCameraView = presetName;
       const sz = SIZES[currentConfig.size] || SIZES['8x16'];
 
       // Update button active styling in DOM
@@ -1852,7 +1859,7 @@
         targetCam.targetZ = sz.d / 2;
       } else if (presetName === 'interior') {
         // Cutaway Inside View (shows room finishes, studs/drywall/luxury cedar slats, floor, and lights)
-        targetCam.rotY = 178 * Math.PI / 180;
+        targetCam.rotY = 2 * Math.PI / 180;
         targetCam.rotX = 4 * Math.PI / 180;
         targetCam.dist = 13;
         targetCam.targetX = 0;
@@ -1923,6 +1930,8 @@
     // USER CONFIGURATION & PRICING LOGIC
     // -------------------------------------------------------------------------
     function selectOption(category, value) {
+      const OPTION_TABLES = { size: SIZES, paint: PAINTS, interior: INTERIORS, power: POWERS, windows: WINDOWS, deck: DECKS, ramp: RAMPS };
+      if (OPTION_TABLES[category] && !OPTION_TABLES[category][value]) return; // ignore invalid values
       currentConfig[category] = value;
 
       // Update UI active card states in DOM
@@ -1950,6 +1959,8 @@
         }
       } else if (category === 'deck' || category === 'ramp') {
         setCameraView('entrance');
+      } else if (category === 'power') {
+        setCameraView(value === 'none' ? 'exterior' : 'side');
       }
 
       // Rebuild 3D Model geometry & re-render
@@ -2109,6 +2120,9 @@
       const notes = document.getElementById('quote-notes').value.trim();
 
       const btn = document.getElementById('quote-submit-btn');
+      const errorBox = document.getElementById('quote-error');
+      const originalBtnHtml = btn.innerHTML;
+      if (errorBox) errorBox.classList.add('hidden');
       btn.disabled = true;
       btn.innerText = 'Locking In Quote...';
 
@@ -2148,20 +2162,34 @@
 
       const url = localStorage.getItem('tochereno-sheets-url') || DEFAULT_SHEETS_URL;
 
+      let sent = false;
       try {
-        await fetch(url, {
+        const res = await fetch(url, {
           method: "POST",
           mode: "cors",
           headers: { "Content-Type": "text/plain" },
           body: JSON.stringify(bookingPayload)
         });
+        const result = await res.json().catch(() => ({}));
+        sent = res.ok && result.status !== 'error';
       } catch (err) {
-        console.warn("Sheets dispatch fallback:", err);
+        console.warn("Sheets dispatch failed:", err);
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = originalBtnHtml;
+
+      if (!sent) {
+        // Don't pretend it worked: keep the form filled in and give a fallback
+        if (errorBox) {
+          errorBox.innerHTML = 'Sorry, your request could not be sent. Please try again, or call us at <a href="tel:12534006523" class="underline">(253) 400-6523</a>.';
+          errorBox.classList.remove('hidden');
+        }
+        return;
       }
 
       // Show success screen
-      btn.disabled = false;
-      btn.innerText = 'Send Quote & Consultation Request';
+      document.getElementById('shed-quote-form').reset();
       document.getElementById('shed-quote-form').classList.add('hidden');
       document.getElementById('quote-success-view').classList.remove('hidden');
     }
