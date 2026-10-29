@@ -1249,6 +1249,17 @@
       // =====================================================================
       soffitStrip(xL, xR, zR, -D / 2);
       soffitStrip(xL, -W / 2, -D / 2, D / 2);
+      // front overhang soffit with its board lines, between x0 and x1
+      function frontSoffit(x0, x1) {
+        soffitStrip(x0, x1, D / 2, zF);
+        for (let x = xL + 0.45; x < xR - 0.2; x += 0.45) {
+          if (x < x0 + 0.05 || x > x1 - 0.05) continue;
+          addPoly([{ x: x - 0.012, y: ySoff(D / 2) - 0.004, z: D / 2 }, { x: x + 0.012, y: ySoff(D / 2) - 0.004, z: D / 2 },
+                   { x: x + 0.012, y: ySoff(zF) - 0.004, z: zF }, { x: x - 0.012, y: ySoff(zF) - 0.004, z: zF }], '#a8743f', 'transparent', { normal: soffN, shade: false });
+        }
+      }
+      const frontSoffitEarly = getCameraPosition().z <= D / 2;
+      if (frontSoffitEarly) frontSoffit(xL, W / 2);
       rectZ(xL, xR, ySoff(zR) - 0.1, yTop(zR), zR, N.back, FASCIA, '#71717a');
       sideFascia(xL, N.left);
 
@@ -1570,12 +1581,11 @@
       // 7. NEAR SIDE OF THE ROOF: soffit, membrane roof, white fascia
       // =====================================================================
       if (!isInteriorView) soffitStrip(W / 2, xR, -D / 2, D / 2);
-      soffitStrip(xL, xR, D / 2, zF);
-      // soffit board lines under the front overhang
-      for (let x = xL + 0.45; x < xR - 0.2; x += 0.45) {
-        addPoly([{ x: x - 0.012, y: ySoff(D / 2) - 0.004, z: D / 2 }, { x: x + 0.012, y: ySoff(D / 2) - 0.004, z: D / 2 },
-                 { x: x + 0.012, y: ySoff(zF) - 0.004, z: zF }, { x: x - 0.012, y: ySoff(zF) - 0.004, z: zF }], '#a8743f', 'transparent', { normal: soffN, shade: false });
-      }
+      // Front overhang soffit. The part in line with the walls is hidden behind the side wall
+      // whenever the camera is level with or behind the front wall, so it was drawn earlier in
+      // that case; the corner piece beyond the right wall is always in front of it.
+      if (!frontSoffitEarly) frontSoffit(xL, W / 2);
+      frontSoffit(W / 2, xR);
       addPoly([{ x: xL, y: yTop(zF), z: zF }, { x: xR, y: yTop(zF), z: zF }, { x: xR, y: yTop(zR), z: zR }, { x: xL, y: yTop(zR), z: zR }], ROOF, '#18181b', { normal: roofN, strokeWidth: 1.4 });
       for (let x = xL + 1.5; x < xR - 0.5; x += 1.5) {
         addPoly([{ x: x - 0.025, y: yTop(zF) + 0.01, z: zF }, { x: x + 0.025, y: yTop(zF) + 0.01, z: zF },
