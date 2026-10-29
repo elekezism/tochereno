@@ -1258,8 +1258,13 @@
                    { x: x + 0.012, y: ySoff(zF) - 0.004, z: zF }, { x: x - 0.012, y: ySoff(zF) - 0.004, z: zF }], '#a8743f', 'transparent', { normal: soffN, shade: false });
         }
       }
-      const frontSoffitEarly = getCameraPosition().z <= D / 2;
+      // Overhang soffits that the walls hide from this camera position are drawn now (before
+      // the walls); the ones in front of the walls are drawn last, with the rest of the roof.
+      const camNow = getCameraPosition();
+      const frontSoffitEarly = camNow.z <= D / 2;   // camera level with / behind the front wall
+      const rightSoffitEarly = camNow.x <= W / 2;   // camera level with / left of the right wall
       if (frontSoffitEarly) frontSoffit(xL, W / 2);
+      if (rightSoffitEarly) soffitStrip(W / 2, xR, -D / 2, D / 2);
       rectZ(xL, xR, ySoff(zR) - 0.1, yTop(zR), zR, N.back, FASCIA, '#71717a');
       sideFascia(xL, N.left);
 
@@ -1507,7 +1512,7 @@
       // =====================================================================
       // 6. SITE EXTRAS: mini-split condenser, pavers, deck, ramp
       // =====================================================================
-      if (currentConfig.power === 'pro30') {
+      if (currentConfig.power === 'pro30' && !isInteriorView) {   // hidden behind the side wall from inside
         const cz = -D / 2 + 2.2;
         addBox(W / 2 + 1.3, 0.12, cz, 1.6, 0.24, 2.8, '#9ca3af', '#4b5563');            // pad
         addBox(W / 2 + 1.3, 1.24, cz, 1.1, 2.0, 2.5, '#e5e7eb', '#52525b');              // condenser
@@ -1580,7 +1585,7 @@
       // =====================================================================
       // 7. NEAR SIDE OF THE ROOF: soffit, membrane roof, white fascia
       // =====================================================================
-      if (!isInteriorView) soffitStrip(W / 2, xR, -D / 2, D / 2);
+      if (!rightSoffitEarly) soffitStrip(W / 2, xR, -D / 2, D / 2);
       // Front overhang soffit. The part in line with the walls is hidden behind the side wall
       // whenever the camera is level with or behind the front wall, so it was drawn earlier in
       // that case; the corner piece beyond the right wall is always in front of it.
