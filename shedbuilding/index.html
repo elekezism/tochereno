@@ -476,14 +476,14 @@
                   <span class="font-mono font-bold text-xs text-zinc-900">+$1,050</span>
                 </button>
 
-                <!-- 30A/50A Pro Studio & Mini-Split Ready -->
+                <!-- 30A/50A Pro Studio Power -->
                 <button type="button" onclick="selectOption('power', 'pro30')" data-category="power" data-value="pro30" class="option-card w-full p-3 rounded-xl border border-zinc-200 text-left bg-zinc-50/50 hover:bg-white cursor-pointer relative flex justify-between items-center">
                   <div>
                     <div class="flex items-center gap-2">
-                      <span class="font-bold text-xs text-zinc-900">30A/50A Pro Studio & Mini-Split Ready</span>
-                      <span class="material-symbols-outlined text-amber-500 text-[16px]">mode_fan</span>
+                      <span class="font-bold text-xs text-zinc-900">30A/50A Pro Studio Power</span>
+                      <span class="material-symbols-outlined text-amber-500 text-[16px]">electrical_services</span>
                     </div>
-                    <span class="text-[11px] text-zinc-500">Exterior subpanel disconnect, 6 outlets, dedicated 20A circuit, heat pump prep & compressor exterior unit</span>
+                    <span class="text-[11px] text-zinc-500">Exterior subpanel disconnect, 6 outlets, dedicated 20A circuit, 6 dimmable LED pot lights</span>
                   </div>
                   <span class="font-mono font-bold text-xs text-zinc-900">+$2,400</span>
                 </button>
@@ -928,7 +928,7 @@
     const POWERS = {
       'none': { name: 'No Power (Unwired)', price: 0, desc: 'Unwired building shell ready for off-grid or future installation' },
       'basic15': { name: 'Standard 15A Power Package', price: 1050, desc: '4 interior duplex outlets, 1 exterior GFCI, wall switch, 4 flush 3000K LED ceiling recessed lights' },
-      'pro30': { name: '30A/50A Pro Studio & Mini-Split Ready', price: 2400, desc: 'Exterior subpanel disconnect, 6 interior outlets, dedicated 20A circuit, mini-split heat pump prep with exterior condenser unit, 6 dimmable LED pot lights' }
+      'pro30': { name: '30A/50A Pro Studio Power', price: 2400, desc: 'Exterior subpanel disconnect, 6 interior outlets, dedicated 20A circuit, 6 dimmable LED pot lights' }
     };
 
     const WINDOWS = {
@@ -1273,22 +1273,6 @@
       // =====================================================================
       addBox(0, Y0 / 2, 0, W - 0.1, Y0, D - 0.1, '#4a443e', '#1f1b17');
 
-      // Mini-split condenser (Pro 30A package): on a pad behind the shed near the back-right
-      // corner, drawn before the walls so the shed hides it from the front
-      if (currentConfig.power === 'pro30') {
-        const cx = W / 2 - 1.7, cz = -D / 2 - 1.35;
-        addBox(cx, 0.12, cz, 2.9, 0.24, 1.6, '#9ca3af', '#4b5563');            // pad
-        addBox(cx, 1.24, cz, 2.5, 2.0, 1.1, '#e5e7eb', '#52525b');             // condenser
-        const fz = cz - 0.56, fan = [];
-        for (let i = 0; i < 12; i++) {
-          const ang = (i / 12) * Math.PI * 2;
-          fan.push({ x: cx + Math.cos(ang) * 0.7, y: 1.3 + Math.sin(ang) * 0.7, z: fz });
-        }
-        addPoly(fan, '#27272a', '#000000', { normal: N.back });               // fan grille faces away
-        // refrigerant line set running up the rear wall
-        addBox(cx + 0.9, Y0 + 1.4, -D / 2 - 0.08, 0.16, 2.6, 0.16, '#d4d4d8', '#71717a');
-      }
-
       // =====================================================================
       // 4. EXTERIOR WALLS
       // =====================================================================
@@ -1434,7 +1418,7 @@
           glassPane(r, s.z - swW / 2 + 0.17, s.z + swW / 2 - 0.17, swV0 + 0.17, swV0 + swH - 0.17, 0.07);
         });
 
-        // power package: outlets, recessed pot lights, mini-split head
+        // power package: outlets and recessed pot lights
         if (currentConfig.power !== 'none') {
           leftIn(-0.12, 0.12, Y0 + 1.2, Y0 + 1.55, 0.05, '#ffffff', '#71717a');
           rightIn(-0.12, 0.12, Y0 + 1.2, Y0 + 1.55, 0.05, '#ffffff', '#71717a');
@@ -1443,9 +1427,6 @@
           const rows = currentConfig.power === 'pro30' ? [zi0 + D * 0.28, zi1 - D * 0.3] : [0];
           const lamp = currentConfig.lightsOn ? '#fff4cf' : '#d4d4d8';
           cols.forEach(lx => rows.forEach(lz => ceilStrip(lx - 0.22, lx + 0.22, lz - 0.22, lz + 0.22, lamp)));
-          if (currentConfig.power === 'pro30') {
-            addBox(xi0 + W * 0.3, yc(zi0) - 1.0, zi0 + 0.33, 2.7, 0.9, 0.6, '#f4f4f4', '#9ca3af');
-          }
         }
 
         // furnished staging for the luxury finish (drawn back-to-front)
@@ -1526,7 +1507,7 @@
       }
 
       // =====================================================================
-      // 6. SITE EXTRAS: mini-split condenser, pavers, deck, ramp
+      // 6. SITE EXTRAS: pavers, deck, ramp
       // =====================================================================
       const rampOn = currentConfig.ramp !== 'none';
       const deckOn = currentConfig.deck !== 'none';
@@ -2029,7 +2010,7 @@
       if (badgeInt) badgeInt.innerText = interiorSpec.name.replace('Finish', '').trim();
 
       const badgePwr = document.getElementById('badge-power-status');
-      if (badgePwr) badgePwr.innerText = currentConfig.power === 'none' ? 'No Power' : (currentConfig.power === 'basic15' ? '15A Power' : '30A Mini-Split');
+      if (badgePwr) badgePwr.innerText = currentConfig.power === 'none' ? 'No Power' : (currentConfig.power === 'basic15' ? '15A Power' : '30A Pro Power');
 
       const badgeWin = document.getElementById('badge-windows-status');
       if (badgeWin) badgeWin.innerText = windowSpec.name.replace('(Default)', '').trim();
