@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/media/logo/favicon-64.png">
+<title>Deck Structure Tour</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a guided site walk. The 3D model is the stage; a step card beside it says what was built,
+   what fails and the right way. One step at a time, with an as-built / right-way switch on the model. */
+:root{
+  --paper:#eef1f4; --sheet:#f9fafb; --ink:#16212c; --muted:#56646f; --rule:#c5ced6;
+  --blue:#1f4e79; --blue-soft:#dde7f0;
+  --red:#b3261e; --red-soft:#f6dedb; --amber:#8a5a00; --amber-soft:#f5e8c8; --ok:#1c6b4a; --ok-soft:#d9eee3;
+  --sky:#dfe9f1;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#10171e; --sheet:#17212b; --ink:#e4ebf1; --muted:#9aa9b5; --rule:#33424f;
+  --blue:#8fbfe8; --blue-soft:#1f3345;
+  --red:#ff8a80; --red-soft:#43211f; --amber:#f0c060; --amber-soft:#3d3116; --ok:#7fd3a9; --ok-soft:#173527;
+  --sky:#1b2a37; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#10171e; --sheet:#17212b; --ink:#e4ebf1; --muted:#9aa9b5; --rule:#33424f;
+  --blue:#8fbfe8; --blue-soft:#1f3345;
+  --red:#ff8a80; --red-soft:#43211f; --amber:#f0c060; --amber-soft:#3d3116; --ok:#7fd3a9; --ok-soft:#173527;
+  --sky:#1b2a37; color-scheme:dark }
+
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 48px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.9rem,4.5vw,2.7rem)}
+h2{font-size:1.7rem}
+p{margin:0}
+.eyebrow{font-family:var(--mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cite{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+header{display:flex;flex-direction:column;gap:6px}
+header p.lead{color:var(--muted);max-width:78ch}
+
+.tour{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);border:1.5px solid var(--ink);background:var(--sheet)}
+.stage{position:relative;min-width:0;height:660px;background:var(--sky);border-right:1.5px solid var(--ink);overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:10px;top:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.seg{display:inline-flex;border:1.5px solid var(--ink);background:var(--sheet);pointer-events:auto}
+.seg button{font:600 .85rem var(--body);padding:7px 13px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hint{position:absolute;left:10px;bottom:10px;font-family:var(--mono);font-size:.72rem;color:var(--muted);background:var(--sheet);padding:3px 7px;border:1px solid var(--rule);pointer-events:none;max-width:calc(100% - 20px)}
+.tag{position:absolute;transform:translate(-50%,-100%);font:500 .74rem var(--mono);white-space:nowrap;padding:2px 7px;border:1px solid currentColor;pointer-events:none}
+.tag.bad{background:var(--red-soft);color:var(--red)}
+.tag.good{background:var(--ok-soft);color:var(--ok)}
+.tag.info{background:var(--sheet);color:var(--ink)}
+
+.card{display:flex;flex-direction:column;min-width:0;height:660px}
+.card .top{padding:16px 18px 12px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:8px}
+.count{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{display:inline-block;font:600 .7rem var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border:1px solid currentColor}
+.badge.fix{color:var(--red);background:var(--red-soft)}
+.badge.chk{color:var(--amber);background:var(--amber-soft)}
+.badge.ok{color:var(--ok);background:var(--ok-soft)}
+.badge.info{color:var(--blue);background:var(--blue-soft)}
+.body{padding:14px 18px;overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.blk{display:flex;flex-direction:column;gap:4px}
+.blk .k{font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.blk.right{border-left:3px solid var(--ok);padding-left:12px}
+.blk.wrong{border-left:3px solid var(--red);padding-left:12px}
+.blk ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.nav{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--rule);align-items:center}
+.nav button{font:600 .9rem var(--body);padding:8px 16px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.nav button.primary{background:var(--ink);color:var(--sheet)}
+.nav button:disabled{opacity:.35;cursor:default}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.dots button{width:26px;height:26px;padding:0;border:1px solid var(--rule);font:500 .72rem var(--mono);border-radius:50%}
+.dots button[aria-current="true"]{background:var(--blue);color:var(--sheet);border-color:var(--blue)}
+@media (max-width:920px){.tour{grid-template-columns:1fr}.stage{height:430px;border-right:0;border-bottom:1.5px solid var(--ink)}.card{height:auto}.body{overflow:visible}}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);background:var(--sheet)}
+table{border-collapse:collapse;width:100%;min-width:620px}
+th,td{text-align:left;vertical-align:top;padding:9px 14px;border-bottom:1px solid var(--rule)}
+th{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+tr:last-child td{border-bottom:0}
+.note{border-left:3px solid var(--amber);background:var(--amber-soft);padding:12px 16px;max-width:92ch}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Des Moines, WA · upper deck structure · posts and footings</span>
+    <h1>Deck Structure Tour</h1>
+    <p class="lead">Eight stops around the upper deck structure. Each stop shows what was built, what does not meet the code, and the right way to build it. Upper deck sizes come from the 3D scan and your post measurements. Footings and the beam are drawn as assumed, because nobody has seen them yet.</p>
+  </header>
+
+  <section class="tour">
+    <div class="stage" id="stage">
+      <div class="hud">
+        <div class="seg" role="group" aria-label="Model version">
+          <button id="mode-built" aria-pressed="true">As built</button>
+          <button id="mode-fix" aria-pressed="false">Right way</button>
+        </div>
+        <div class="seg"><button id="reset-view">Reset view</button></div>
+      </div>
+      <div class="hint" id="hint">Drag to orbit · scroll or pinch to zoom</div>
+    </div>
+    <div class="card">
+      <div class="top">
+        <div class="count"><span class="eyebrow" id="count">Stop 1 of 8</span><span class="badge info" id="badge">Overview</span></div>
+        <h2 id="title"></h2>
+      </div>
+      <div class="body" id="body"></div>
+      <div class="nav">
+        <button id="prev">Back</button>
+        <button id="next" class="primary">Next</button>
+        <div class="dots" id="dots" role="group" aria-label="Go to stop"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Footing schedule for the upper deck</h2>
+    <p class="cite" style="margin:4px 0 10px">Square footing side, 12 in deep, 1,500 psf soil · Washington Table R507.3.1, 60 psf live load</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Post</th><th>Deck area carried</th><th>Footing as posts stand now</th><th>Footing if post D is added</th></tr></thead>
+      <tbody>
+        <tr><td>A, corner</td><td>about 28 sq ft</td><td>15 in</td><td>15 in</td></tr>
+        <tr><td>B, middle</td><td>46 sq ft</td><td>19 in, 7 in thick</td><td>16 in</td></tr>
+        <tr><td>C, end</td><td>32 sq ft</td><td>16 in</td><td>12 in</td></tr>
+        <tr><td>D, new, mid-bay</td><td>29 sq ft</td><td>not built</td><td>15 in</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <p class="note"><strong>How far to trust the model.</strong> Measured: post size (3.5 x 5.5 in), 95 in deck to deck, post spacing, deck length and depth. Assumed: everything below the lower deck boards and the beam behind the soffit. Code numbers are from WAC 51-51-0507 and the city deck handout BH-011; the post base, post cap and footing depth wording is from the 2021 IRC model text.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+"use strict";
+/* ---------- dimensions, feet ---------- */
+var LD=1.0, SOF=LD+7.17, UT=LD+7.92;          /* lower deck top, soffit, upper deck top */
+var X0=-1.0, X1=32.3, DZ=5.67, PZ=5.17;       /* upper deck ends, depth, post line */
+var PX=[30.5,19.55,0], PD=9.78, HX=30.2;   /* A at the right corner, C at the left end; HX = house right corner */              /* posts A B C, proposed D */
+var NX0=-17, NX1=-4, NZ0=4, NZ1=18;           /* new lower deck by the pool, left of the house */
+var OX0=-4, OX1=31;                           /* older house deck */
+var BAR=[[-13.5,2.2],[-13.5,10.3]];             /* bar roof posts standing on the deck */
+
+/* ---------- stops ---------- */
+var S=[
+ {t:"What was built", b:"info", bl:"Overview", mode:"built", soffit:true, cut:false,
+  view:[[10,22,46],[15,4,2]],
+  built:["Upper deck: 33 ft 4 in long, 5 ft 8 in deep, 95 in above the lower deck. New decking, an under-deck drain membrane and a soffit ceiling went on this summer.",
+         "Three 4x6 posts carry its outer edge and pass down through the lower deck: C at the left end, B in the middle, A at the right corner, where the deck wraps the side of the house."],
+  wrong:null, right:null, cite:"Sizes from the Nov 13 scan and site measurements",
+  tb:[{t:"Post A",p:[PX[0],SOF-1,PZ],k:"info"},{t:"Post B",p:[PX[1],SOF-1,PZ],k:"info"},{t:"Post C",p:[PX[2],SOF-1,PZ],k:"info"},{t:"Upper deck 33 ft 4 in x 5 ft 8 in",p:[15,UT+1.2,2.8],k:"info"}],
+  tf:[]},
+ {t:"The 19 ft 6 in beam bay", b:"fix", bl:"Not to code", mode:"built", soffit:false, cut:false,
+  view:[[11,7.5,30],[11,6.5,4]],
+  built:["Posts C and B, the left bay, stand 19 ft 6 in apart. Posts B and A, the right bay, are 10 ft 11 in apart.","The beam over them is boxed in behind the soffit and has not been measured."],
+  wrong:["The longest deck beam span in the code table is 12 ft 4 in, for a triple 2x12 with 6 ft joists.","Nothing in the table reaches 19 ft 6 in. Ordinary sawn lumber will not calculate at 60 psf over that span."],
+  right:["Add post D at the middle of the bay. Each half is then 9 ft 9 in, which a triple 2x10 covers.","Or keep the bay open with a beam an engineer designs, such as a glulam.","The 10 ft 11 in bay needs at least a triple 2x12, or an engineer's check of what is there."],
+  cite:"Table R507.5, WAC 51-51-0507; IRC R301.1.3",
+  tb:[{t:"19 ft 6 in · table limit 12 ft 4 in",p:[9.8,SOF+1.6,PZ],k:"bad"},{t:"10 ft 11 in",p:[25,SOF+1.6,PZ],k:"info"},{t:"Beam size unknown",p:[5,SOF-0.6,PZ],k:"bad"}],
+  tf:[{t:"New post D",p:[PD,SOF-2.5,PZ],k:"good"},{t:"9 ft 9 in",p:[4.9,SOF+1.6,PZ],k:"good"},{t:"9 ft 9 in",p:[14.7,SOF+1.6,PZ],k:"good"}]},
+ {t:"Footings under the upper deck posts", b:"chk", bl:"Verify", mode:"built", soffit:true, cut:true,
+  view:[[15,4.5,27],[15,0.2,5]],
+  built:["Each post drops through the lower deck boards and out of sight.","No photo, and no part of the scan, shows a footing under any of the three posts."],
+  wrong:["Post B carries 46 sq ft of deck, about 3,200 lb at code load. That needs a 19 in square footing.","A precast pier block is about 12 in square, good for only 20 sq ft.","If a post lands on lower deck joists, there is no footing at all."],
+  right:["Concrete footing under every post, bottom at least 12 in below undisturbed ground.","Sized from the area each post carries: see the schedule under this model.","Top of concrete above grade, so the post end stays dry."],
+  cite:"Table R507.3.1; R507.3.2; city handout BH-011",
+  tb:[{t:"Footing? Not visible",p:[PX[0],0.9,PZ+1.3],k:"bad"},{t:"Footing? Not visible",p:[PX[1],0.9,PZ+1.3],k:"bad"},{t:"Footing? Not visible",p:[PX[2],0.9,PZ+1.3],k:"bad"}],
+  tf:[{t:"A · 15 in",p:[PX[0],-0.2,PZ+1.6],k:"good"},{t:"B · 16 in (19 in without D)",p:[PX[1],-0.2,PZ+1.6],k:"good"},{t:"D · 15 in",p:[PD,-0.2,PZ+1.6],k:"good"},{t:"C · 12 in (16 in without D)",p:[PX[2],-0.2,PZ+1.6],k:"good"},{t:"12 in deep minimum",p:[25,-1.3,PZ+1.6],k:"good"}]},
+ {t:"Post base at the lower deck", b:"chk", bl:"Verify", mode:"built", soffit:true, cut:true,
+  view:[[23.2,3.4,11.5],[19.55,0.8,5.2]],
+  built:["A metal bracket shows at deck-board level where post B passes through.","What the post bears on below the boards is unknown."],
+  wrong:["A bracket at board level suggests the post may sit on deck framing rather than run to a footing.","Lower deck joists are not sized to carry an upper deck post.","A post end sitting in a wet pocket rots from the bottom."],
+  right:["Run the post in one piece from the beam to a rated post base on the footing.","Use a standoff base that holds the wood 1 in clear of the concrete.","Frame the lower deck around the post with blocking. The lower deck does not carry it."],
+  cite:"IRC R507.4.1; R317; BH-011",
+  tb:[{t:"Bracket at board level",p:[PX[1]+0.6,LD+0.45,PZ+0.3],k:"bad"},{t:"Bears on what?",p:[PX[1],0.35,PZ+1.1],k:"bad"}],
+  tf:[{t:"Standoff post base, 1 in clear",p:[PX[1]+1.3,0.55,PZ+0.6],k:"good"},{t:"Post continuous to footing",p:[PX[1]-1.4,LD+1.6,PZ],k:"good"},{t:"Blocking around post",p:[PX[1]+1.2,LD+0.35,PZ-0.9],k:"good"}]},
+ {t:"Downspout at post B", b:"fix", bl:"Not to code", mode:"built", soffit:true, cut:true,
+  view:[[14.5,5,17],[19.6,1.6,6.5]],
+  built:["The under-deck membrane drains to a gutter, and its downspout runs down post B.","The pipe ends in the deck opening beside the post base."],
+  wrong:["All the rain from the upper deck is released onto the post base and whatever supports it.","Standing water softens the bearing soil and keeps the post end wet."],
+  right:["Carry the pipe below the lower deck and out to daylight.","Discharge onto a splash block or into a drain line at least 5 ft from any post or footing.","Slope the ground away from the footings."],
+  cite:"IRC R401.3; R317",
+  tb:[{t:"Outlet at the post base",p:[PX[1]-0.5,LD+0.5,PZ+0.9],k:"bad"}],
+  tf:[{t:"Outlet moved to the yard",p:[PX[1]-0.45,0.9,15.6],k:"good"},{t:"Pipe runs under the deck",p:[PX[1]-0.45,0.9,10],k:"good"}]},
+ {t:"Bracing against sideways load", b:"fix", bl:"Not to code", mode:"built", soffit:false, cut:false,
+  view:[[41,10,24],[16,6,3]],
+  built:["Three slender posts 95 in tall with no knee braces.","No hold-down hardware is visible where the deck meets the house."],
+  wrong:["A deck more than 30 in above grade must pass its lateral load to the ground or to the house.","Without braces or hold-downs the deck relies on nails in the ledger to stop it racking or pulling away."],
+  right:["Hold-down tension devices at the ledger: two of 1,500 lb, within 24 in of each end, or four of 750 lb.","Knee braces from post to beam at 45 degrees, as the city detail shows: 4x4 with 1/2 in lag bolts, 24 in legs.","Confirm the ledger is bolted to the house rim with flashing above it."],
+  cite:"R507.9.2, WAC 51-51-0507; BH-011 knee brace detail",
+  tb:[{t:"No braces",p:[PX[1],SOF-1.6,PZ],k:"bad"},{t:"No hold-downs seen",p:[X1-2,SOF+0.2,0.3],k:"bad"}],
+  tf:[{t:"Knee braces, 24 in legs",p:[PX[1],SOF-2.6,PZ],k:"good"},{t:"1,500 lb hold-down",p:[X0+1.5,SOF+1.5,0.3],k:"good"},{t:"1,500 lb hold-down",p:[X1-1.5,SOF+1.5,0.3],k:"good"}]},
+ {t:"Post top to beam", b:"chk", bl:"Verify", mode:"built", soffit:false, cut:false,
+  view:[[36,10.2,11.5],[30,8.2,5]],
+  built:["July photos show the original beam on its posts with metal connectors.","In November, corner post A meets the new soffit with one small angle clip in view. Every joint is now covered."],
+  wrong:["An angle clip into a soffit board does not hold a beam on a post.","The beam must have at least 1.5 in of bearing and be tied down against sliding and uplift."],
+  right:["A manufactured post cap sized for a 4x6 post and the actual beam, fully nailed or bolted.","Post centred under the beam with full bearing.","Photograph each joint, or leave an access panel in the soffit, for the inspector."],
+  cite:"IRC R507.5.1, R507.5.2",
+  tb:[{t:"Angle clip only",p:[PX[0]-0.9,SOF-0.2,PZ+0.4],k:"bad"}],
+  tf:[{t:"Rated post cap",p:[PX[0]-1.0,SOF-0.2,PZ+0.4],k:"good"}]},
+ {t:"The work, in order", b:"ok", bl:"Right way", mode:"fix", soffit:false, cut:true,
+  view:[[10,22,46],[15,3,2]],
+  built:null, wrong:null,
+  right:["Open the lower deck at posts A, B and C and record what each bears on. Shore the upper deck first if a post has no footing.","Add post D, or get an engineered beam for the 19 ft 6 in bay.","Pour footings to the schedule, 12 in deep, with standoff post bases.","Move the downspout outlet out to the yard.","Add knee braces and ledger hold-downs; fit a rated cap on every post.","Put it all on one building permit application with the city."],
+  cite:"City of Des Moines permit center 206-870-7576",
+  tb:[], tf:[{t:"Post D",p:[PD,SOF-2.5,PZ],k:"good"},{t:"Footings",p:[PX[1],-0.4,PZ+1.6],k:"good"},{t:"Braces and caps",p:[PX[0],SOF-2.6,PZ],k:"good"},{t:"Hold-downs",p:[X1-1.5,SOF+1.5,0.3],k:"good"},{t:"Outlet in the yard",p:[PX[1]-0.45,0.9,15.6],k:"good"}]}
+];
+
+/* ---------- card ---------- */
+var cur=0, mode="built";
+var el=function(id){return document.getElementById(id);};
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function ul(a){return "<ul>"+a.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul>";}
+var dots=el("dots");
+S.forEach(function(s,i){ var b=document.createElement("button"); b.id="dot-"+i; b.textContent=i+1; b.setAttribute("aria-label","Stop "+(i+1)+": "+s.t);
+  b.addEventListener("click",function(){go(i);}); dots.appendChild(b); });
+function card(){
+  var s=S[cur];
+  el("count").textContent="Stop "+(cur+1)+" of "+S.length;
+  el("badge").className="badge "+s.b; el("badge").textContent=s.bl;
+  el("title").textContent=s.t;
+  var h="";
+  if(s.built) h+='<div class="blk"><span class="k">What was built</span>'+ul(s.built)+'</div>';
+  if(s.wrong) h+='<div class="blk wrong"><span class="k">'+(s.b==="chk"?"Why it matters":"What is not to code")+'</span>'+ul(s.wrong)+'</div>';
+  if(s.right) h+='<div class="blk right"><span class="k">The right way</span>'+ul(s.right)+'</div>';
+  h+='<p class="cite">'+esc(s.cite)+'</p>';
+  el("body").innerHTML=h; el("body").scrollTop=0;
+  el("prev").disabled=cur===0; el("next").disabled=cur===S.length-1;
+  Array.prototype.forEach.call(dots.children,function(d,i){d.setAttribute("aria-current",i===cur);});
+}
+function go(i){ cur=Math.max(0,Math.min(S.length-1,i)); card(); if(window.__scene) window.__scene(S[cur],true); }
+el("prev").addEventListener("click",function(){go(cur-1);});
+el("next").addEventListener("click",function(){go(cur+1);});
+document.addEventListener("keydown",function(e){ if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return; if(e.key==="ArrowRight")go(cur+1); if(e.key==="ArrowLeft")go(cur-1); });
+card();
+
+/* ---------- 3D ---------- */
+var stage=el("stage");
+if(!window.THREE){ el("hint").textContent="The 3D view could not load. The steps beside it still work."; return; }
+var renderer;
+try{ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true}); }catch(e){ el("hint").textContent="This browser cannot draw the 3D view. The steps still work."; return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+stage.insertBefore(renderer.domElement,stage.firstChild);
+var scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(40,1,0.3,500);
+var controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.12; controls.minDistance=4; controls.maxDistance=110;
+scene.add(new THREE.HemisphereLight(0xffffff,0x77806c,.9));
+var sun=new THREE.DirectionalLight(0xffffff,.7); sun.position.set(-20,34,30); scene.add(sun);
+
+function M(c,o){var p={color:c}; if(o){for(var k in o)p[k]=o[k];} return new THREE.MeshLambertMaterial(p);}
+var mat={ grass:M(0x7f9c5e,{transparent:true}), house:M(0x1e2f5c), trim:M(0xeeeeee), post:M(0xa5672f), beam:M(0x4a3526), joist:M(0xb98a52),
+  deckUp:M(0xd9a55c), deckOld:M(0xc88a3c,{transparent:true}), deckNew:M(0xd9a55c,{transparent:true}), soffit:M(0xf0f0ee),
+  fascia:M(0xd8b170), steel:M(0x25282c), pipe:M(0xf4f4f4), conc:M(0xb9bcbf), yellow:M(0xe9cf7a), treated:M(0x7b6a3c),
+  bad:M(0xc62d22,{transparent:true,opacity:.45,depthWrite:false}), badSolid:M(0xc62d22), fix:M(0x1c8a62), fixConc:M(0x9fc9b6),
+  pool:M(0x5a3d2a,{side:THREE.DoubleSide}), water:M(0x2f8fc4), roof:M(0xe6e8ea), dark:M(0x3a3028), grey:M(0x8a8f94), soil:M(0x6b5a45) };
+
+var base=new THREE.Group(), built=new THREE.Group(), fixed=new THREE.Group(); scene.add(base,built,fixed);
+function bx(g,x0,x1,y0,y1,z0,z1,m){ var me=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)),m); me.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); g.add(me); return me; }
+function beam(g,a,b,w,h,m){ var A=new THREE.Vector3(a[0],a[1],a[2]),B=new THREE.Vector3(b[0],b[1],b[2]); var me=new THREE.Mesh(new THREE.BoxGeometry(w,h,A.distanceTo(B)),m); me.position.copy(A).add(B).multiplyScalar(.5); me.lookAt(B); g.add(me); return me; }
+function cyl(g,a,b,r,m){ var A=new THREE.Vector3(a[0],a[1],a[2]),B=new THREE.Vector3(b[0],b[1],b[2]); var me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,A.distanceTo(B),12),m);
+  me.position.copy(A).add(B).multiplyScalar(.5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()); g.add(me); return me; }
+
+/* ground, soil block below so footings read as buried */
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(170,150),mat.grass); ground.rotation.x=-Math.PI/2; ground.position.set(0,0,5); base.add(ground);
+/* house */
+bx(base,-2,HX,0,19,-26,0,mat.house); bx(base,-13,-2,0,10.5,-26,0,mat.house);
+[[-12,-9.5],[-8,-5.5]].forEach(function(w){ bx(base,w[0],w[1],LD+2.2,LD+6.2,0,0.08,mat.trim); });
+[[3,8],[10.5,16.5],[19,24],[26,30]].forEach(function(w){ bx(base,w[0],w[1],LD+0.3,LD+6.6,0,0.08,mat.trim); });
+[[4,9],[14,19],[22,27]].forEach(function(w){ bx(base,w[0],w[1],UT+0.4,UT+6.4,0,0.08,mat.trim); });
+/* old lower deck under and in front of the upper deck */
+bx(base,OX0,OX1,LD-0.12,LD,0,14,mat.deckOld);
+for(var jx=OX0;jx<=OX1;jx+=2){ bx(base,jx-0.06,jx+0.06,LD-0.72,LD-0.12,0.1,13.9,mat.treated); }
+bx(base,OX0,OX1,LD-0.72,LD-0.12,13.88,14,mat.treated);
+/* upper deck: joists, beam, decking, fascia, side walkway */
+for(var ux=X0+0.2;ux<=X1;ux+=1.33){ bx(base,ux-0.06,ux+0.06,SOF,UT-0.13,0.12,DZ-0.15,mat.joist); }
+bx(base,X0,X1,SOF,UT-0.13,0,0.12,mat.joist);
+bx(base,X0,X1,SOF,UT-0.13,PZ-0.15,PZ+0.15,mat.beam);
+bx(base,X0,X1,UT-0.13,UT,0,DZ,mat.deckUp);
+bx(base,X0,X1,SOF-0.1,UT,DZ-0.06,DZ,mat.fascia); bx(base,X0,X0+0.06,SOF-0.1,UT,0,DZ,mat.fascia); bx(base,X1-0.06,X1,SOF-0.1,UT,0,DZ,mat.fascia);
+bx(base,HX,X1,UT-0.13,UT,-16,0,mat.deckUp); bx(base,X1-0.06,X1,SOF-0.1,UT,-16,0,mat.fascia);
+bx(base,X1-0.4,X1-0.1,0,SOF,-9.6,-9.2,mat.post);
+var soffit=bx(base,X0+0.06,X1-0.06,SOF-0.04,SOF,0.05,DZ-0.06,mat.soffit);
+/* upper guard */
+for(var gx=X0;gx<=X1+0.01;gx+=(X1-X0)/8){ bx(base,gx-0.05,gx+0.05,UT,UT+3,DZ-0.12,DZ-0.02,mat.steel); }
+bx(base,X0,X1,UT+2.95,UT+3.05,DZ-0.12,DZ-0.02,mat.steel); bx(base,X0,X1,UT+0.25,UT+0.31,DZ-0.1,DZ-0.04,mat.steel);
+for(var px=X0+0.4;px<X1;px+=0.42){ bx(base,px-0.02,px+0.02,UT+0.3,UT+2.95,DZ-0.09,DZ-0.05,mat.steel); }
+/* ---- as built ---- */
+function postTo(g,x,z,y0,m){ bx(g,x-0.23,x+0.23,y0,SOF,z-0.146,z+0.146,m||mat.post); }
+PX.forEach(function(x){ postTo(built,x,PZ,0.25);
+  bx(built,x-0.55,x+0.55,-0.75,0.25,PZ-0.55,PZ+0.55,mat.bad);                       /* unknown support */
+  bx(built,x+0.23,x+0.5,LD,LD+0.22,PZ-0.15,PZ+0.15,mat.grey); });                   /* bracket at board level */
+bx(built,PX[2]+0.4,PX[1]-0.4,SOF-0.12,UT-0.05,PZ-0.3,PZ+0.3,mat.bad);               /* overspan bay */
+bx(built,PX[0]+0.23,PX[0]+0.5,SOF-0.3,SOF,PZ-0.1,PZ+0.1,mat.grey);                  /* angle clip */
+cyl(built,[PX[1]-0.45,SOF,PZ+0.3],[PX[1]-0.45,LD-0.1,PZ+0.3],0.13,mat.pipe);
+var puddle=new THREE.Mesh(new THREE.CircleGeometry(1.5,24),mat.bad); puddle.rotation.x=-Math.PI/2; puddle.position.set(PX[1]-0.2,0.04,PZ+0.3); built.add(puddle);
+/* new deck framing as built: untreated joists, stubs on surface blocks */
+function lowerFrame(g,mj,deep){
+  for(var x=NX0;x<=NX1+0.01;x+=2){ bx(g,x-0.06,x+0.06,LD-0.72,LD-0.12,NZ0+0.1,NZ1-0.1,mj); }
+  [NZ0+0.1,NZ1-0.1,(NZ0+NZ1)/2].forEach(function(z){ bx(g,NX0,NX1,LD-0.72,LD-0.12,z-0.08,z+0.08,mj); });
+  [NZ0+0.2,(NZ0+NZ1)/2,NZ1-0.2].forEach(function(z){ [NX0+0.6,NX0+5.6,NX0+10.6,NX1-0.6].forEach(function(x){
+    if(deep){ bx(g,x-0.15,x+0.15,0.3,LD-0.72,z-0.15,z+0.15,mat.fix); bx(g,x-0.55,x+0.55,-1.0,-0.4,z-0.55,z+0.55,mat.fixConc); bx(g,x-0.3,x+0.3,-0.4,0.3,z-0.3,z+0.3,mat.fixConc); }
+    else { bx(g,x-0.15,x+0.15,0.22,LD-0.72,z-0.15,z+0.15,mat.post); bx(g,x-0.4,x+0.4,0,0.22,z-0.4,z+0.4,mat.badSolid); } }); });
+}
+
+/* ---- right way ---- */
+function footing(g,x,z,side){ var h=side/24;                                            /* side in inches */
+  bx(g,x-h,x+h,-1.0,-0.42,z-h,z+h,mat.fixConc);                                         /* pad, bottom 12 in down */
+  bx(g,x-0.42,x+0.42,-0.42,0.25,z-0.42,z+0.42,mat.fixConc);                             /* pier to above grade */
+  bx(g,x-0.27,x+0.27,0.25,0.33,z-0.19,z+0.19,mat.steel); bx(g,x-0.27,x-0.23,0.33,0.75,z-0.19,z+0.19,mat.steel); bx(g,x+0.23,x+0.27,0.33,0.75,z-0.19,z+0.19,mat.steel); }
+function cap(g,x,z){ bx(g,x-0.3,x+0.3,SOF-0.45,SOF+0.35,z-0.2,z+0.2,mat.fix); }
+function brace(g,x,z,dir){ beam(g,[x,SOF-2,z],[x+2*dir,SOF,z],0.29,0.29,mat.fix); }
+var FS=[15,16,12];
+PX.forEach(function(x,i){ postTo(fixed,x,PZ,0.33); footing(fixed,x,PZ,FS[i]); cap(fixed,x,PZ);
+  if(x-2>X0) brace(fixed,x,PZ,-1); if(x+2<X1) brace(fixed,x,PZ,1);
+  [[-0.45,0],[0.45,0]].forEach(function(o){ bx(fixed,x+o[0]-0.06,x+o[0]+0.06,LD-0.72,LD-0.12,PZ-0.8,PZ+0.8,mat.fix); });
+  [-0.4,0.4].forEach(function(o){ bx(fixed,x-0.45,x+0.45,LD-0.72,LD-0.12,PZ+o-0.06,PZ+o+0.06,mat.fix); }); });
+postTo(fixed,PD,PZ,0.33,mat.fix); footing(fixed,PD,PZ,15); cap(fixed,PD,PZ); brace(fixed,PD,PZ,-1); brace(fixed,PD,PZ,1);
+[X0+1.5,X1-1.5].forEach(function(x){ bx(fixed,x-0.12,x+0.12,SOF+0.1,SOF+0.6,0.12,1.6,mat.fix); });
+cyl(fixed,[PX[1]-0.45,SOF,PZ+0.3],[PX[1]-0.45,0.45,PZ+0.3],0.13,mat.pipe);
+cyl(fixed,[PX[1]-0.45,0.45,PZ+0.3],[PX[1]-0.45,0.3,15.2],0.13,mat.fix);
+bx(fixed,PX[1]-1.1,PX[1]+0.2,0,0.15,15,17,mat.fixConc);
+
+/* ---------- tags ---------- */
+var tags=[];
+function setTags(list){ tags.forEach(function(t){ stage.removeChild(t.el); }); tags=[];
+  list.forEach(function(t){ var d=document.createElement("div"); d.className="tag "+t.k; d.textContent=t.t; stage.appendChild(d); tags.push({el:d,v:new THREE.Vector3(t.p[0],t.p[1],t.p[2])}); }); }
+
+/* ---------- state ---------- */
+var goalPos=null, goalTgt=null, bB=el("mode-built"), bF=el("mode-fix");
+function apply(){ var s=S[cur], fx=mode==="fix";
+  built.visible=!fx; fixed.visible=fx; soffit.visible=s.soffit;
+  var op=s.cut?0.22:1; mat.deckOld.opacity=op; mat.deckOld.depthWrite=!s.cut;
+  mat.grass.opacity=s.cut?0.5:1; mat.grass.depthWrite=!s.cut;
+  bB.setAttribute("aria-pressed",!fx); bF.setAttribute("aria-pressed",fx);
+  setTags(fx?s.tf:s.tb);
+  el("hint").textContent = s.cut ? "Cutaway: deck boards and ground shown see-through · red = problem or unknown · green = the fix" : "Drag to orbit · scroll or pinch to zoom · red = problem · green = the fix"; }
+function view(s){ goalPos=new THREE.Vector3(s.view[0][0],s.view[0][1],s.view[0][2]); goalTgt=new THREE.Vector3(s.view[1][0],s.view[1][1],s.view[1][2]); }
+window.__scene=function(s,move){ mode=s.mode; apply(); if(move) view(s); };
+bB.addEventListener("click",function(){mode="built";apply();}); bF.addEventListener("click",function(){mode="fix";apply();});
+el("reset-view").addEventListener("click",function(){view(S[cur]);});
+renderer.domElement.addEventListener("pointerdown",function(){goalPos=null;goalTgt=null;});
+camera.position.set(10,22,46); controls.target.set(15,4,2);
+
+function size(){ var w=stage.clientWidth,h=stage.clientHeight; if(!w||!h)return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+window.addEventListener("resize",size); if(window.ResizeObserver){ new ResizeObserver(size).observe(stage); } size();
+var tmp=new THREE.Vector3();
+function frame(){
+  if(goalPos){ camera.position.lerp(goalPos,.1); controls.target.lerp(goalTgt,.1); if(camera.position.distanceTo(goalPos)<.05){goalPos=null;goalTgt=null;} }
+  controls.update(); renderer.render(scene,camera);
+  var w=stage.clientWidth,h=stage.clientHeight;
+  tags.forEach(function(t){ tmp.copy(t.v).project(camera); var vis=tmp.z<1&&Math.abs(tmp.x)<1.02&&Math.abs(tmp.y)<1.02;
+    t.el.style.visibility=vis?"visible":"hidden"; if(vis){ t.el.style.left=((tmp.x+1)/2*w)+"px"; t.el.style.top=((1-tmp.y)/2*h)+"px"; } });
+  requestAnimationFrame(frame);
+}
+window.__scene(S[0],false); frame();
+})();
+</script>
+
+</body>
+</html>
