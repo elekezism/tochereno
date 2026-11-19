@@ -77,16 +77,27 @@ struct PitchTracker::Impl {
 
     // Called with the old window in buf[0,W) and the new hop in buf[W, W+H).
     void incrementalDifference() {
-        const float* x = buf.data();
-        float* dl = delta.data();
+        const float* __restrict x = buf.data();
+        float* __restrict dl = delta.data();
         const int T = tauMax + 1;
+        const int T8 = T & ~7;
         std::fill(dl, dl + T, 0.0f);
         for (int k = 0; k < H; ++k) {
             const float a = x[k];
-            const float* xa = x + k;
+            const float* __restrict xa = x + k;
             const float b = x[N + k];
-            const float* xb = x + N + k;
-            for (int tau = 0; tau < T; ++tau) {
+            const float* __restrict xb = x + N + k;
+            // Explicit 8-wide blocks so the basic-block (SLP) vectoriser handles it even at -O2.
+            for (int tau = 0; tau < T8; tau += 8) {
+                float r[8];
+                for (int u = 0; u < 8; ++u) {
+                    const float ta = a - xa[tau + u];
+                    const float tb = b - xb[tau + u];
+                    r[u] = tb * tb - ta * ta;
+                }
+                for (int u = 0; u < 8; ++u) dl[tau + u] += r[u];
+            }
+            for (int tau = T8; tau < T; ++tau) {
                 const float ta = a - xa[tau];
                 const float tb = b - xb[tau];
                 dl[tau] += tb * tb - ta * ta;
