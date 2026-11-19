@@ -54,12 +54,13 @@ inline double clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 
 // Vowel targets in Hz (F1, F2).
 struct Target { double f1, f2; };
-constexpr Target kA  {750.0, 1200.0};
+constexpr Target kA  {740.0, 1220.0};
 constexpr Target kE  {470.0, 2000.0};   // "eh"
 constexpr Target kEE {290.0, 2300.0};   // "ee", folded into E
-constexpr Target kO  {450.0,  850.0};   // covers "oh" and "oo"
+constexpr Target kO  {500.0,  850.0};   // "oh"
+constexpr Target kOO {310.0,  800.0};   // "oo", folded into O
 constexpr double kSigmaF1 = 0.45;       // octaves
-constexpr double kSigmaF2 = 0.40;       // octaves
+constexpr double kSigmaF2 = 0.33;       // octaves
 constexpr double kNullDist = 2.2;       // "none of the above" competitor (in sigmas)
 
 inline double gauss(double f1, double f2, const Target& t) {
@@ -228,7 +229,7 @@ struct ExpressionEngine::Impl {
             pre[0] = frame[0] * (1.0 - preEmph) * win[0];
             for (int i = 1; i < N; ++i) pre[size_t(i)] = (frame[size_t(i)] - preEmph * frame[size_t(i - 1)]) * win[size_t(i)];
             const int p = order;
-            double R[kMaxOrder + 1];
+            double R[kMaxOrder + 1] = {};
             for (int k = 0; k <= p; ++k) {
                 double acc = 0;
                 for (int n = k; n < N; ++n) acc += pre[size_t(n)] * pre[size_t(n - k)];
@@ -276,7 +277,7 @@ struct ExpressionEngine::Impl {
         if (voiced && F1 > 0) {
             const double wA = gauss(F1, F2, kA);
             const double wE = std::max(gauss(F1, F2, kE), gauss(F1, F2, kEE));
-            const double wO = gauss(F1, F2, kO);
+            const double wO = std::max(gauss(F1, F2, kO), gauss(F1, F2, kOO));
             const double wN = std::exp(-0.5 * kNullDist * kNullDist);
             const double s = wA + wE + wO + wN;
             tA = conf * wA / s; tE = conf * wE / s; tO = conf * wO / s;

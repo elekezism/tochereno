@@ -24,7 +24,7 @@ struct TriggerSettings {
     float noteLengthMs = 80.0f;    // note-off after this time
     bool dynamicVelocity = true;
     int fixedVelocity = 110;
-    float minMatch = 0.0f;         // 0..1; below this similarity → no trigger (0 = always fire best slot)
+    float minMatch = 0.3f;         // 0..1; below this similarity → no trigger (0 = always fire best slot)
 };
 
 class TriggerEngine {
