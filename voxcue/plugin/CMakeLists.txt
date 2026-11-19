@@ -50,8 +50,9 @@ target_compile_definitions(VoxCue PUBLIC
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
   JUCE_VST3_CAN_REPLACE_VST2=0
-  JUCE_DISPLAY_SPLASH_SCREEN=0   # JUCE 8: splash screen no longer mandatory; flag kept for clarity
-  JUCE_REPORT_APP_USAGE=0)
+  # JUCE 8 removed the splash screen entirely; defining JUCE_DISPLAY_SPLASH_SCREEN only
+  # triggers a "flag is ignored" compiler warning, so it is intentionally NOT set.
+)
 
 target_link_libraries(VoxCue
   PRIVATE
