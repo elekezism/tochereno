@@ -1,0 +1,65 @@
+# VoxCue JUCE plugin wrapper (VST3 + Standalone, AU on macOS).
+# Configure from the voxcue/ root with -DVOX_BUILD_PLUGIN=ON.
+#   -DVOX_JUCE_DIR=<path to a JUCE 8 checkout>   use a local JUCE instead of downloading it.
+
+set(VOX_JUCE_DIR "" CACHE PATH "Path to a local JUCE checkout (empty = FetchContent JUCE 8.0.4)")
+
+if(VOX_JUCE_DIR)
+  add_subdirectory("${VOX_JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
+else()
+  include(FetchContent)
+  FetchContent_Declare(JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG        8.0.4
+    GIT_SHALLOW    TRUE
+    GIT_PROGRESS   TRUE)
+  FetchContent_MakeAvailable(JUCE)
+endif()
+
+set(VOX_FORMATS VST3 Standalone)
+if(APPLE)
+  list(APPEND VOX_FORMATS AU)
+endif()
+
+# Built as an audio EFFECT with MIDI output (see docs/fl-studio-setup.md for the reasoning):
+# FL Studio puts it in a mixer insert where the microphone already arrives, and the FL plugin
+# wrapper forwards its MIDI to any instrument via "MIDI output port".
+juce_add_plugin(VoxCue
+  PRODUCT_NAME              "VoxCue"
+  COMPANY_NAME              "VoxCue"
+  BUNDLE_ID                 "com.voxcue.voxcue"
+  PLUGIN_MANUFACTURER_CODE  Vxcu
+  PLUGIN_CODE               Vxcq
+  FORMATS                   ${VOX_FORMATS}
+  IS_SYNTH                  FALSE
+  NEEDS_MIDI_INPUT          FALSE
+  NEEDS_MIDI_OUTPUT         TRUE
+  IS_MIDI_EFFECT            FALSE
+  EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+  VST3_CATEGORIES           Fx Analyzer
+  AU_MAIN_TYPE              kAudioUnitType_MusicEffect
+  MICROPHONE_PERMISSION_ENABLED TRUE
+  MICROPHONE_PERMISSION_TEXT "VoxCue listens to your voice to generate MIDI."
+  COPY_PLUGIN_AFTER_BUILD   FALSE)
+
+target_sources(VoxCue PRIVATE
+  Source/PluginProcessor.cpp
+  Source/PluginEditor.cpp)
+
+target_compile_definitions(VoxCue PUBLIC
+  JUCE_WEB_BROWSER=0
+  JUCE_USE_CURL=0
+  JUCE_VST3_CAN_REPLACE_VST2=0
+  JUCE_DISPLAY_SPLASH_SCREEN=0   # JUCE 8: splash screen no longer mandatory; flag kept for clarity
+  JUCE_REPORT_APP_USAGE=0)
+
+target_link_libraries(VoxCue
+  PRIVATE
+    voxcore
+    juce::juce_audio_utils
+    juce::juce_audio_processors
+    juce::juce_gui_basics
+  PUBLIC
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_lto_flags
+    juce::juce_recommended_warning_flags)
