@@ -2,6 +2,12 @@
 # Configure from the voxcue/ root with -DVOX_BUILD_PLUGIN=ON.
 #   -DVOX_JUCE_DIR=<path to a JUCE 8 checkout>   use a local JUCE instead of downloading it.
 
+# The top-level project only enables CXX; JUCE also compiles C (and Objective-C++ on macOS).
+enable_language(C)
+if(APPLE)
+  enable_language(OBJC OBJCXX)
+endif()
+
 set(VOX_JUCE_DIR "" CACHE PATH "Path to a local JUCE checkout (empty = FetchContent JUCE 8.0.4)")
 
 if(VOX_JUCE_DIR)

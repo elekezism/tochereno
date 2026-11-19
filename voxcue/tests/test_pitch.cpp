@@ -158,6 +158,19 @@ void testSteadyNote() {
         // off after the on, and after the tone ended
         for (auto& e : ev) if (isOff(e.ev)) CHECK(e.t > long(0.8 * sr));
     }
+    // Block-size independence (odd small blocks and large blocks), plus noise robustness.
+    for (int block : {37, 1024, 4096}) {
+        const double sr = 48000;
+        auto x = testsig::voice(sr, 196.0, 0.8);
+        testsig::addNoise(x, 0.01, 3);
+        testsig::append(x, testsig::silence(sr, 0.3));
+        NoteSettings ns;
+        auto ev = runNotes(x, sr, ns, block);
+        auto ons = onsOf(ev);
+        CHECK(ons.size() == 1);
+        if (!ons.empty()) CHECK(ons[0].ev.data1 == 55);
+        CHECK(countOffs(ev) == 1);
+    }
     // Octave shift, fixed velocity, channel
     {
         const double sr = 48000;
