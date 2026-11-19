@@ -8,9 +8,10 @@
 //      when the window completes (latencySamples() after the onset).
 //   3. Features (17 dims): MFCC c1..c12 from a 24-band log-mel spectrum (own radix-2 FFT), log2 spectral centroid,
 //      zero-crossing rate (kHz), and log10 energy fractions of the three post-onset sub-windows (attack/decay shape).
-//   4. Classifier: per-feature z-score using stats from all usable training examples (recomputed whenever the
-//      training data changes, detected by checksum), distance-weighted k-NN (k = 3). Similarity = exp(-ln2 (d/d0)^2)
-//      with d = RMS z-distance to the nearest example of the winning slot.
+//   4. Classifier: per-feature standardisation using stats from all usable training examples (mean; pooled
+//      within-slot std shrunk towards the global std), recomputed whenever the training data changes (detected by
+//      checksum); distance-weighted k-NN (k = 3). Similarity = exp(-ln2 (d/d0)^2), d0 = 3.2, with d = RMS
+//      standardised distance to the nearest example of the winning slot.
 //   5. MIDI: note-on at the decision sample, note-off after noteLengthMs (scheduled across blocks).
 #include "vox/Triggers.h"
 
