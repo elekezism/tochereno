@@ -14,6 +14,7 @@ add_library(voxcore STATIC
     core/src/Chords.cpp
     core/src/Triggers.cpp
     core/src/Expression.cpp
+    core/src/Calibration.cpp
     core/src/Engine.cpp)
 target_include_directories(voxcore PUBLIC core/include)
 if(MSVC)
@@ -24,7 +25,7 @@ endif()
 
 if(VOX_BUILD_TESTS)
   enable_testing()
-  foreach(t pitch triggers expression engine)
+  foreach(t pitch triggers expression calibration engine)
     add_executable(test_${t} tests/test_${t}.cpp)
     target_link_libraries(test_${t} PRIVATE voxcore)
     target_include_directories(test_${t} PRIVATE tests)
