@@ -46,7 +46,7 @@ private:
     float value = 0.0f, peak = 0.0f;
 };
 
-// Shows the current sung note name and a ±50 cent tuning bar.
+// Shows the current sung note name and a +-50 cent tuning bar.
 class NoteDisplay final : public juce::Component {
 public:
     void set(int note, float pitch);

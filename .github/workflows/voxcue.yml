@@ -1,0 +1,94 @@
+name: VoxCue
+
+on:
+  push:
+    paths:
+      - "voxcue/**"
+      - ".github/workflows/voxcue.yml"
+  pull_request:
+    paths:
+      - "voxcue/**"
+      - ".github/workflows/voxcue.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: voxcue-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core + unit tests (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake -S voxcue -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOX_BUILD_TESTS=ON -DVOX_BUILD_PLUGIN=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  plugin-linux:
+    name: Plugin compile check (Ubuntu)
+    runs-on: ubuntu-latest
+    needs: core-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install JUCE dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+      - name: Configure
+        run: cmake -S voxcue -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOX_BUILD_PLUGIN=ON -DVOX_BUILD_TESTS=OFF
+      - name: Build VST3 + Standalone
+        run: cmake --build build --parallel
+
+  plugin-windows:
+    name: VST3 (Windows, MSVC)
+    runs-on: windows-latest
+    needs: core-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S voxcue -B build -G "Visual Studio 17 2022" -A x64 -DVOX_BUILD_PLUGIN=ON -DVOX_BUILD_TESTS=OFF
+      - name: Build VST3 + Standalone
+        run: cmake --build build --config Release --parallel --target VoxCue_VST3 VoxCue_Standalone
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxCue-VST3-Windows
+          path: build/plugin/VoxCue_artefacts/Release/VST3/VoxCue.vst3
+          if-no-files-found: error
+      - name: Upload Standalone
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxCue-Standalone-Windows
+          path: build/plugin/VoxCue_artefacts/Release/Standalone/VoxCue.exe
+          if-no-files-found: warn
+
+  plugin-macos:
+    name: VST3 + AU (macOS, universal)
+    runs-on: macos-latest
+    needs: core-tests
+    continue-on-error: true   # optional target; Windows/FL Studio is the primary platform
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S voxcue -B build -G Xcode
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          -DVOX_BUILD_PLUGIN=ON -DVOX_BUILD_TESTS=OFF
+      - name: Build VST3 + AU
+        run: cmake --build build --config Release --target VoxCue_VST3 VoxCue_AU -- -quiet
+      - name: Upload VST3 + AU
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxCue-VST3-AU-macOS
+          path: |
+            build/plugin/VoxCue_artefacts/Release/VST3/VoxCue.vst3
+            build/plugin/VoxCue_artefacts/Release/AU/VoxCue.component
+          if-no-files-found: error

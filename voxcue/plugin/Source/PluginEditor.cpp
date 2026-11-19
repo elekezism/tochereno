@@ -264,7 +264,7 @@ static void showNoteNames(juce::Slider& s) {
 
 //==============================================================================
 // Pitch panel
-PitchPanel::PitchPanel(VoxCueProcessor& p) : Panel("Pitch → Notes"), proc(p), f(p.apvts, *this) {
+PitchPanel::PitchPanel(VoxCueProcessor& p) : Panel("Pitch to Notes"), proc(p), f(p.apvts, *this) {
     addAndMakeVisible(noteDisplay);
     styleLabel(detectedKey, "", juce::Justification::centredLeft);
     addAndMakeVisible(detectedKey);
@@ -341,7 +341,7 @@ void PitchPanel::refresh() {
               + (proc.ui.keyMinor.load() ? " minor" : " major") + "  (" + juce::String(juce::roundToInt(conf * 100))
               + "%)";
     else
-        txt = autoK ? "Detecting key… sing a phrase" : "";
+        txt = autoK ? "Detecting key... sing a phrase" : "";
     detectedKey.setText(txt, juce::dontSendNotification);
     detectedKey.setColour(juce::Label::textColourId, autoK && conf > 0.6f ? colours::accent : colours::dim);
 }
@@ -434,6 +434,7 @@ TriggersPanel::TriggersPanel(VoxCueProcessor& p) : Panel("Beatbox Triggers"), pr
                "Click Train on a pad, make that mouth sound 5-10 times, click Stop. Pads flash when they fire. "
                "Enable TRIGGERS in the header.",
                juce::Justification::centredLeft);
+    hint.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(hint);
     for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
         pads.push_back(std::make_unique<TriggerPad>(proc, s));
@@ -474,7 +475,7 @@ void TriggersPanel::refresh() {
 
 //==============================================================================
 // Expression panel
-ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Expression → CC"), proc(p), f(p.apvts, *this) {
+ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Expression to CC"), proc(p), f(p.apvts, *this) {
     for (auto* m : {&envMeter, &aMeter, &eMeter, &oMeter}) addAndMakeVisible(*m);
     styleLabel(envL, "Level");
     styleLabel(aL, "\"A\"");
@@ -483,8 +484,8 @@ ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Expression → CC"
     styleLabel(formants, "", juce::Justification::centredLeft);
     for (auto* l : {&envL, &aL, &eL, &oL, &formants}) addAndMakeVisible(*l);
 
-    envOn = &f.toggle(pid::envOn, "Level → CC");
-    vowelOn = &f.toggle(pid::vowelOn, "Vowels → CC");
+    envOn = &f.toggle(pid::envOn, "Level to CC");
+    vowelOn = &f.toggle(pid::vowelOn, "Vowels to CC");
     envCC = &f.number(pid::envCC, "CC");
     ccA = &f.number(pid::ccA, "CC");
     ccE = &f.number(pid::ccE, "CC");
