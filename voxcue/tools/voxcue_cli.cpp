@@ -39,6 +39,9 @@ void printUsage() {
         "  --auto-key              detect the key while singing (overrides --scale/--root once locked)\n"
         "  --octave <n>            output octave shift -3..3\n"
         "  --stickiness <0..1>     note stickiness (0.5 = default behaviour)\n"
+        "  --range <preset>        pitch range: full (60-1200 Hz, default), bass, baritone, tenor, alto, soprano,\n"
+        "                          instrument (40-2000 Hz, instrument note defaults). Higher ranges = shorter window\n"
+        "                          (latency: full 33 ms, tenor 20 ms, alto 17 ms, soprano 13 ms at 48 kHz)\n"
         "  --bend off|exact|assisted   pitch-bend mode (default off); --bend-range <semis> (default 2)\n"
         "  --chords                chord generator on; --chord-preset triads|sevenths|pop-basic|pop-advanced;\n"
         "                          --voicing block|cluster|spread; --chord-channel <1..16> (default: melody channel)\n"
@@ -51,6 +54,7 @@ void printUsage() {
         "  --save-triggers <file>  save the trained slots (TriggerEngine::serialize format)\n"
         "  --window <ms>           trigger feature window 8..25 (default 12)\n"
         "  --sensitivity <0..1>    trigger sensitivity (default 0.5); --min-match <0..1> (default 0.3)\n"
+        "  --ignore-sung on|off    ignore onsets of sung syllables while a stable sung tone is heard (default on)\n"
         "\n"
         "General\n"
         "  -o, --out <file.mid>    output MIDI file (default: input name with .mid)\n"
@@ -192,6 +196,8 @@ struct Args {
     BendMode bend = BendMode::Off;
     ChordPreset preset = ChordPreset::Triads;
     Voicing voicing = Voicing::Block;
+    VoiceRange range = VoiceRange::Full;
+    bool ignoreSung = true;
     float gain = 0, stickiness = -1, window = kTriggerDefaultWindowMs, sens = 0.5f, minMatch = 0.3f;
 };
 
@@ -246,6 +252,18 @@ bool parseArgs(int argc, char** argv, Args& a) {
             bool ok = false;
             for (int p = 0; p < int(Voicing::Count); ++p) if (norm(voicingName(Voicing(p))) == m) { a.voicing = Voicing(p); ok = true; }
             if (!ok) { std::fprintf(stderr, "error: unknown voicing '%s'\n", v); return false; }
+        } else if (s == "--range") {
+            if (!(v = need(i))) return false;
+            bool found = false;
+            for (int k = 0; k < kNumVoiceRanges; ++k)
+                if (norm(voiceRangeName(VoiceRange(k))) == norm(v)) { a.range = VoiceRange(k); found = true; }
+            if (!found) { std::fprintf(stderr, "error: --range must be full, bass, baritone, tenor, alto, soprano or instrument\n"); return false; }
+        } else if (s == "--ignore-sung") {
+            if (!(v = need(i))) return false;
+            const std::string o = norm(v);
+            if (o == "on" || o == "1" || o == "yes") a.ignoreSung = true;
+            else if (o == "off" || o == "0" || o == "no") a.ignoreSung = false;
+            else { std::fprintf(stderr, "error: --ignore-sung must be on or off\n"); return false; }
         } else if (!s.empty() && s[0] == '-') { std::fprintf(stderr, "error: unknown option %s (see --help)\n", s.c_str()); return false; }
         else if (a.in.empty()) a.in = s;
         else { std::fprintf(stderr, "error: more than one input file given\n"); return false; }
@@ -278,6 +296,7 @@ int main(int argc, char** argv) {
     eng.triggersOn = a.trig;
     eng.expressionOn = a.expr;
     eng.inputGainDb = a.gain;
+    eng.voiceRange = a.range;
     NoteSettings& ns = eng.notes.settings;
     ns.scale = a.scale;
     ns.root = a.root;
@@ -294,6 +313,7 @@ int main(int argc, char** argv) {
     eng.triggers.settings.windowMs = a.window;
     eng.triggers.settings.sensitivity = a.sens;
     eng.triggers.settings.minMatch = a.minMatch;
+    eng.triggers.settings.ignoreSung = a.ignoreSung;
     eng.prepare(sr, a.block);
 
     if (a.trig) {
@@ -404,7 +424,8 @@ int main(int argc, char** argv) {
 
     // Summary.
     std::printf("\n== VoxCue summary ==\n");
-    std::printf("latency: pitch %.1f ms, triggers %.1f ms, engine %.1f ms (%s)\n", 1000.0 * eng.pitch.latencySamples() / sr,
+    std::printf("latency: pitch %.1f ms (range %s), triggers %.1f ms, engine %.1f ms (%s)\n", 1000.0 * eng.pitch.latencySamples() / sr,
+                voiceRangeName(eng.voiceRange),
                 a.trig ? 1000.0 * eng.triggers.latencySamples() / sr : 0.0, 1000.0 * eng.latencySamples() / sr,
                 a.compensate ? "compensated in the MIDI file" : "not compensated");
     if (a.pitch) {
@@ -434,7 +455,9 @@ int main(int argc, char** argv) {
                 if (eng.triggers.examplesIn(s) > 0 && eng.triggers.slots[s].note == n.note) { ++perSlot[s]; found = true; }
             if (!found) ++other;
         }
-        std::printf("triggers: %zu hits\n", notes[kTrigSrc].size());
+        std::printf("triggers: %zu hits", notes[kTrigSrc].size());
+        if (eng.triggers.settings.ignoreSung) std::printf(" (%d onsets ignored as sung syllables)", eng.triggers.sungSuppressed());
+        std::printf("\n");
         for (int s = 0; s < kMaxTriggerSlots; ++s)
             if (eng.triggers.examplesIn(s) > 0)
                 std::printf("  slot %d %-12s note %3d: %d\n", s, eng.triggers.slots[s].name.c_str(), eng.triggers.slots[s].note, perSlot[s]);

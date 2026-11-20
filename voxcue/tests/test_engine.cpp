@@ -126,8 +126,41 @@ static void testEngineKeyFeatures() {
     }
 }
 
+
+// Voice range presets on the Engine (F51 / F47): applied in prepare() and between blocks; latency follows at once.
+static void testEngineVoiceRange() {
+    const double sr = 48000;
+    Engine e;
+    e.voiceRange = VoiceRange::Soprano;
+    e.prepare(sr, 512);
+    CHECK(e.latencySamples() == PitchTracker::latencySamplesFor(VoiceRange::Soprano, sr));
+    CHECK(e.latencySamples() < int(0.020 * sr));
+    CHECK(!e.notes.instrumentMode);
+    e.notes.settings.scale = Scale::Major;
+    auto x = melody(sr, {64, 67, 72}, 0.4);
+    CHECK(noteOns(runEngine(e, x)) == (std::vector<int>{64, 67, 72}));
+    // Change between blocks: latency reported at once, applied on the next block.
+    e.voiceRange = VoiceRange::Instrument;
+    CHECK(e.latencySamples() == PitchTracker::latencySamplesFor(VoiceRange::Instrument, sr));
+    auto y = melody(sr, {33, 36, 40}, 0.5);   // A1 55 Hz, C2, E2: below the Full range for A1
+    const auto lowOns = noteOns(runEngine(e, y));
+    std::printf("instrument range, A1 C2 E2 ->"); for (int n : lowOns) std::printf(" %d", n); std::printf("\n");
+    CHECK(lowOns == (std::vector<int>{33, 36, 40}));
+    CHECK(e.notes.instrumentMode);
+    CHECK(e.pitch.voiceRange() == VoiceRange::Instrument);
+    CHECK(Engine::defaultStickiness(VoiceRange::Instrument) < Engine::defaultStickiness(VoiceRange::Tenor));
+    e.voiceRange = VoiceRange::Full;
+    runEngine(e, testsig::silence(sr, 0.05));
+    CHECK(!e.notes.instrumentMode && e.latencySamples() == 1602);
+    // Triggers + pitch: latency is the larger of the two.
+    e.triggersOn = true;
+    e.voiceRange = VoiceRange::Soprano;
+    CHECK(e.latencySamples() == std::max(e.triggers.latencySamples(), PitchTracker::latencySamplesFor(VoiceRange::Soprano, sr)));
+}
+
 int main() {
     testEngineKeyFeatures();
+    testEngineVoiceRange();
     const double sr = 48000;
     // --- melody: C4 E4 G4 with gaps
     {

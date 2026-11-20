@@ -112,11 +112,18 @@ void Engine::process(const float* mono, int n, MidiOut& out) {
         uiNote.store(after);
         uiPitch.store(notes.currentPitch());
     }
-    if (triggersOn) triggers.process(buf.data(), n, out);
+    // With pitch on, the trigger engine reuses this block's pitch estimates for TriggerSettings::ignoreSung.
+    if (triggersOn) triggers.process(buf.data(), n, out, pitchOn ? &est : nullptr);
     if (expressionOn) expression.process(buf.data(), n, out);
 
-    std::stable_sort(out.begin() + long(start), out.end(),
-                     [](const MidiEvent& a, const MidiEvent& b) { return a.sampleOffset < b.sampleOffset; });
+    // Stable insertion sort by sampleOffset: allocation-free (std::stable_sort may allocate) and fast for
+    // the few, mostly-ordered events produced per block.
+    for (size_t i = start + 1; i < out.size(); ++i) {
+        const MidiEvent ev = out[i];
+        size_t j = i;
+        while (j > start && out[j - 1].sampleOffset > ev.sampleOffset) { out[j] = out[j - 1]; --j; }
+        out[j] = ev;
+    }
 }
 
 } // namespace vox

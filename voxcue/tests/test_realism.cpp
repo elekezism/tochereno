@@ -771,7 +771,10 @@ void trainSlots(Engine& e, double sr, unsigned seed, int perSlot) {
     e.triggers.reset();
 }
 
-struct TrigCase { const char* name; Chain chain; double levelSpreadDb; bool calibrate; float sensitivity; double minAcc; int maxFalse; };
+// calibrate: 0 = no, 1 = calibration hits at the normal level only, 2 = calibration hits with the performance's
+// dynamics (soft / normal / loud, as the wizard asks for). Calibrated rows apply every suggestion (gain, trigger
+// gate and, since round 4, trigger sensitivity).
+struct TrigCase { const char* name; Chain chain; double levelSpreadDb; int calibrate; float sensitivity; double minAcc; int maxFalse; };
 
 void runTriggerScenarios() {
     std::printf("\n== Beatbox triggers (4 sounds: kick, K-snare, ts-hat, click; 8 clean training hits each) ==\n");
@@ -792,6 +795,10 @@ void runTriggerScenarios() {
         {"  same, sensitivity 1", dry,   18, false, 1.0f, 0.92, 3},
         {"reverb+hum+levels",     all,   12, false, 0.5f, 0.75, 3},
         {"  same, sensitivity 0.7", all, 12, false, 0.7f, 0.78, 10},
+        {"level, calibrated w/ dyn", dry,  18, 2,     0.5f, 0.92, 3},
+        // Calibration in the hum-dominated room keeps sensitivity at 0.5 (soft hits too close to the noise) but its
+        // gate rule (>= noise + 6 dB = -33 dB) costs soft reverberant hits: 69.8 % vs 79.2 % uncalibrated (open gap).
+        {"rev+hum+lvl, cal. w/ dyn", all,  12, 2,     0.5f, 0.66, 3},
     };
     Engine e;
     e.triggersOn = true;
@@ -831,8 +838,12 @@ void runTriggerScenarios() {
             // Calibration wizard as the user would run it: 2 s of room, then hits at normal performance level.
             std::vector<float> cal(size_t(2.2 * sr), 0.0f);
             Rng cr(seed + 1000);
+            int ci = 0;
             while (cal.size() < size_t(7.0 * sr)) {
-                auto h = beatboxHit(Hit(cr.irange(0, kNumHits - 1)), cr, sr, -14);
+                // dynamics take: soft / normal / loud, the loud hits 6 dB below the performance's accents (no clipping)
+                const int cls = ci++ % 3;
+                const double lvl = c.calibrate == 2 ? -14 + (cls == 0 ? -c.levelSpreadDb : cls == 2 ? c.levelSpreadDb - 6 : 0.0) : -14;
+                auto h = beatboxHit(Hit(cr.irange(0, kNumHits - 1)), cr, sr, lvl);
                 cal.insert(cal.end(), h.begin(), h.end());
                 cal.insert(cal.end(), size_t(cr.range(0.1, 0.25) * sr), 0.0f);
             }
@@ -841,11 +852,16 @@ void runTriggerScenarios() {
             calib.begin();
             for (size_t p = 0; p < cal.size(); p += 256) calib.process(cal.data() + p, int(std::min<size_t>(256, cal.size() - p)));
             const CalibrationResult cres = calib.result();
-            CHECK(calib.phase() == CalPhase::Done && cres.ok);
-            if (cres.ok) { e.inputGainDb = cres.suggestedInputGainDb; e.triggers.settings.gateDb = cres.suggestedTriggerGateDb; }
-            if (std::getenv("VOXCUE_REALISM_VERBOSE"))
-                std::printf("   calibration: %s gain %+.1f dB, trigger gate %.1f dB (noise %.1f dB)\n", cres.message, double(cres.suggestedInputGainDb),
-                            double(cres.suggestedTriggerGateDb), double(cres.noiseFloorDb));
+            CHECK(calib.phase() == CalPhase::Done);
+            CHECK(cres.ok || c.chain.humDb > -100);   // the reverb + hum room is reported as too noisy (suggestions still apply)
+            {
+                e.inputGainDb = cres.suggestedInputGainDb;
+                e.triggers.settings.gateDb = cres.suggestedTriggerGateDb;
+                e.triggers.settings.sensitivity = cres.suggestedTriggerSensitivity;
+            }
+            std::printf("   calibration (%s): gain %+.1f dB, trigger gate %.1f dB (noise %.1f dB), %d events, dynamic range %.1f dB -> "
+                        "sensitivity %.2f\n", cres.ok ? "ok" : "not ok", double(cres.suggestedInputGainDb), double(cres.suggestedTriggerGateDb), double(cres.noiseFloorDb),
+                        cres.eventCount, double(cres.voiceDynamicRangeDb), double(cres.suggestedTriggerSensitivity));
         }
         e.reset();
         auto evs = runEngine(e, x, seed);
@@ -907,15 +923,77 @@ void runTriggerScenarios() {
         Singer sg;
         auto mel = makeMelody(r, 45, 57, 16, 0.3);
         Phrase p = singPhrase(sr, sg, mel, 55);
+        // Sung syllables with consonants ("t", "d", "s") and vowel onsets are onsets too. TriggerSettings::ignoreSung
+        // (default on) ignores onsets while a stable sung tone was heard within 300 ms unless they are a clear
+        // percussive transient. Round 3 (no ignoreSung): 18 triggers.
+        int trigOn = 0, trigOff = 0, suppressed = 0;
+        for (int pass = 0; pass < 2; ++pass) {
+            e.triggers.settings.ignoreSung = pass == 0;
+            e.reset();
+            e.pitchOn = true;
+            int trig = 0;
+            for (const auto& a : runEngine(e, p.x, 4)) trig += isOn(a.e) && (a.e.status & 0x0F) == 9;
+            if (pass == 0) { trigOn = trig; suppressed = e.triggers.sungSuppressed(); } else trigOff = trig;
+            e.pitchOn = false;
+        }
+        e.triggers.settings.ignoreSung = true;
+        std::printf("%-26s triggers fired on 16 sung notes: %d with ignoreSung (%d onsets ignored), %d without (minMatch %.2f)\n",
+                    "singing, triggers on", trigOn, suppressed, trigOff, double(e.triggers.settings.minMatch));
+        CHECK(trigOn <= 3);
+        CHECK(trigOff >= trigOn);
+
+        // Same take, pitch off: ignoreSung uses the trigger engine's internal pitch tracker.
         e.reset();
-        e.pitchOn = true;
-        int trig = 0;
-        for (const auto& a : runEngine(e, p.x, 4)) trig += isOn(a.e) && (a.e.status & 0x0F) == 9;
-        e.pitchOn = false;
-        // Sung syllables with consonants ("t", "d", "s") are legitimate onsets; the classifier's minMatch decides
-        // whether they fire. Reported, loosely bounded.
-        std::printf("%-26s triggers fired on 16 sung notes: %d (minMatch %.2f)\n", "singing, triggers on", trig, double(e.triggers.settings.minMatch));
-        CHECK(trig <= 32);
+        int trigNoPitch = 0;
+        for (const auto& a : runEngine(e, p.x, 4)) trigNoPitch += isOn(a.e) && (a.e.status & 0x0F) == 9;
+        std::printf("%-26s triggers fired on 16 sung notes: %d (pitch off, internal tracker)\n", "singing, triggers only", trigNoPitch);
+        CHECK(trigNoPitch <= 3);
+
+        // Hits after singing: 12 sung notes, each followed by one beatbox hit `gap` after the note ends (normal level
+        // -14 dB and accented +12 dB). Shows the cost of the 300 ms sung-context hold.
+        std::printf("%-26s %6s %8s %8s %8s\n", "hits after a sung note", "gap ms", "level", "ignore", "no-ign.");
+        for (double gap : {0.15, 0.45}) {
+            for (double lvl : {-14.0, -2.0}) {
+                Rng hr(int(gap * 1000) + int(lvl) + 900);
+                Singer hs;
+                std::vector<float> x(size_t(0.3 * sr), 0.0f);
+                std::vector<int64_t> hitAt;
+                std::vector<int> hitKind;
+                for (int k = 0; k < 12; ++k) {
+                    std::vector<NoteSpec> one = {{hr.irange(45, 57), hr.range(0.3, 0.5), false, 'a', 0, 0.0}};
+                    one[0].midi = inScale(one[0].midi, 0, Scale::Major) ? one[0].midi : one[0].midi + 1;
+                    Phrase ph = singPhrase(sr, hs, one, unsigned(950 + k));
+                    const size_t end = size_t(ph.ref[0].off * sr);
+                    x.insert(x.end(), ph.x.begin(), ph.x.begin() + long(std::min(end, ph.x.size())));
+                    x.insert(x.end(), size_t(gap * sr), 0.0f);
+                    const int kind = hr.irange(0, kNumHits - 1);
+                    auto h = beatboxHit(Hit(kind), hr, sr, lvl);
+                    hitAt.push_back(int64_t(x.size()));
+                    hitKind.push_back(kind);
+                    x.insert(x.end(), h.begin(), h.end());
+                    x.insert(x.end(), size_t(0.25 * sr), 0.0f);
+                }
+                Chain hc; hc.noiseDb = -70;
+                applyChain(x, nullptr, hc, sr, 31);
+                int correct[2] = {};
+                for (int pass = 0; pass < 2; ++pass) {
+                    e.triggers.settings.ignoreSung = pass == 0;
+                    e.reset();
+                    e.pitchOn = true;
+                    for (const auto& a : runEngine(e, x, 6)) {
+                        if (!isOn(a.e) || (a.e.status & 0x0F) != 9) continue;
+                        for (size_t h = 0; h < hitAt.size(); ++h)
+                            if (a.t >= hitAt[h] && a.t - hitAt[h] <= int64_t(0.045 * sr) && a.e.data1 == kHitNotes[hitKind[h]]) ++correct[pass];
+                    }
+                    e.pitchOn = false;
+                }
+                e.triggers.settings.ignoreSung = true;
+                char l[16];
+                std::snprintf(l, sizeof l, "%+.0f dB", lvl);
+                std::printf("%-26s %6.0f %8s %5d/12 %5d/12\n", "", gap * 1000, l, correct[0], correct[1]);
+                if (gap > 0.4) CHECK(correct[0] >= correct[1] - 1);   // outside the hold, ignoreSung costs nothing
+            }
+        }
     }
 }
 

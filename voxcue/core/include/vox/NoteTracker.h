@@ -40,6 +40,10 @@ struct NoteSettings {
     //   hysteresisCents   10     40      90
     //   minNoteMs         15     35      80
     // so 0.5 reproduces the defaults above. < 0 (default) = use hysteresisCents/minNoteMs as set.
+    // It also sets the anchor strength of BendMode::Assisted (IntelliBend-style, F22): the soft-knee dead zone
+    //   stickiness        0      0.5     1
+    //   dead zone (semis) 0.10   0.30    0.55
+    // (bend ~ dev^3 / (dev^2 + dz^2): within dz the bend is pulled towards 0). < 0 = the fixed 0.30.
     float stickiness = -1.0f;
     // Note timing in real singing (round 4; see NoteTracker.cpp). glideDetect: commit a legato change as soon as
     // a continuous glide has (nearly) arrived at the new note centre instead of waiting minNoteMs.
@@ -59,6 +63,7 @@ constexpr float kInstrumentStickiness = 0.25f;
 // Effective hysteresis / min note length for a stickiness value (see NoteSettings::stickiness).
 float stickinessToHysteresisCents(float stickiness);
 float stickinessToMinNoteMs(float stickiness);
+float stickinessToAssistDeadZone(float stickiness);   // semitones (BendMode::Assisted)
 
 // Converts pitch estimates into MIDI notes, bends and (optionally) chords.
 class NoteTracker {

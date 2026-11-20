@@ -31,6 +31,7 @@ namespace {
 constexpr int kMaxWindow = 2048;   // cap on W (setRange and the voice presets)
 constexpr int kMaxInstrumentWindow = 4096;   // cap on W for VoiceRange::Instrument
 constexpr int kFullEvery = 64;     // full recompute period (hops)
+constexpr float kSubMultipleTol = 0.1f;   // see the sub-multiple guard in analyse()
 }
 
 struct PitchTracker::Impl {
@@ -194,6 +195,16 @@ struct PitchTracker::Impl {
             best = tauMin;
             for (int tau = tauMin + 1; tau <= hiTau; ++tau)
                 if (cmnd[size_t(tau)] < cmnd[size_t(best)]) best = tau;
+            // Sub-multiple guard (round 4): while the window is only partly filled (onsets, especially with the long
+            // Instrument window) the normalised difference keeps falling with tau, so the global minimum can sit
+            // at 2x or 3x the true period. Prefer best/k (k = 3, 2) when it has a local minimum nearly as deep.
+            for (int k = 3; k >= 2; --k) {
+                const int c0 = best / k;
+                if (c0 - 2 < tauMin) continue;
+                int b = c0 - 2;
+                for (int tau = c0 - 1; tau <= c0 + 2; ++tau) if (cmnd[size_t(tau)] < cmnd[size_t(b)]) b = tau;
+                if (cmnd[size_t(b)] <= cmnd[size_t(best)] + kSubMultipleTol) { best = b; break; }
+            }
         } else {
             // Cheap octave guard: if the dip at ~2*tau is much deeper, the true period is 2*tau.
             const int t2 = best * 2;

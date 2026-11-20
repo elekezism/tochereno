@@ -24,7 +24,7 @@ constexpr int kBendMinStep = 8;             // half of a 16-unit step
 //    the snapped note) must be stable for minNoteMs instead of onsetMs, so the transitional neighbour is not sent.
 constexpr float kOnsetConfidence = 0.75f;
 constexpr float kAmbiguousSemis = 0.6f;
-// Note timing in real singing (round 4, measured with tests/test_realism.cpp; F1@50 0.66 -> 0.82 in total):
+// Note timing in real singing (round 4, measured with tests/test_realism.cpp; F1@50 0.66 -> 0.81 in total):
 //  * Scoop wait: singers start notes flat and scoop up. A note from silence is snapped from p + bias, where the bias
 //    starts at scoopBiasCents (default 25 cents) and decays linearly to 0 over kScoopDecayMs after the first voiced
 //    estimate. A candidate that only the bias selects (the plain pitch still snaps lower) is never committed: the
@@ -73,6 +73,7 @@ float piecewise(float x, float a, float b, float c) {   // 0 -> a, 0.5 -> b, 1 -
 
 float stickinessToHysteresisCents(float s) { return piecewise(s, 10.0f, 40.0f, 90.0f); }
 float stickinessToMinNoteMs(float s)       { return piecewise(s, 15.0f, 35.0f, 80.0f); }
+float stickinessToAssistDeadZone(float s)  { return piecewise(s, 0.10f, kAssistDeadZone, 0.55f); }
 
 struct NoteTracker::State {
     double hopSamples = 128.0;
@@ -306,7 +307,8 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
             if (cfg.bend == BendMode::Exact) {
                 v = dev;
             } else {
-                const float dz2 = kAssistDeadZone * kAssistDeadZone;
+                const float dz = stick >= 0.0f ? stickinessToAssistDeadZone(stick) : kAssistDeadZone;
+                const float dz2 = dz * dz;
                 const float shaped = dev * (dev * dev) / (dev * dev + dz2);   // soft-knee pull to 0
                 const float a = float(std::exp(-hopSec / (kAssistSmoothMs * 1e-3)));
                 s.bendSmooth = a * s.bendSmooth + (1.0f - a) * shaped;

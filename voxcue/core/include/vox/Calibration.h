@@ -27,6 +27,10 @@ struct CalibrationResult {
     float voicePeakDb = -120.0f;      // sample peak during Voice
     int clippedSamples = 0;           // samples with |x| >= 0.99 during Voice
     float voicedFraction = 0.0f;      // share of Voice frames counted as voiced
+    // Dynamic range of the performance (round 4): spread (p90 - p10, dB) of the peak levels of the separate
+    // events (hits / sung note starts) found in the Voice step; eventCount = how many were found. 0 if < 4 events.
+    float voiceDynamicRangeDb = 0.0f;
+    int eventCount = 0;
 
     // suggestions. Gain brings voice p90 to about -12 dBFS (and the peak to at most -1 dBFS), clamped to +-24 dB.
     // All levels below are in dBFS AFTER that gain is applied (what the engines see).
@@ -35,6 +39,9 @@ struct CalibrationResult {
     float suggestedTriggerGateDb = -45.0f;   // TriggerSettings::gateDb (compared with a 1.5 ms power envelope)
     float suggestedExprFloorDb = -60.0f;     // ExpressionSettings::floorDb (compared with a peak envelope)
     float suggestedExprCeilDb = -6.0f;       // ExpressionSettings::ceilDb
+    // TriggerSettings::sensitivity for the measured dynamic range and noise (see Calibration.cpp). 0.5 (the
+    // default) when fewer than 4 events were found.
+    float suggestedTriggerSensitivity = 0.5f;
 };
 
 class Calibrator {
@@ -77,7 +84,9 @@ private:
     long pos = 0;                            // samples into current step
     int framePos = 0, fftPos = 0, specFrames = 0;
     double frameSum = 0, framePeak = 0;
-    int noiseRms[kBins] = {}, noisePk[kBins] = {}, voiceRms[kBins] = {}, voicePk[kBins] = {};
+    int noiseRms[kBins] = {}, noisePk[kBins] = {}, voiceRms[kBins] = {}, voicePk[kBins] = {}, eventPk[kBins] = {};
+    double framePeakAc = 0, prevPkDb = -120.0, evMax = -120.0;   // event detection (DC-blocked frame peaks)
+    int evFrames = 0, nEvents = 0;
     int voiceFrames = 0, voicedFrames = 0, clipped = 0;
     double peakAbs = 0;
     double dcR = 0.9987, dcX1 = 0, dcY1 = 0;   // DC blocker for the level/spectrum measurements

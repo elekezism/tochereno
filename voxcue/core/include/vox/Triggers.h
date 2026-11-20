@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "Midi.h"
+#include "PitchTracker.h"
 
 namespace vox {
 
@@ -44,6 +45,11 @@ struct TriggerSettings {
     // pre-onset audio plus this. Changing it makes slots trained at another window need retraining.
     float windowMs = kTriggerDefaultWindowMs;
     int examplesPerPass = 12;      // armTraining() records this many examples, then disarms automatically
+    // Ignore sung syllables (round 4). While the input is (or was within the last kSungHoldMs) a stable sung tone
+    // (pitch tracker: confident, 70..1100 Hz, steady pitch and level for ~120 ms), onsets are ignored unless they
+    // are a clear percussive transient (abrupt high-frequency burst well above the voice level). See Triggers.cpp
+    // for the rule and its measurements. Never applies while training.
+    bool ignoreSung = true;
 };
 
 class TriggerEngine {
@@ -74,6 +80,11 @@ public:
     int   mostConfusedWith(int slot) const; // other enabled, trained slot with the highest confusion; -1 if none
 
     void process(const float* x, int n, MidiOut& out);
+    // Same, with the pitch estimates of this block (from a PitchTracker fed the same audio, e.g. the Engine's).
+    // They are used for settings.ignoreSung instead of running the engine's own internal pitch tracker.
+    // nullptr = run the internal tracker (only when ignoreSung is on).
+    void process(const float* x, int n, MidiOut& out, const std::vector<PitchTracker::Estimate>* pitchEst);
+    int sungSuppressed() const;        // onsets ignored by ignoreSung since prepare()/reset() (UI / tests)
     void allNotesOff(MidiOut& out, int sampleOffset);
 
     int latencySamples() const;        // onset → decision delay (follows settings.windowMs)

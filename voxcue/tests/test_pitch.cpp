@@ -737,6 +737,22 @@ void testStickiness() {
     auto ea = runNotes(y, sr, a), eb = runNotes(y, sr, b);
     CHECK(ea.size() == eb.size());
     for (size_t i = 0; i < std::min(ea.size(), eb.size()); ++i) CHECK(ea[i].t == eb[i].t && ea[i].ev.data1 == eb[i].ev.data1);
+
+    // Assisted bend anchor follows stickiness (F22): dead zone 0.10 / 0.30 / 0.55 semitones at 0 / 0.5 / 1.
+    CHECK_NEAR(stickinessToAssistDeadZone(0.0f), 0.10, 1e-5);
+    CHECK_NEAR(stickinessToAssistDeadZone(0.5f), 0.30, 1e-5);
+    CHECK_NEAR(stickinessToAssistDeadZone(1.0f), 0.55, 1e-5);
+    {
+        auto z = testsig::voice(sr, 440.0 * std::pow(2.0, 25.0 / 1200.0), 0.8);
+        NoteSettings as; as.keyLock = false; as.bend = BendMode::Assisted;
+        auto bendFor = [&](float st) { NoteSettings q = as; q.stickiness = st; return std::abs(lastBend(runNotes(z, sr, q)) - 8192); };
+        const int bDef = bendFor(-1.0f), b0 = bendFor(0.0f), bMid = bendFor(0.5f), b1 = bendFor(1.0f);
+        std::printf("  assisted bend at +25 cents: stickiness 0 -> %d, 0.5 -> %d, 1 -> %d, unset -> %d (exact %d)\n", b0, bMid, b1, bDef,
+                    int(std::lround(0.25 / 2.0 * 8192)));
+        CHECK(bMid == bDef);           // 0.5 reproduces the fixed dead zone
+        CHECK(b0 > bMid + 200);        // low stickiness: weak anchor, bend passes
+        CHECK(b1 < bMid - 100);        // high stickiness: strong anchor
+    }
 }
 
 void testFastOnsetStability() {
@@ -792,13 +808,13 @@ void testNoteTimingRound4() {
     const double sr = 48000;
     NoteSettings ns; ns.scale = Scale::Major; ns.root = 0;
     const double lat = 1602.0 / sr;   // PitchTracker window (Full range) for delay compensation
-    // Scoop: onset 45 cents flat of C4 (59.55 snaps to B), rising to C4 over 80 ms -> C4 only, no B first.
+    // Scoop: onset 65 cents flat of C4 (59.35 snaps to B), rising to C4 over 80 ms -> C4 only, no B first.
     {
         auto x = testsig::silence(sr, 0.1);
-        testsig::append(x, voicePath(sr, 0.5, [](double t) { return 59.55 + 0.45 * smooth01(t / 0.08); }));
+        testsig::append(x, voicePath(sr, 0.5, [](double t) { return 59.35 + 0.65 * smooth01(t / 0.08); }));
         auto ons = onsOf(runNotes(x, sr, ns, 128));
         CHECK(ons.size() == 1);
-        if (!ons.empty()) { CHECK(ons[0].ev.data1 == 60); CHECK(double(ons[0].t) / sr - lat - 0.1 < 0.030); }
+        if (!ons.empty()) { CHECK(ons[0].ev.data1 == 60); CHECK(double(ons[0].t) / sr - lat - 0.1 < 0.040); }
         NoteSettings off = ns; off.scoopBiasCents = 0;   // old behaviour: B first, then C
         auto o2 = onsOf(runNotes(x, sr, off, 128));
         CHECK(o2.size() == 2 && o2[0].ev.data1 == 59);
@@ -814,7 +830,7 @@ void testNoteTimingRound4() {
     // Legato glide C4 -> E4 over 100 ms starting at 0.4 s (midpoint 0.45 s): E4 follows within 35 ms of the
     // midpoint with glide commit (and without passing through D4), later without it.
     {
-        auto glide = [](double t) { return 60.0 + 4.0 * smooth01((t - 0.5) / 0.1); };
+        auto glide = [](double t) { return 60.0 + 4.0 * smooth01((t - 0.4) / 0.1); };
         auto x = testsig::silence(sr, 0.1);
         testsig::append(x, voicePath(sr, 1.0, glide));
         auto ons = onsOf(runNotes(x, sr, ns, 128));

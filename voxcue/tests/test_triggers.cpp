@@ -358,6 +358,50 @@ static void testMinMatch() {
     CHECK(trainedOns == 15);
 }
 
+// ignoreSung (round 4): onsets during / just after a sustained sung tone are ignored unless clearly percussive.
+static void testIgnoreSung() {
+    std::printf("-- ignoreSung\n");
+    TriggerEngine te;
+    te.prepare(SR, 512);
+    setupSlots(te);
+    Rng r(99);
+    train(te, r, 5);
+    CHECK(TriggerSettings{}.ignoreSung);
+    auto take = [&](double hitGainDb, double gapSec) {
+        std::vector<float> sig = testsig::silence(SR, 0.1);
+        auto v = testsig::voice(SR, 196.0, 0.5, 0.1);       // sustained sung G3 (~ -26 dBFS RMS)
+        testsig::append(sig, v);
+        testsig::append(sig, testsig::silence(SR, gapSec));
+        auto h = makeHit(Kick, r);
+        for (auto& x : h) x = float(x * std::pow(10.0, hitGainDb / 20.0));
+        testsig::append(sig, h);
+        testsig::append(sig, testsig::silence(SR, 0.3));
+        return sig;
+    };
+    auto ons = [&](const std::vector<float>& sig) {
+        te.reset();
+        bool ok = true;
+        int n = 0;
+        for (const auto& e : run(te, sig, r, ok)) n += isOn(e.e);
+        return n;
+    };
+    const auto soft = take(-12.0, 0.12), loud = take(6.0, 0.12), late = take(-12.0, 0.45);
+    te.settings.ignoreSung = true;
+    const int softOn = ons(soft);
+    const int suppressed = te.sungSuppressed();
+    const int loudOn = ons(loud), lateOn = ons(late);
+    te.settings.ignoreSung = false;
+    const int softOff = ons(soft);
+    std::printf("   kick 120 ms after a sung note: %d (ignoreSung, %d ignored) vs %d (off); accented: %d; 450 ms later: %d\n", softOn,
+                suppressed, softOff, loudOn, lateOn);
+    // (The abrupt start of the test tone itself is an onset before any sung context exists, so it fires in all runs.)
+    CHECK(softOff == 2);
+    CHECK(softOn == softOff - 1 && suppressed == 1);   // the kick right after the note is ignored
+    CHECK(loudOn == softOff);   // a clear percussive transient well above the voice still fires
+    CHECK(lateOn == softOff);   // outside the 300 ms sung context
+    te.settings.ignoreSung = true;
+}
+
 static void testSerialize() {
     TriggerEngine a;
     a.prepare(SR, 512);
@@ -759,6 +803,7 @@ int main() {
     testClassification();
     testSilenceAndGate();
     testMinMatch();
+    testIgnoreSung();
     testSerialize();
     testAllNotesOff();
     testWindowAccuracy();

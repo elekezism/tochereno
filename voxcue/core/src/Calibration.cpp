@@ -15,6 +15,15 @@
 //   expr floor   = clamp(max(noise frame-peak p95 + g + 3, P50 - 36), N + 6, P50 - 6)  (peak envelope)
 //   expr ceil    = clamp(voice frame-peak p90 + g, floor + 12, 0)
 //   All suggestions are also kept within [-100, 0] dBFS.
+//   trigger sensitivity (round 4): events = Voice-step frames whose (DC-blocked) peak is >= 15 dB above the noise
+//   floor and >= 6 dB above the previous frame; an event's level is its peak over 4 frames (40 ms).
+//   D = p90 - p10 of the event levels (voiceDynamicRangeDb, needs >= 4 events), M = p10 event level - noise floor
+//   (how far the softest events clear the noise).
+//     s = clamp(0.5 + (D - 10) / 30, 0.5, 1)           (<= 10 dB of spread keeps the default; 25 dB -> 1.0)
+//     noise cap: s <= max(0.5, 0.5 + (M - 20) / 20)    (soft events < 20 dB over the noise: never above default)
+//   The sensitivity suggestion never goes below the default 0.5: higher sensitivity lowers the onset ratio, so soft hits after
+//   accents are caught, but in a noisy room it adds false triggers (realism: 8 false at 0.7 in the reverb+hum
+//   scenario), hence the cap; lower sensitivity only lost hits in every realism scenario.
 // Verdict (first match): clipping (>= 3 samples at |x| >= 0.99) → not ok; no voiced frames (< 10 % of the step) →
 // not ok; too quiet (even +24 dB leaves p90 more than 6 dB under -12 dBFS) → not ok; too noisy (voice p50 within
 // 12 dB of the noise floor) → not ok; otherwise ok.
@@ -85,6 +94,8 @@ void Calibrator::restart() {
     std::fill(std::begin(noisePk), std::end(noisePk), 0);
     std::fill(std::begin(voiceRms), std::end(voiceRms), 0);
     std::fill(std::begin(voicePk), std::end(voicePk), 0);
+    std::fill(std::begin(eventPk), std::end(eventPk), 0);
+    framePeakAc = 0; prevPkDb = -120.0; evMax = -120.0; evFrames = 0; nEvents = 0;
     std::fill(spec.begin(), spec.end(), 0.0);
     voiceFrames = voicedFrames = clipped = 0;
     peakAbs = 0;
@@ -120,8 +131,17 @@ void Calibrator::endFrame(bool noise) {
     } else {
         ++voiceFrames;
         if (rmsDb > noiseDb + 6.0) { ++voicedFrames; addHist(voiceRms, rmsDb); addHist(voicePk, pkDb); }
+        const double acDb = std::max(-120.0, 20.0 * std::log10(framePeakAc + 1e-30));
+        if (evFrames > 0) {
+            evMax = std::max(evMax, acDb);
+            if (--evFrames == 0) { addHist(eventPk, evMax); ++nEvents; }
+        } else if (acDb > noiseDb + 15.0 && acDb >= prevPkDb + 6.0) {
+            evMax = acDb;
+            evFrames = 3;
+        }
+        prevPkDb = acDb;
     }
-    frameSum = 0; framePeak = 0; framePos = 0;
+    frameSum = 0; framePeak = 0; framePeakAc = 0; framePos = 0;
 }
 
 void Calibrator::finishNoise() {
@@ -167,6 +187,14 @@ void Calibrator::finishVoice() {
     r.suggestedTriggerGateDb = bound(clampTo(std::max(N + 0.5f * span, P50 - 24.f), N + 6.f, P50 - 3.f));
     r.suggestedExprFloorDb = bound(clampTo(std::max(noisePk95 + g + 3.f, P50 - 36.f), N + 6.f, P50 - 6.f));
     r.suggestedExprCeilDb = bound(clampTo(voicePk90 + g, r.suggestedExprFloorDb + 12.f, 0.f));
+    r.eventCount = nEvents;
+    if (nEvents >= 4) {
+        r.voiceDynamicRangeDb = percentile(eventPk, 0.9) - percentile(eventPk, 0.1);
+        const float margin = percentile(eventPk, 0.1) - noiseDb;
+        float sens = std::min(1.f, std::max(0.5f, 0.5f + (r.voiceDynamicRangeDb - 10.f) / 30.f));
+        sens = std::min(sens, std::max(0.5f, 0.5f + (margin - 20.f) / 20.f));
+        r.suggestedTriggerSensitivity = sens;
+    }
 
     if (clipped >= 3) {
         r.ok = false;
@@ -206,6 +234,7 @@ void Calibrator::process(const float* x, int n) {
         dcX1 = raw; dcY1 = std::fabs(v) < 1e-30 ? 0.0 : v;
         frameSum += v * v;
         framePeak = std::max(framePeak, a);
+        framePeakAc = std::max(framePeakAc, std::fabs(v));
         if (p == CalPhase::NoiseFloor) {
             fftBuf[size_t(fftPos)] = float(v);
             if (++fftPos >= fftN) {
@@ -233,7 +262,7 @@ void Calibrator::process(const float* x, int n) {
         if (p == CalPhase::NoiseFloor && pos >= noiseLen) {
             if (framePos > frameLen / 2) endFrame(p == CalPhase::NoiseFloor);
             finishNoise();
-            frameSum = 0; framePeak = 0; framePos = 0; pos = 0;
+            frameSum = 0; framePeak = 0; framePeakAc = 0; framePos = 0; pos = 0;
             p = CalPhase::Voice;
             ph.store(int(p));
         } else if (p == CalPhase::Voice && pos >= voiceLen) {

@@ -49,6 +49,24 @@
 //     example x of slot a, P(t|x) ~ exp(-d_t^2 / (2 tau^2)) over slots t (d_t = RMS distance to the nearest other
 //     example of t, tau = 0.5); confusion(a,b) = mean_{x in a} P(b|x) + mean_{x in b} P(a|x), clamped to 1 (two slots trained
 //     with the same sound give ~1, well separated sounds ~0).
+//
+// Ignore sung syllables (TriggerSettings::ignoreSung, round 4). With pitch and triggers on together, every sung
+// syllable is an onset: "s"/"t"/"d" consonants classify as the hat and voiced vowel onsets as the kick (realism
+// test: 18 triggers on 16 sung notes). Rule:
+//   sung context = a pitch-tracker estimate within the last kSungHoldMs (300 ms) ended kSungHist (45) consecutive
+//                  hops (~120 ms) that were all confident (>= 0.85), in 70..1100 Hz (below the 47..63 Hz of lip-kick
+//                  bodies), within 1 semitone and within 6 dB of each other. 120 ms (not 43 ms, tried first) so a
+//                  short tonal beatbox sound (a 100 ms beep or hum, test_triggers testMinMatch) is not "singing". The estimates come from the Engine's
+//                  pitch tracker when pitch is on, else from an internal PitchTracker set to 70..1100 Hz (triggers alone:
+//                  0.75 -> ~8 ms of CPU per second of audio; shared at no cost when pitch is on).
+//   percussive     = fast/slow HF power ratio >= 10 dB within 1 ms of the onset AND window peak >= sung window
+//                    RMS + 12 dB (sung consonants and vowel onsets measured -7..+7 dB).
+//   An onset in a sung context that is not percussive is ignored (counted in sungSuppressed()); training is never
+//   affected. Measured (tests/test_realism.cpp): 18 -> 2 triggers on 16 sung notes (the two left are the first
+//   syllable of the phrase, before any sung context exists); beatbox accuracy unchanged in every scenario (no
+//   stable sung tone there). Trade-off: a normal-level hit less than ~300 ms after a sustained sung note is also
+//   ignored (see the "hits after singing" realism scenario); a steady tonal background (organ pad, feedback) in
+//   70..1100 Hz would mute triggers, so ignoreSung can be switched off.
 #include "vox/Triggers.h"
 
 #include <algorithm>
@@ -77,6 +95,13 @@ constexpr float kSlowFallMs = 20.0f;
 constexpr float kSimScale = 3.2f;          // d0: RMS distance (in within-slot std units) at which similarity = 0.5
 constexpr float kWindowTolMs = 0.25f;      // examples recorded within this of the current window are compatible
 constexpr double kConfTau = 0.5;           // confusion soft-NN temperature (RMS standardised distance)
+// ignoreSung (see the header comment)
+constexpr int kSungHist = 45;              // pitch hops (~120 ms) that must all be stable
+constexpr float kSungMinConf = 0.85f, kSungMinHz = 70.0f, kSungMaxHz = 1100.0f;
+constexpr float kSungMaxSpreadSemis = 1.0f, kSungMaxLevelSpreadDb = 6.0f;
+constexpr float kSungHoldMs = 300.0f;
+constexpr float kPercHfRatio = 10.0f;      // fast/slow HF power ratio (10 dB) within 1 ms of the onset
+constexpr float kPercOverVoiceDb = 12.0f;  // window peak above the sung window RMS
 constexpr const char* kMagic = "VOXTRIG";
 constexpr int kFormatVersion = 2;
 
@@ -219,6 +244,26 @@ void makeTaper(float* t, int win, double sr) {
 }
 
 struct Pending { bool active = false; int note = 0, ch = 10; int64_t due = 0; };
+
+// Tracks whether the input is a stable sung tone, from pitch-tracker estimates (allocation-free).
+struct SungTracker {
+    float hz[kSungHist] = {}, db[kSungHist] = {};
+    int n = 0, pos = 0;
+    int64_t lastStable = std::numeric_limits<int64_t>::min() / 2;   // absolute sample of the last stable estimate
+    float levelDb = -120.f;                                           // window RMS (dB) at that estimate
+    void clear() { *this = SungTracker{}; }
+    void add(const PitchTracker::Estimate& e, int64_t absPos) {
+        const bool ok = e.hz >= kSungMinHz && e.hz <= kSungMaxHz && e.confidence >= kSungMinConf;
+        if (!ok) { n = 0; pos = 0; return; }
+        hz[pos] = 12.f * std::log2(e.hz / 440.f); db[pos] = e.rmsDb;
+        pos = (pos + 1) % kSungHist;
+        n = std::min(n + 1, kSungHist);
+        if (n < kSungHist) return;
+        float lo = hz[0], hi = hz[0], dlo = db[0], dhi = db[0];
+        for (int k = 1; k < kSungHist; ++k) { lo = std::min(lo, hz[k]); hi = std::max(hi, hz[k]); dlo = std::min(dlo, db[k]); dhi = std::max(dhi, db[k]); }
+        if (hi - lo <= kSungMaxSpreadSemis && dhi - dlo <= kSungMaxLevelSpreadDb) { lastStable = absPos; levelDb = e.rmsDb; }
+    }
+};
 } // namespace
 
 struct TriggerEngine::Impl {
@@ -244,6 +289,12 @@ struct TriggerEngine::Impl {
     std::vector<float> feat;
     Scratch scratch;
     Pending pend[kMaxPending];
+    PitchTracker sungPt;                    // internal tracker for ignoreSung when no estimates are passed in
+    std::vector<PitchTracker::Estimate> sungEst;
+    SungTracker sung;
+    std::atomic<int> sungCount{0};
+    bool capSungCtx = false;                // onset happened in a sung context
+    float capHfPeak = 0.f;                  // max fast/slow HF power ratio over the first ms after the onset
     std::atomic<int> training{-1};
     std::atomic<int> passCount{0};
     std::atomic<int> lastFired{-1};
@@ -301,6 +352,10 @@ struct TriggerEngine::Impl {
         winBuf.assign(size_t(maxWin), 0.f);
         taper.assign(size_t(maxWin), 1.f);
         scratch.resize(1 << log1);
+        sungPt.setRange(kSungMinHz, kSungMaxHz);   // only the sung range matters (shorter window, less CPU)
+        sungPt.prepare(sr, maxBlock);
+        sungEst.clear();
+        sungEst.reserve(size_t(maxBlock / 32 + 64));
         appliedMs = -1.f;
         applyWindow(kTriggerDefaultWindowMs);
         resetState();
@@ -326,6 +381,9 @@ struct TriggerEngine::Impl {
         det = DetState{};
         capturing = false;
         for (auto& p : pend) p.active = false;
+        sungPt.reset();
+        sung.clear();
+        sungCount.store(0);
     }
 
     DetParams detParams(const TriggerSettings& s) const {
@@ -667,9 +725,23 @@ void TriggerEngine::allNotesOff(MidiOut& out, int sampleOffset) {
         if (p.active) { out.push_back(MidiEvent::noteOff(sampleOffset, p.ch, p.note)); p.active = false; }
 }
 
-void TriggerEngine::process(const float* x, int n, MidiOut& out) {
+int TriggerEngine::sungSuppressed() const { return impl->sungCount.load(); }
+
+void TriggerEngine::process(const float* x, int n, MidiOut& out) { process(x, n, out, nullptr); }
+
+void TriggerEngine::process(const float* x, int n, MidiOut& out, const std::vector<PitchTracker::Estimate>* pitchEst) {
     Impl& m = *impl;
     if (!x || n <= 0) return;
+    // ignoreSung: pitch estimates for this block (external, or from the internal tracker).
+    const std::vector<PitchTracker::Estimate>* est = nullptr;
+    if (settings.ignoreSung) {
+        if (pitchEst) est = pitchEst;
+        else {
+            m.sungEst.clear();
+            if (int(m.sungEst.capacity()) >= n / 32 + 8) { m.sungPt.process(x, n, m.sungEst); est = &m.sungEst; }
+        }
+    }
+    size_t estIdx = 0;
     if (effectiveWindowMs(settings.windowMs) != m.appliedMs) m.applyWindow(settings.windowMs);
     if (m.dirty.exchange(false) || m.cheapSignature(slots) != m.cheapSig) m.ensureModel(slots);
 
@@ -691,9 +763,12 @@ void TriggerEngine::process(const float* x, int n, MidiOut& out) {
                 else nextDue = std::min(nextDue, p.due);
             }
         }
+        if (est) while (estIdx < est->size() && (*est)[estIdx].sampleOffset <= i) m.sung.add((*est)[estIdx++], t);
         const float s = std::isfinite(x[i]) ? x[i] : 0.f;
         m.ring[size_t(t & m.ringMask)] = s;
         bool onset = detStep(dp, m.det, m.dc.run(s));
+        if (m.capturing && t - (m.capStart + m.pre) < int64_t(0.001 * m.sr))
+            m.capHfPeak = std::max(m.capHfPeak, m.det.fH / std::max(1e-20f, m.det.sH));
         if (m.warm > 0) {
             // Warm-up after reset(): the 50 ms slow envelope starts at zero, so steady background (hum, room noise)
             // above the gate would look like an onset. Ignore onsets until the envelope has settled and keep the
@@ -705,6 +780,8 @@ void TriggerEngine::process(const float* x, int n, MidiOut& out) {
             m.capturing = true;
             m.capStart = t - m.pre;
             m.capEnd = t + m.post;   // exclusive
+            m.capSungCtx = est && t - m.sung.lastStable <= int64_t(double(kSungHoldMs) * 0.001 * m.sr);
+            m.capHfPeak = m.det.fH / std::max(1e-20f, m.det.sH);
         }
         if (m.capturing && t == m.capEnd - 1) {
             m.capturing = false;
@@ -716,6 +793,11 @@ void TriggerEngine::process(const float* x, int n, MidiOut& out) {
             }
             m.computeFeatures(m.winBuf.data(), m.win, m.tabs[size_t(m.tab)], m.taper.data(), m.scratch, m.feat.data());
             int tr = m.training.load();
+            // ignoreSung: in a sung context only a clear percussive transient (abrupt HF burst, peak well above the
+            // voice level) may fire.
+            const bool percussive = m.capHfPeak >= kPercHfRatio && 20.f * std::log10(std::max(peak, 1e-9f)) >= m.sung.levelDb + kPercOverVoiceDb;
+            const bool sungSkip = settings.ignoreSung && m.capSungCtx && !percussive && !(tr >= 0 && tr < kMaxTriggerSlots);
+            if (sungSkip) { m.sungCount.fetch_add(1); ++m.pos; continue; }
             if (tr >= 0 && tr < kMaxTriggerSlots) {
                 TriggerSlot& sl = slots[tr];
                 // examples recorded at another window length cannot be mixed with new ones

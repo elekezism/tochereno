@@ -209,6 +209,49 @@ static void testHum() {
     checkOrdering(r);
 }
 
+// Suggested trigger sensitivity follows the performance's dynamic range (round 4).
+static std::vector<float> hitTake(const double* lvls, int nl, double noiseDb, unsigned seed) {
+    std::vector<float> y = testsig::silence(SR, 0.1);
+    std::mt19937 g(seed);
+    std::normal_distribution<float> nd(0.f, 1.f);
+    int k = 0;
+    while (y.size() < size_t(4.2 * SR)) {
+        // decaying noise burst + 150 Hz body, 60 ms, then 200 ms rest
+        const double a = std::pow(10.0, lvls[k++ % nl] / 20.0);
+        for (int i = 0; i < int(0.06 * SR); ++i) {
+            const double t = i / SR;
+            y.push_back(float(a * std::exp(-t / 0.015) * (0.5 * nd(g) + 0.5 * std::sin(2 * testsig::kPi * 150 * t))));
+        }
+        testsig::append(y, testsig::silence(SR, 0.2));
+    }
+    std::vector<float> n = noise(double(y.size()) / SR, noiseDb, seed + 1);
+    for (size_t i = 0; i < y.size(); ++i) y[i] += n[i];
+    return y;
+}
+
+static void testSensitivitySuggestion() {
+    std::printf("-- trigger sensitivity from the dynamic range\n");
+    Calibrator c(SR);
+    const double even[] = {-14.0};
+    const double dyn[] = {-32.0, -14.0, -2.0};
+    CalibrationResult r = runCal(c, noise(2.0, -70, 3), hitTake(even, 1, -70, 5), 256);
+    std::printf("   even hits: %d events, range %.1f dB -> %.2f\n", r.eventCount, double(r.voiceDynamicRangeDb), double(r.suggestedTriggerSensitivity));
+    CHECK(r.eventCount >= 10);
+    CHECK(r.voiceDynamicRangeDb < 6.0f);
+    CHECK_NEAR(r.suggestedTriggerSensitivity, 0.5, 1e-6);
+    r = runCal(c, noise(2.0, -70, 3), hitTake(dyn, 3, -70, 6), 256);
+    std::printf("   soft/normal/loud hits: %d events, range %.1f dB -> %.2f\n", r.eventCount, double(r.voiceDynamicRangeDb), double(r.suggestedTriggerSensitivity));
+    CHECK(r.voiceDynamicRangeDb > 20.0f);
+    CHECK(r.suggestedTriggerSensitivity > 0.8f);
+    // Same dynamics in a noisy room: the soft hits are close to the noise, so no raise.
+    r = runCal(c, noise(2.0, -45, 3), hitTake(dyn, 3, -45, 7), 256);
+    std::printf("   same, noise -45 dB: %d events, range %.1f dB -> %.2f\n", r.eventCount, double(r.voiceDynamicRangeDb), double(r.suggestedTriggerSensitivity));
+    CHECK(r.suggestedTriggerSensitivity <= 0.55f);
+    // Sustained singing only (too few events): the default.
+    r = runCal(c, noise(2.0, -70, 3), testsig::voice(SR, 220, 4.2, 0.2), 256);
+    CHECK(r.eventCount < 4 && r.suggestedTriggerSensitivity == 0.5f);
+}
+
 int main() {
     testTypical();
     testPhases();
@@ -216,5 +259,6 @@ int main() {
     testClipping();
     testTooQuietAndNoVoice();
     testHum();
+    testSensitivitySuggestion();
     TEST_MAIN_END();
 }
