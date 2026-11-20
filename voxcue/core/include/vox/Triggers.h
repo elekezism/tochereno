@@ -11,7 +11,7 @@ constexpr int kMaxTriggerSlots = 8;
 constexpr int kMaxTriggerExamples = 32;          // total examples kept per slot
 constexpr float kTriggerWindowMinMs = 8.0f;      // allowed TriggerSettings::windowMs range
 constexpr float kTriggerWindowMaxMs = 25.0f;
-constexpr float kTriggerDefaultWindowMs = 8.0f;   // see Triggers.cpp header for the accuracy-vs-window measurements
+constexpr float kTriggerDefaultWindowMs = 12.0f;   // see Triggers.cpp header for the accuracy-vs-window measurements
 constexpr float kTriggerLegacyWindowMs = 19.3f;  // window of examples stored by format version 1
 
 struct TriggerSlot {
