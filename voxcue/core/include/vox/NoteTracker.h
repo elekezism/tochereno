@@ -41,11 +41,20 @@ struct NoteSettings {
     //   minNoteMs         15     35      80
     // so 0.5 reproduces the defaults above. < 0 (default) = use hysteresisCents/minNoteMs as set.
     float stickiness = -1.0f;
+    // Note timing in real singing (round 4; see NoteTracker.cpp). glideDetect: commit a legato change as soon as
+    // a continuous glide has (nearly) arrived at the new note centre instead of waiting minNoteMs.
+    // scoopBiasCents (0..45): notes from silence are snapped from pitch + this, so a scooped onset (singers start
+    // flat) does not first send the scale neighbour below. 0 = plain nearest-note snapping.
+    bool glideDetect = true;
+    float scoopBiasCents = 25.0f;
     bool dynamicVelocity = true;      // velocity from level, else fixedVelocity
     int fixedVelocity = 100;
     bool chordsOn = false;
     ChordSettings chords;
 };
+
+// Stickiness used for instruments when NoteSettings::stickiness < 0 (see NoteTracker::instrumentMode).
+constexpr float kInstrumentStickiness = 0.25f;
 
 // Effective hysteresis / min note length for a stickiness value (see NoteSettings::stickiness).
 float stickinessToHysteresisCents(float stickiness);
@@ -60,6 +69,10 @@ public:
     // Runtime override (not a setting): snap chromatically regardless of scale/keyLock. Used by the
     // Engine while it listens for a key or collects sung notes.
     bool forceChromatic = false;
+    // Runtime override set by the Engine for VoiceRange::Instrument: no scoop bias (instruments do not scoop), and
+    // when settings.stickiness < 0 the stickiness map is used at kInstrumentStickiness instead of
+    // hysteresisCents / minNoteMs (25 cents hysteresis, 25 ms minimum note).
+    bool instrumentMode = false;
     void process(const std::vector<PitchTracker::Estimate>& est, MidiOut& out);
     void allNotesOff(MidiOut& out, int sampleOffset);
     int currentNote() const { return current; }     // -1 if none (melody note, octave-shifted, before chord expansion)

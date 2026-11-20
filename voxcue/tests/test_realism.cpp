@@ -438,12 +438,132 @@ struct PitchCase {
     float stickiness;     // < 0 = default settings
     double minF1, minF1at100;
     int maxOctave;
+    VoiceRange preset;    // matching VoiceRange preset (second table)
 };
+
+struct CaseRun { PitchScore s, s100; double latMs = 0; };
+
+CaseRun runPitchCase(const Phrase& p, double sr, float stickiness, VoiceRange range, unsigned seed, bool verbose) {
+    Engine e;
+    e.notes.settings.scale = Scale::Major;
+    e.notes.settings.root = 0;
+    e.notes.settings.stickiness = stickiness;
+    e.voiceRange = range;
+    e.prepare(sr, 512);
+    auto evs = runEngine(e, p.x, seed);
+    CaseRun r;
+    r.latMs = 1000.0 * e.latencySamples() / sr;
+    auto det = extractNotes(evs, 1, sr, double(e.latencySamples()) / sr);
+    r.s = scoreNotes(p.ref, det);
+    r.s100 = scoreNotes(p.ref, det, 0.100);
+    if (verbose) {
+        for (const auto& n : p.ref) std::printf("   ref %3d %7.3f-%7.3f\n", n.midi, n.on, n.off);
+        for (const auto& n : det) std::printf("   det %3d %7.3f-%7.3f v%d\n", n.midi, n.on, n.off, n.vel);
+    }
+    return r;
+}
+
+void addScore(PitchScore& t, const PitchScore& s) {
+    t.ref += s.ref; t.det += s.det; t.matched += s.matched; t.octave += s.octave; t.ghosts += s.ghosts;
+    t.onsetMean += s.onsetMean * s.matched;   // summed, divided by matched when printed
+}
+
+// ------------------------------------------------------------------------------------------------ instruments (F51)
+// Plucked string (bass guitar, E1..A2: 41..110 Hz): 10 harmonics with 1/h amplitudes, higher harmonics decaying
+// faster, 2 ms attack, the pluck starting 7 cents sharp and settling within ~30 ms; half the notes are muted
+// before the next pluck, half are hammer-ons (the new pitch starts at once at 60 % level).
+// Bowed string (G3..A5: 196..880 Hz): 15-harmonic sawtooth-like tone, 40 ms bow attack, bow noise, delayed
+// 20-cent vibrato, legato changes with a 15 ms finger slide (reference onset = slide midpoint).
+Phrase instrumentPhrase(double sr, bool plucked, unsigned seed) {
+    Rng r(seed);
+    std::vector<int> pool;
+    const int lo = plucked ? 28 : 55, hi = plucked ? 45 : 81;
+    for (int m = lo; m <= hi; ++m) if (inScale(m, 0, Scale::Major)) pool.push_back(m);
+    Phrase p;
+    std::vector<double> y(size_t(0.3 * sr), 0.0);
+    double ph[16] = {};
+    double curMidi = pool[pool.size() / 2], vibPh = 0;
+    int idx = int(pool.size() / 2), prev = -1;
+    Biquad bowHp = Biquad::make(1, 2000, 0.7, sr);
+    for (int k = 0; k < 24; ++k) {
+        do { idx = std::clamp(idx + r.irange(-3, 3), 0, int(pool.size()) - 1); } while (pool[size_t(idx)] == prev);
+        prev = pool[size_t(idx)];
+        const double dur = r.range(0.25, 0.5);
+        const bool legato = k > 0 && r.uni() < 0.5;
+        if (!legato && k > 0) y.insert(y.end(), size_t(r.range(0.05, 0.15) * sr), 0.0);
+        const double from = curMidi, to = prev + 0.06 * r.gauss();
+        const double start = double(y.size()) / sr;
+        const double slide = plucked || !legato ? 0.0 : 0.015;
+        p.ref.push_back({prev, start + slide / 2, start + dur});
+        const double amp0 = legato ? 0.6 : 1.0;
+        const int n = int(dur * sr);
+        for (int i = 0; i < n; ++i) {
+            const double t = i / sr;
+            double m = to;
+            if (slide > 0 && t < slide) { const double u = t / slide; m = from + (to - from) * u * u * (3 - 2 * u); }
+            double cents = plucked ? 7.0 * std::exp(-t / 0.01) : 0.0;
+            if (!plucked) { vibPh += 2 * kPi * 6.0 / sr; cents += 20.0 * std::clamp((t - 0.15) / 0.1, 0.0, 1.0) * std::sin(vibPh); }
+            const double f = midiToHz(float(m)) * std::pow(2.0, cents / 1200.0);
+            double v = 0;
+            const int nh = plucked ? 10 : 15;
+            for (int h = 1; h <= nh; ++h) {
+                ph[h] += 2 * kPi * h * f / sr;
+                if (h * f > 0.45 * sr) continue;
+                double a = 1.0 / h;
+                if (plucked) a *= std::exp(-t * (1.5 + 0.8 * h));
+                v += a * std::sin(ph[h]);
+            }
+            double env;
+            if (plucked) env = amp0 * std::min(1.0, t / 0.002);
+            else env = legato ? 1.0 : std::min(1.0, t / 0.04);
+            env *= std::min(1.0, (dur - t) / 0.01);
+            v *= env;
+            if (!plucked) v += 0.02 * env * bowHp.run(r.noise());
+            y.push_back(0.25 * v);
+        }
+        curMidi = to;
+    }
+    y.insert(y.end(), size_t(0.4 * sr), 0.0);
+    p.x.assign(y.begin(), y.end());
+    return p;
+}
+
+void runInstrumentScenarios() {
+    std::printf("\n-- instruments (F51): VoiceRange::Full vs ::Instrument (24 notes each, C major) --\n");
+    std::printf("%-26s %-10s %6s %6s %6s %4s %6s %6s %7s\n", "scenario", "range", "lat ms", "F1", "F1@100", "oct", "ghost", "on ms", "live ms");
+    struct ICase { const char* name; bool plucked; Chain chain; double minF1, minF1at100; };
+    Chain dry; dry.noiseDb = -70;
+    Chain room; room.drrDb = 12; room.rt60 = 0.5; room.noiseDb = -66;
+    const ICase cases[] = {
+        {"plucked bass 41-110 Hz", true,  dry,  0.90, 0.90},
+        {"bowed lead 196-880 Hz",  false, room, 0.85, 0.90},
+    };
+    unsigned seed = 700;
+    for (const auto& c : cases) {
+        ++seed;
+        const double sr = 48000;
+        Phrase p = instrumentPhrase(sr, c.plucked, seed);
+        applyChain(p.x, nullptr, c.chain, sr, seed);
+        dumpWav(std::string("instrument_") + std::to_string(seed), p.x, sr);
+        CaseRun res[2];
+        for (int k = 0; k < 2; ++k) {
+            const VoiceRange vr = k ? VoiceRange::Instrument : VoiceRange::Full;
+            res[k] = runPitchCase(p, sr, -1.0f, vr, seed, false);
+            const CaseRun& q = res[k];
+            std::printf("%-26s %-10s %6.1f %6.2f %6.2f %4d %6d %6.1f %7.1f\n", k ? "" : c.name, voiceRangeName(vr), q.latMs, q.s.f1(),
+                        q.s100.f1(), q.s.octave, q.s.ghosts, q.s.onsetMean, q.s.onsetMean + q.latMs);
+        }
+        CHECK(res[1].s.f1() >= c.minF1);
+        CHECK(res[1].s100.f1() >= c.minF1at100);
+        CHECK(res[1].s.f1() >= res[0].s.f1());
+        CHECK(res[1].s.octave == 0);
+    }
+}
 
 void runPitchScenarios() {
     std::printf("\n== Pitch -> notes (C major, key-locked; onset tolerance 50 ms, latency-compensated) ==\n");
-    std::printf("%-26s %5s %5s %5s %6s %6s %6s %6s %4s %6s %6s %6s\n", "scenario", "ref", "det", "match", "prec", "recall", "F1",
-                "F1@100", "oct", "ghost", "on ms", "|on|ms");
+    std::printf("%-26s %5s %5s %5s %6s %6s %6s %6s %4s %6s %6s %6s %7s\n", "scenario", "ref", "det", "match", "prec", "recall", "F1",
+                "F1@100", "oct", "ghost", "on ms", "|on|ms", "live ms");
     Chain dry;
     Chain dyn; dyn.drrDb = 12; dyn.rt60 = 0.6; dyn.noiseDb = -66;         // dynamic mic close up in a room
     Chain cond; cond.drrDb = 3; cond.rt60 = 0.8; cond.noiseDb = -62;      // condenser at arm's length, untreated room
@@ -452,23 +572,29 @@ void runPitchScenarios() {
     Chain all; all.drrDb = 10; all.rt60 = 0.7; all.humDb = -40; all.dc = 0.05; all.noiseDb = -60; all.driveDb = 10; all.clip = 0.7;
     // Thresholds are set a little below the measured values (see the table printed by this test) so that the test
     // guards against regressions; F1@100 (note correctness with relaxed timing) is the main quality bar, F1@50 also
-    // reflects the stickiness delay on legato changes.
+    // reflects the delay of legato changes. Round 4 (glide commit + scoop wait) raised every F1@50 row; the
+    // thresholds were raised with it (round-3 values in brackets in docs/parity-matrix.md).
+    // "live ms" = mean onset delay without delay compensation (on ms + analysis window): what a live player hears.
+    using VR = VoiceRange;
     const PitchCase cases[] = {
-        {"baritone dry",            48000, false, 45, 57, 0.0, 30, 0,  dry,     -1, 0.65, 0.82, 0},
-        {"tenor legato+vibrato",    48000, false, 48, 67, 0.6, 55, 0,  dry,     -1, 0.50, 0.85, 1},
-        {"  same, stickiness 0",    48000, false, 48, 67, 0.6, 55, 0,  dry,     0.0f, 0.58, 0.62, 1},
-        {"bass 80-165 Hz",          48000, false, 40, 52, 0.3, 35, 0,  dry,     -1, 0.83, 0.92, 1},
-        {"soprano to 600 Hz",       48000, true,  62, 74, 0.3, 45, 0,  dry,     -1, 0.75, 0.85, 1},
-        {"alto, dynamic mic room",  48000, true,  55, 72, 0.3, 40, 0,  dyn,     -1, 0.58, 0.85, 1},
-        {"alto, condenser room",    48000, true,  55, 72, 0.3, 40, 0,  cond,    -1, 0.35, 0.75, 3},
-        {"baritone hum+DC+noise",   48000, false, 45, 60, 0.3, 35, 0,  dirty,   -1, 0.52, 0.87, 1},
-        {"tenor clipped +16 dB",    48000, false, 48, 64, 0.3, 35, 0,  clipped, -1, 0.68, 0.83, 1},
-        {"level changes +-18 dB",   48000, false, 45, 62, 0.3, 35, 18, dry,     -1, 0.53, 0.80, 1},
-        {"female everything 44.1k", 44100, true,  57, 74, 0.4, 45, 12, all,     -1, 0.40, 0.74, 2},
-        {"male everything",         48000, false, 43, 62, 0.4, 45, 12, all,     -1, 0.45, 0.68, 2},
+        {"baritone dry",            48000, false, 45, 57, 0.0, 30, 0,  dry,     -1, 0.85, 0.90, 0, VR::Baritone},
+        {"tenor legato+vibrato",    48000, false, 48, 67, 0.6, 55, 0,  dry,     -1, 0.80, 0.86, 1, VR::Tenor},
+        {"  same, stickiness 0",    48000, false, 48, 67, 0.6, 55, 0,  dry,     0.0f, 0.65, 0.68, 1, VR::Tenor},
+        {"bass 80-165 Hz",          48000, false, 40, 52, 0.3, 35, 0,  dry,     -1, 0.95, 0.95, 1, VR::Bass},
+        {"soprano to 600 Hz",       48000, true,  62, 74, 0.3, 45, 0,  dry,     -1, 0.85, 0.88, 1, VR::Soprano},
+        {"alto, dynamic mic room",  48000, true,  55, 72, 0.3, 40, 0,  dyn,     -1, 0.76, 0.88, 1, VR::Alto},
+        {"alto, condenser room",    48000, true,  55, 72, 0.3, 40, 0,  cond,    -1, 0.58, 0.78, 3, VR::Alto},
+        {"baritone hum+DC+noise",   48000, false, 45, 60, 0.3, 35, 0,  dirty,   -1, 0.77, 0.90, 1, VR::Baritone},
+        {"tenor clipped +16 dB",    48000, false, 48, 64, 0.3, 35, 0,  clipped, -1, 0.86, 0.88, 1, VR::Tenor},
+        {"level changes +-18 dB",   48000, false, 45, 62, 0.3, 35, 18, dry,     -1, 0.80, 0.88, 1, VR::Baritone},
+        {"female everything 44.1k", 44100, true,  57, 74, 0.4, 45, 12, all,     -1, 0.58, 0.78, 2, VR::Alto},
+        {"male everything",         48000, false, 43, 62, 0.4, 45, 12, all,     -1, 0.60, 0.74, 2, VR::Baritone},
     };
+    const bool verbose = std::getenv("VOXCUE_REALISM_VERBOSE") != nullptr;
     unsigned seed = 100;
-    PitchScore total, total100;
+    PitchScore total, total100, totalP, totalP100;
+    double liveSum = 0, liveSumP = 0;
+    std::vector<std::string> presetRows;
     for (const auto& c : cases) {
         ++seed;
         Rng r(seed);
@@ -488,30 +614,45 @@ void runPitchScenarios() {
         }
         applyChain(p.x, &p.gain, c.chain, c.sr, seed);
         dumpWav(std::string("pitch_") + std::to_string(seed), p.x, c.sr);
-        Engine e;
-        e.notes.settings.scale = Scale::Major;
-        e.notes.settings.root = 0;
-        e.notes.settings.stickiness = c.stickiness;
-        e.prepare(c.sr, 512);
-        auto evs = runEngine(e, p.x, seed);
-        auto det = extractNotes(evs, 1, c.sr, double(e.latencySamples()) / c.sr);
-        PitchScore s = scoreNotes(p.ref, det);
-        PitchScore s100 = scoreNotes(p.ref, det, 0.100);
-        if (std::getenv("VOXCUE_REALISM_VERBOSE")) {
-            for (const auto& n : p.ref) std::printf("   ref %3d %7.3f-%7.3f\n", n.midi, n.on, n.off);
-            for (const auto& n : det) std::printf("   det %3d %7.3f-%7.3f v%d\n", n.midi, n.on, n.off, n.vel);
-        }
-        std::printf("%-26s %5d %5d %5d %6.2f %6.2f %6.2f %6.2f %4d %6d %6.1f %6.1f\n", c.name, s.ref, s.det, s.matched, s.precision(),
-                    s.recall(), s.f1(), s100.f1(), s.octave, s.ghosts, s.onsetMean, s.onsetAbs);
+        const CaseRun f = runPitchCase(p, c.sr, c.stickiness, VoiceRange::Full, seed, verbose);
+        const PitchScore& s = f.s;
+        std::printf("%-26s %5d %5d %5d %6.2f %6.2f %6.2f %6.2f %4d %6d %6.1f %6.1f %7.1f\n", c.name, s.ref, s.det, s.matched, s.precision(),
+                    s.recall(), s.f1(), f.s100.f1(), s.octave, s.ghosts, s.onsetMean, s.onsetAbs, s.onsetMean + f.latMs);
         CHECK(s.f1() >= c.minF1);
-        CHECK(s100.f1() >= c.minF1at100);
+        CHECK(f.s100.f1() >= c.minF1at100);
         CHECK(s.octave <= c.maxOctave);
-        total100.ref += s100.ref; total100.det += s100.det; total100.matched += s100.matched;
-        total.ref += s.ref; total.det += s.det; total.matched += s.matched; total.octave += s.octave; total.ghosts += s.ghosts;
+        addScore(total, s); addScore(total100, f.s100);
+        liveSum += (s.onsetMean + f.latMs) * s.matched;
+
+        const CaseRun q = runPitchCase(p, c.sr, c.stickiness, c.preset, seed, false);
+        char row[200];
+        std::snprintf(row, sizeof row, "%-26s %-10s %6.1f %6.2f %6.2f %4d %6d %6.1f %7.1f", c.name, voiceRangeName(c.preset), q.latMs,
+                      q.s.f1(), q.s100.f1(), q.s.octave, q.s.ghosts, q.s.onsetMean, q.s.onsetMean + q.latMs);
+        presetRows.push_back(row);
+        CHECK(q.latMs < f.latMs || c.preset == VoiceRange::Full);
+        CHECK(q.s100.f1() >= c.minF1at100 - 0.06);   // a matching preset must not cost note correctness
+        CHECK(q.s.octave <= c.maxOctave);
+        addScore(totalP, q.s); addScore(totalP100, q.s100);
+        liveSumP += (q.s.onsetMean + q.latMs) * q.s.matched;
     }
-    std::printf("%-26s %5d %5d %5d %6.2f %6.2f %6.2f %6.2f %4d %6d\n", "TOTAL", total.ref, total.det, total.matched, total.precision(),
-                total.recall(), total.f1(), total100.f1(), total.octave, total.ghosts);
-    CHECK(total.f1() >= 0.58);
+    std::printf("%-26s %5d %5d %5d %6.2f %6.2f %6.2f %6.2f %4d %6d %6.1f %6s %7.1f\n", "TOTAL", total.ref, total.det, total.matched, total.precision(),
+                total.recall(), total.f1(), total100.f1(), total.octave, total.ghosts, total.onsetMean / std::max(1, total.matched), "",
+                liveSum / std::max(1, total.matched));
+    CHECK(total.f1() >= 0.78);           // round 3: 0.66
+    CHECK(total100.f1() >= 0.86);        // round 3: 0.88
+    CHECK(total.ghosts <= 63);           // round 3: 63 (glide commit must not add transitional notes)
+    CHECK(total.octave <= 2);            // round 3: 2
+
+    std::printf("\n-- same takes with the matching VoiceRange preset (shorter analysis window) --\n");
+    std::printf("%-26s %-10s %6s %6s %6s %4s %6s %6s %7s\n", "scenario", "preset", "lat ms", "F1", "F1@100", "oct", "ghost", "on ms", "live ms");
+    for (const auto& row : presetRows) std::printf("%s\n", row.c_str());
+    std::printf("%-26s %-10s %6s %6.2f %6.2f %4d %6d %6.1f %7.1f\n", "TOTAL", "", "", totalP.f1(), totalP100.f1(), totalP.octave, totalP.ghosts,
+                totalP.onsetMean / std::max(1, totalP.matched), liveSumP / std::max(1, totalP.matched));
+    CHECK(totalP100.f1() >= 0.86);
+    CHECK(totalP.octave <= 2);
+    CHECK(liveSumP / std::max(1, totalP.matched) < liveSum / std::max(1, total.matched) - 5.0);   // presets answer faster live
+
+    runInstrumentScenarios();
 
     // False notes on room noise only (no singing): hum + DC + mic noise, and a breathy unvoiced "hhh".
     {

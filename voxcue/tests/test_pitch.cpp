@@ -6,12 +6,20 @@
 #include "vox/Scales.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <new>
 #include <cstdio>
 #include <initializer_list>
 #include <string>
 
 using namespace vox;
+
+// Global allocation counter (checks that range changes and process() do not allocate).
+static std::atomic<long> g_allocs{0};
+void* operator new(std::size_t n) { ++g_allocs; if (void* p = std::malloc(n ? n : 1)) return p; throw std::bad_alloc(); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -765,6 +773,124 @@ void testFastOnsetStability() {
     }
 }
 
+// Voice-like tone whose pitch follows a MIDI-pitch function of time (smoothstep glides etc.).
+template <class F>
+std::vector<float> voicePath(double sr, double seconds, F midiAt, double amp = 0.3) {
+    std::vector<float> y(size_t(sr * seconds));
+    double ph = 0;
+    for (size_t i = 0; i < y.size(); ++i) {
+        ph += 2 * testsig::kPi * double(midiToHz(float(midiAt(double(i) / sr)))) / sr;
+        double v = 0;
+        for (int h = 1; h <= 8; ++h) v += std::sin(h * ph) / (h * 1.3);
+        y[i] = float(amp * v * 0.6);
+    }
+    return y;
+}
+double smooth01(double u) { u = std::clamp(u, 0.0, 1.0); return u * u * (3 - 2 * u); }
+
+void testNoteTimingRound4() {
+    const double sr = 48000;
+    NoteSettings ns; ns.scale = Scale::Major; ns.root = 0;
+    const double lat = 1602.0 / sr;   // PitchTracker window (Full range) for delay compensation
+    // Scoop: onset 45 cents flat of C4 (59.55 snaps to B), rising to C4 over 80 ms -> C4 only, no B first.
+    {
+        auto x = testsig::silence(sr, 0.1);
+        testsig::append(x, voicePath(sr, 0.5, [](double t) { return 59.55 + 0.45 * smooth01(t / 0.08); }));
+        auto ons = onsOf(runNotes(x, sr, ns, 128));
+        CHECK(ons.size() == 1);
+        if (!ons.empty()) { CHECK(ons[0].ev.data1 == 60); CHECK(double(ons[0].t) / sr - lat - 0.1 < 0.030); }
+        NoteSettings off = ns; off.scoopBiasCents = 0;   // old behaviour: B first, then C
+        auto o2 = onsOf(runNotes(x, sr, off, 128));
+        CHECK(o2.size() == 2 && o2[0].ev.data1 == 59);
+    }
+    // A genuinely sharp B (30 cents sharp, steady) is still B, without a flash of C first.
+    {
+        auto x = testsig::silence(sr, 0.1);
+        testsig::append(x, testsig::voice(sr, midiToHz(59.3f), 0.5));
+        auto ons = onsOf(runNotes(x, sr, ns, 128));
+        CHECK(ons.size() == 1 && ons[0].ev.data1 == 59);
+        if (!ons.empty()) CHECK(double(ons[0].t) / sr - lat - 0.1 < 0.035);
+    }
+    // Legato glide C4 -> E4 over 100 ms starting at 0.4 s (midpoint 0.45 s): E4 follows within 35 ms of the
+    // midpoint with glide commit (and without passing through D4), later without it.
+    {
+        auto glide = [](double t) { return 60.0 + 4.0 * smooth01((t - 0.5) / 0.1); };
+        auto x = testsig::silence(sr, 0.1);
+        testsig::append(x, voicePath(sr, 1.0, glide));
+        auto ons = onsOf(runNotes(x, sr, ns, 128));
+        CHECK(ons.size() == 2);
+        double tFast = 1e9, tSlow = 1e9;
+        if (ons.size() == 2) { CHECK(ons[0].ev.data1 == 60 && ons[1].ev.data1 == 64); tFast = double(ons[1].t) / sr - lat - 0.55; }
+        NoteSettings slow = ns; slow.glideDetect = false;
+        auto o2 = onsOf(runNotes(x, sr, slow, 128));
+        CHECK(o2.size() == 2);
+        if (o2.size() == 2) tSlow = double(o2[1].t) / sr - lat - 0.55;
+        std::printf("  legato glide C4->E4: change %.1f ms after the glide midpoint (glideDetect off: %.1f ms)\n", 1000 * tFast, 1000 * tSlow);
+        CHECK(tFast < 0.035);
+        CHECK(tFast < tSlow - 0.010);
+    }
+    // Glide commit is not fooled by vibrato (60 cents, 5.5 Hz) or an octave jump of the estimate.
+    {
+        auto x = testsig::silence(sr, 0.1);
+        testsig::append(x, voicePath(sr, 1.2, [](double t) { return 64.0 + 0.6 * std::sin(2 * testsig::kPi * 5.5 * t); }));
+        CHECK(onsOf(runNotes(x, sr, ns, 128)).size() == 1);
+    }
+}
+
+void testVoiceRanges() {
+    const double sr = 48000;
+    PitchTracker pt; pt.prepare(sr, 256);
+    CHECK(pt.voiceRange() == VoiceRange::Full);
+    CHECK(pt.latencySamples() == 1602);
+    std::printf("  voice range presets @48k:");
+    int prev = 1 << 30;
+    for (VoiceRange r : {VoiceRange::Bass, VoiceRange::Baritone, VoiceRange::Tenor, VoiceRange::Alto, VoiceRange::Soprano}) {
+        pt.setVoiceRange(r);
+        CHECK(pt.voiceRange() == r);
+        CHECK(pt.latencySamples() == PitchTracker::latencySamplesFor(r, sr));
+        CHECK(pt.latencySamples() < prev);   // higher ranges answer faster
+        prev = pt.latencySamples();
+        std::printf(" %s %.1f ms", voiceRangeName(r), 1000.0 * pt.latencySamples() / sr);
+    }
+    pt.setVoiceRange(VoiceRange::Instrument);
+    std::printf(" Instrument %.1f ms\n", 1000.0 * pt.latencySamples() / sr);
+    CHECK(pt.latencySamples() > 2048 && pt.latencySamples() <= 4096);
+    pt.setVoiceRange(VoiceRange::Alto);
+    CHECK(pt.latencySamples() * 1000.0 / sr >= 15.0 && pt.latencySamples() * 1000.0 / sr <= 20.0);
+    pt.setVoiceRange(VoiceRange::Soprano);
+    CHECK(pt.latencySamples() * 1000.0 / sr >= 12.0 && pt.latencySamples() * 1000.0 / sr <= 20.0);
+    pt.setVoiceRange(VoiceRange::Full);
+    CHECK(pt.latencySamples() == 1602);
+    CHECK(PitchTracker::latencySamplesFor(VoiceRange::Full, 96000) == 2048);   // cap unchanged for Full
+
+    // Range changes between blocks are allocation-free and the tracker keeps working.
+    auto x = testsig::voice(sr, 330.0, 1.0);
+    std::vector<PitchTracker::Estimate> est; est.reserve(256);
+    std::vector<float> hz;
+    hz.reserve(4096);
+    const VoiceRange seq[] = {VoiceRange::Soprano, VoiceRange::Instrument, VoiceRange::Alto, VoiceRange::Full, VoiceRange::Tenor};
+    const long before = g_allocs.load();
+    for (size_t pos = 0, k = 0; pos + 256 <= x.size(); pos += 256, ++k) {
+        if (k % 30 == 0) pt.setVoiceRange(seq[(k / 30) % 5]);
+        est.clear();
+        pt.process(x.data() + pos, 256, est);
+        for (auto& e : est) if (e.hz > 0 && e.confidence > 0.8f) hz.push_back(e.hz);
+    }
+    CHECK(g_allocs.load() == before);
+    int good = 0;
+    for (float h : hz) good += std::fabs(centsErr(h, 330.0)) < 20.0;
+    CHECK(!hz.empty() && good > int(hz.size() * 0.95));
+
+    // Instrument range tracks a 41 Hz bass E1 the Full range cannot reach.
+    auto lowE = testsig::voice(sr, 41.2, 1.0);
+    PitchTracker inst; inst.setVoiceRange(VoiceRange::Instrument); inst.prepare(sr, 512);
+    std::vector<PitchTracker::Estimate> all;
+    for (size_t pos = 0; pos + 512 <= lowE.size(); pos += 512) inst.process(lowE.data() + pos, 512, all);
+    int ok = 0, voiced = 0;
+    for (size_t i = all.size() / 2; i < all.size(); ++i) if (all[i].hz > 0) { ++voiced; ok += std::fabs(centsErr(all[i].hz, 41.2)) < 25.0; }
+    CHECK(voiced > 0 && ok > voiced * 9 / 10);
+}
+
 void measurePerformance() {
     const double sr = 48000;
     // Latency: tone start -> note-on.
@@ -849,6 +975,8 @@ int main() {
     testVoicings();
     testStickiness();
     testFastOnsetStability();
+    testNoteTimingRound4();
+    testVoiceRanges();
     measurePerformance();
     TEST_MAIN_END();
 }

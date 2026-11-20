@@ -18,6 +18,14 @@ public:
     bool triggersOn = false;
     bool expressionOn = false;
     float inputGainDb = 0.0f;
+    // Pitch range preset (F51 / F47). Applied in prepare() and at the start of the next process() call after a
+    // change (no allocation, so it may change between blocks). Higher ranges shorten the pitch analysis window:
+    // latencySamples() follows at once, so re-report the latency to the host after changing it. Instrument also
+    // switches the note tracker to instrument defaults (NoteTracker::instrumentMode).
+    VoiceRange voiceRange = VoiceRange::Full;
+    // Suggested NoteSettings::stickiness for a range: 0.5 for voices, kInstrumentStickiness for Instrument
+    // (Vochlea advises mid-to-low stickiness for instruments).
+    static float defaultStickiness(VoiceRange r);
 
     PitchTracker pitch;
     NoteTracker notes;
@@ -64,6 +72,8 @@ private:
     double sr = 48000.0;
     bool keyIsLocked = false;
     bool prevAutoKey = false;
+    VoiceRange appliedRange = VoiceRange::Full;
+    void applyVoiceRange();
     std::atomic<bool> redetectRequest{false};
 };
 

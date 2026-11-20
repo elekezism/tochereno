@@ -24,6 +24,34 @@ constexpr int kBendMinStep = 8;             // half of a 16-unit step
 //    the snapped note) must be stable for minNoteMs instead of onsetMs, so the transitional neighbour is not sent.
 constexpr float kOnsetConfidence = 0.75f;
 constexpr float kAmbiguousSemis = 0.6f;
+// Note timing in real singing (round 4, measured with tests/test_realism.cpp; F1@50 0.66 -> 0.82 in total):
+//  * Scoop wait: singers start notes flat and scoop up. A note from silence is snapped from p + bias, where the bias
+//    starts at scoopBiasCents (default 25 cents) and decays linearly to 0 over kScoopDecayMs after the first voiced
+//    estimate. A candidate that only the bias selects (the plain pitch still snaps lower) is never committed: the
+//    tracker waits for the pitch to rise into it. So a scoop does not first send the scale neighbour below, and a
+//    genuinely sharp lower note is sent once the bias has decayed (a 30-cent-sharp note waits ~8 ms extra; 45
+//    cents ~32 ms). Tried first: a persistent bias (snap from p + 25 cents and keep that note): F1 0.816 instead of
+//    0.811, but a note sung 30 cents sharp then flashes the note above first.
+//  * Glide commit (NoteSettings::glideDetect): a legato change normally needs minNoteMs of stable pitch after the
+//    hysteresis point, which put changes 30-50 ms after the glide midpoint. A change is committed after only
+//    kGlideCommitMs when the pitch moves continuously (no hop-to-hop step > kGlideJumpSemis over the last
+//    kSlopeLen hops, so octave / sub-harmonic jumps never qualify), is within kGlideSettleSemis of the new note's
+//    centre, the 20 ms linear extrapolation (kGlidePredictMs) still snaps to the same note (a glide passing
+//    through a note on its way to a farther one does not stop there), and the interval is <= kGlideMaxSemis.
+//    Downward glides additionally need the held note to be >= kGlideMinAgeMs old: right after an onset the pitch
+//    often dips (the scoop of a consonant onset), which must not become a note.
+//  Tried and reverted: onset slope extrapolation (more transitional notes: the scoop is flat for 20-40 ms first)
+//  and a level-envelope "tail" rule (a change after the held note's level fell >= 6..15 dB below its peak and
+//  rose again used onset rules): +3 matches but +3..5 octave errors and more ghosts in the reverberant cases.
+constexpr int kSlopeLen = 6;                // hops in the pitch-slope fit / continuity check
+constexpr float kScoopDecayMs = 40.0f;
+constexpr float kGlideSettleSemis = 0.4f;
+constexpr float kGlideCommitMs = 5.0f;
+constexpr float kGlidePredictMs = 20.0f;
+constexpr float kGlidePredictMax = 0.6f;    // semitones
+constexpr float kGlideJumpSemis = 0.15f;    // per hop (~2.7 ms): 56 semitones/s
+constexpr int kGlideMaxSemis = 7;
+constexpr float kGlideMinAgeMs = 60.0f;
 
 float median(const float* v, int n) {
     float t[kMedianLen];
@@ -52,6 +80,8 @@ struct NoteTracker::State {
 
     float med[kMedianLen] = {};
     int medN = 0, medPos = 0;
+    float hist[kSlopeLen] = {};   // recent raw MIDI pitch (voiced hops), ring
+    int histN = 0, histPos = 0;
 
     int held = -1;                // sung (un-shifted, snapped) note being held
     int outNote = -1;             // held + octave shift
@@ -59,6 +89,8 @@ struct NoteTracker::State {
     int soundingCh[kMaxSounding] = {};
     int nSounding = 0;
 
+    double onsetStart = -1.0;     // first voiced estimate of the current onset from silence (scoop bias decay)
+    double heldSince = 0.0;       // estimate clock at the held note's onset
     int cand = -1;
     double candStart = 0.0;
     float candMaxDb = -120.0f;
@@ -114,8 +146,9 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
     State& s = *st;
     const NoteSettings& cfg = settings;
     const int ch = std::clamp(cfg.channel, 1, 16);
-    const float hystCents = cfg.stickiness >= 0.0f ? stickinessToHysteresisCents(cfg.stickiness) : cfg.hysteresisCents;
-    const float minNoteMs = cfg.stickiness >= 0.0f ? stickinessToMinNoteMs(cfg.stickiness) : cfg.minNoteMs;
+    const float stick = (cfg.stickiness < 0.0f && instrumentMode) ? kInstrumentStickiness : cfg.stickiness;
+    const float hystCents = stick >= 0.0f ? stickinessToHysteresisCents(stick) : cfg.hysteresisCents;
+    const float minNoteMs = stick >= 0.0f ? stickinessToMinNoteMs(stick) : cfg.minNoteMs;
     const float onsetMs = std::min(std::max(0.0f, cfg.onsetMs), minNoteMs);
     const uint16_t snapMask = (forceChromatic || !cfg.keyLock) ? kChromaticMask
                                                                : effectiveMask(cfg.scale, cfg.root, cfg.customMask);
@@ -137,6 +170,8 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
         const bool voiced = e.hz > 0.0f && e.confidence >= needConf && e.rmsDb >= cfg.gateDb;
         if (!voiced) {
             s.medN = 0; s.medPos = 0;
+            s.histN = 0; s.histPos = 0;
+            s.onsetStart = -1.0;
             s.cand = -1;
             pitch = 0.0f;
             if (s.held >= 0) {
@@ -157,10 +192,32 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
         s.medN = std::min(s.medN + 1, kMedianLen);
         const float p = median(s.med, s.medN);
         pitch = p;
+        // Pitch slope (semitones per second): least-squares line through the last kSlopeLen raw values, each
+        // clamped to +-1 semitone of the median so a single octave/sub-harmonic jump does not dominate.
+        s.hist[s.histPos] = s.med[(s.medPos + kMedianLen - 1) % kMedianLen];
+        s.histPos = (s.histPos + 1) % kSlopeLen;
+        s.histN = std::min(s.histN + 1, kSlopeLen);
+        float slope = 0.0f;
+        if (s.histN >= 3) {
+            const int n = s.histN;
+            double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            for (int k = 0; k < n; ++k) {
+                const float y = std::clamp(s.hist[(s.histPos - n + k + 2 * kSlopeLen) % kSlopeLen], p - 1.0f, p + 1.0f);
+                sx += k; sy += y; sxx += double(k) * k; sxy += double(k) * y;
+            }
+            const double den = n * sxx - sx * sx;
+            if (den > 0) slope = float((n * sxy - sx * sy) / den / hopSec);
+        }
+        const bool fresh = s.held < 0;
+        if (fresh && s.onsetStart < 0) s.onsetStart = s.now;
+        const float scoop = (fresh && !instrumentMode) ? std::clamp(cfg.scoopBiasCents, 0.0f, 45.0f) * 0.01f *
+                                        float(std::clamp(1.0 - (s.now - s.onsetStart) / (double(kScoopDecayMs) * 1e-3 * sr), 0.0, 1.0))
+                                  : 0.0f;
+        const float onsetP = p + scoop;
 
         // Quantise (key lock) with hysteresis around the held note.
-        int c = snapToScale(p, snapMask, s.held);
-        if (s.held >= 0 && c != s.held) {
+        int c = snapToScale(fresh ? onsetP : p, snapMask, s.held);
+        if (!fresh && c != s.held) {
             // Must pass the midpoint between the notes by hysteresisCents/2.
             const float need = 0.5f * float(std::abs(c - s.held)) + 0.5f * hystCents * 0.01f;
             if (std::fabs(p - float(s.held)) <= need) c = s.held;
@@ -174,8 +231,23 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
 
             // Stability: the first frame of a candidate counts as one hop. A note after silence only
             // needs onsetMs (fast attack); a change between notes needs minNoteMs.
-            const bool ambiguous = std::fabs(p - float(c)) > kAmbiguousSemis;
-            const float needMs = (s.held < 0 && !ambiguous) ? onsetMs : minNoteMs;
+            const bool ambiguous = std::fabs((fresh ? onsetP : p) - float(c)) > kAmbiguousSemis;
+            float needMs = (fresh && !ambiguous) ? onsetMs : minNoteMs;
+            // Scoop wait: the note above is only "predicted" by the bias; never commit it until the pitch itself
+            // gets there (or the bias has decayed and the lower note takes over).
+            if (fresh && snapToScale(p, snapMask, -1) != c) needMs = 1e9f;
+            if (!fresh && cfg.glideDetect && s.histN == kSlopeLen && std::abs(c - s.held) <= kGlideMaxSemis &&
+                std::fabs(p - float(c)) <= kGlideSettleSemis &&
+                (c > s.held || s.now - s.heldSince >= double(kGlideMinAgeMs) * 1e-3 * sr)) {
+                bool smooth = true;
+                for (int k = 1; k < kSlopeLen && smooth; ++k) {
+                    const float a = s.hist[(s.histPos - k + 2 * kSlopeLen) % kSlopeLen];
+                    const float b = s.hist[(s.histPos - k - 1 + 2 * kSlopeLen) % kSlopeLen];
+                    smooth = std::fabs(a - b) <= kGlideJumpSemis;
+                }
+                const float ahead = p + std::clamp(slope * kGlidePredictMs * 1e-3f, -kGlidePredictMax, kGlidePredictMax);
+                if (smooth && snapToScale(ahead, snapMask, c) == c) needMs = std::min(needMs, kGlideCommitMs);
+            }
             if (s.now - s.candStart + s.hopSamples >= double(needMs) * 1e-3 * sr) {
                 const int off = e.sampleOffset;
                 releaseAll(off);                                   // legato: off then on, same offset
@@ -190,6 +262,7 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
                     vel = std::clamp(int(std::lround(30.0f + t * 97.0f)), 1, 127);
                 }
                 s.held = c;
+                s.heldSince = s.now;
                 s.outNote = std::clamp(c + 12 * std::clamp(cfg.octaveShift, -3, 3), 0, 127);
 
                 // Chords: resolve a custom mask to its built-in scale (F29); unavailable -> melody only.

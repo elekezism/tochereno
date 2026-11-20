@@ -9,6 +9,9 @@ void Engine::prepare(double sampleRate, int maxBlockSize) {
     (void)scaleMask(Scale::Major, 0);   // build the static scale tables here, not on the audio thread
     buf.assign(size_t(std::max(1, maxBlockSize)), 0.0f);
     est.reserve(256);
+    pitch.setVoiceRange(voiceRange);   // geometry only; prepare() allocates for the largest range
+    appliedRange = voiceRange;
+    notes.instrumentMode = voiceRange == VoiceRange::Instrument;
     pitch.prepare(sampleRate, maxBlockSize);
     notes.prepare(sampleRate);
     triggers.prepare(sampleRate, maxBlockSize);
@@ -34,9 +37,18 @@ bool Engine::applyCollectedNotes() {
     return true;
 }
 
+float Engine::defaultStickiness(VoiceRange r) { return r == VoiceRange::Instrument ? kInstrumentStickiness : 0.5f; }
+
+void Engine::applyVoiceRange() {
+    if (voiceRange == appliedRange) return;
+    pitch.setVoiceRange(voiceRange);
+    notes.instrumentMode = voiceRange == VoiceRange::Instrument;
+    appliedRange = voiceRange;
+}
+
 int Engine::latencySamples() const {
     int l = 0;
-    if (pitchOn) l = std::max(l, pitch.latencySamples());
+    if (pitchOn) l = std::max(l, voiceRange == appliedRange ? pitch.latencySamples() : PitchTracker::latencySamplesFor(voiceRange, sr));
     if (triggersOn) l = std::max(l, triggers.latencySamples());
     return l;
 }
@@ -56,6 +68,7 @@ void Engine::process(const float* mono, int n, MidiOut& out) {
 
     const size_t start = out.size();
     if (pitchOn) {
+        applyVoiceRange();
         est.clear();
         pitch.process(buf.data(), n, est);
         // Auto key state machine.

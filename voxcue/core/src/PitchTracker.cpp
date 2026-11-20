@@ -5,8 +5,21 @@
 //     d(tau) = sum_{j=0}^{N-1} (x[j] - x[j+tau])^2,   tau = 0..tauMax
 // is updated incrementally (subtract the H terms that left the window, add the H new ones), which
 // costs 2*H*tauMax per hop instead of N*tauMax. A full recompute every kFullEvery hops bounds
-// floating-point drift. All buffers are allocated in prepare()/setRange(); process() never allocates
-// (apart from appending to the caller's `out`).
+// floating-point drift. All buffers are allocated in prepare() for the largest window any range can use
+// (kMaxInstrumentWindow), so setRange()/setVoiceRange() only re-index and clear them: they never allocate and may be
+// called on the audio thread between process() calls. process() never allocates (apart from appending to `out`).
+//
+// Voice range presets (F51 / F47): the window is W = 2 * tauMax, tauMax = ceil(sr / minHz) + 1, so the analysis
+// latency is ~2 / minHz. Presets (minHz..maxHz, window at 48 kHz):
+//   Full        60..1200 Hz   33.4 ms   (default; same as before)
+//   Bass        65..420  Hz   30.8 ms   (E2 82 Hz with a scoop margin)
+//   Baritone    80..520  Hz   25.0 ms   (G2 98 Hz)
+//   Tenor      100..700  Hz   20.0 ms   (C3 131 Hz)
+//   Alto       120..1000 Hz   16.7 ms   (E3 165 Hz)
+//   Soprano    150..1300 Hz   13.4 ms   (A3 220 Hz chest notes)
+//   Instrument  40..2000 Hz   50.1 ms   (bass guitar low E 41 Hz .. high lead lines; window cap 4096)
+// The voice presets keep the 2048-sample cap of the Full range (at 96 kHz Full is therefore limited to ~94 Hz, as
+// before); only Instrument may use up to 4096.
 #include "vox/PitchTracker.h"
 #include <algorithm>
 #include <cmath>
@@ -15,13 +28,16 @@
 namespace vox {
 
 namespace {
-constexpr int kMaxWindow = 2048;   // cap on W
+constexpr int kMaxWindow = 2048;   // cap on W (setRange and the voice presets)
+constexpr int kMaxInstrumentWindow = 4096;   // cap on W for VoiceRange::Instrument
 constexpr int kFullEvery = 64;     // full recompute period (hops)
 }
 
 struct PitchTracker::Impl {
     double sr = 0.0;
     float minHz = 60.0f, maxHz = 1200.0f, thresh = 0.15f;
+    int capW = kMaxWindow;
+    VoiceRange range = VoiceRange::Full;
 
     int H = 128, tauMin = 2, tauMax = 800, N = 800, W = 1600;
 
@@ -35,21 +51,28 @@ struct PitchTracker::Impl {
     double lastMs = 0.0;        // mean square of the previous analysis window
     double msAtFull = 0.0;      // mean square of the window at the last exact computation
 
+    int hopFor() const { return int(std::lround(sr / 375.0)); }   // 128 @ 48k, 118 @ 44.1k
+
+    // Allocates every buffer for the largest window (called from prepare() only).
+    void allocate() {
+        const int maxTau = kMaxInstrumentWindow / 2;
+        buf.assign(size_t(kMaxInstrumentWindow + std::max(32, hopFor())), 0.0f);
+        d.assign(size_t(maxTau + 1), 0.0);
+        delta.assign(size_t(maxTau + 1), 0.0f);
+        cmnd.assign(size_t(maxTau + 1), 1.0f);
+    }
+
+    // Window geometry for minHz/maxHz; no allocation once allocate() ran.
     void configure() {
-        if (sr <= 0) return;
+        if (sr <= 0 || buf.empty()) return;
         const float lo = std::max(10.0f, std::min(minHz, maxHz * 0.5f));
         const float hi = std::max(lo * 2.0f, maxHz);
-        tauMax = std::min(int(std::ceil(sr / lo)) + 1, kMaxWindow / 2);
+        tauMax = std::min(int(std::ceil(sr / lo)) + 1, capW / 2);
         N = tauMax;
         W = N + tauMax;
         tauMin = std::max(2, int(std::floor(sr / hi)));
         if (tauMin > tauMax - 3) tauMin = std::max(2, tauMax - 3);
-        H = int(std::lround(sr / 375.0));            // 128 @ 48k, 118 @ 44.1k
-        H = std::clamp(H, 32, N);
-        buf.assign(size_t(W + H), 0.0f);
-        d.assign(size_t(tauMax + 1), 0.0);
-        delta.assign(size_t(tauMax + 1), 0.0f);
-        cmnd.assign(size_t(tauMax + 1), 1.0f);
+        H = std::clamp(hopFor(), 32, N);
         clear();
     }
 
@@ -207,6 +230,7 @@ PitchTracker::~PitchTracker() { delete impl; }
 
 void PitchTracker::prepare(double sampleRate, int /*maxBlockSize*/) {
     impl->sr = sampleRate > 0 ? sampleRate : 48000.0;
+    impl->allocate();
     impl->configure();
 }
 
@@ -214,14 +238,69 @@ void PitchTracker::reset() { impl->clear(); }
 
 void PitchTracker::setRange(float minHz, float maxHz) {
     if (!(minHz > 0) || !(maxHz > minHz)) return;
+    if (minHz == impl->minHz && maxHz == impl->maxHz && impl->capW == kMaxWindow) return;
     impl->minHz = minHz;
     impl->maxHz = maxHz;
-    impl->configure();   // reallocates: call outside the audio thread
+    impl->capW = kMaxWindow;
+    impl->range = VoiceRange::Full;
+    if (minHz != 60.0f || maxHz != 1200.0f) impl->range = VoiceRange(-1);   // custom
+    impl->configure();   // no allocation; resets the analysis state (call between process() calls)
+}
+
+void voiceRangeHz(VoiceRange r, float& minHz, float& maxHz) {
+    switch (r) {
+        case VoiceRange::Bass:       minHz = 65.0f;  maxHz = 420.0f;  break;
+        case VoiceRange::Baritone:   minHz = 80.0f;  maxHz = 520.0f;  break;
+        case VoiceRange::Tenor:      minHz = 100.0f; maxHz = 700.0f;  break;
+        case VoiceRange::Alto:       minHz = 120.0f; maxHz = 1000.0f; break;
+        case VoiceRange::Soprano:    minHz = 150.0f; maxHz = 1300.0f; break;
+        case VoiceRange::Instrument: minHz = 40.0f;  maxHz = 2000.0f; break;
+        case VoiceRange::Full: default: minHz = 60.0f; maxHz = 1200.0f; break;
+    }
+}
+
+const char* voiceRangeName(VoiceRange r) {
+    switch (r) {
+        case VoiceRange::Full: return "Full";
+        case VoiceRange::Bass: return "Bass";
+        case VoiceRange::Baritone: return "Baritone";
+        case VoiceRange::Tenor: return "Tenor";
+        case VoiceRange::Alto: return "Alto";
+        case VoiceRange::Soprano: return "Soprano";
+        case VoiceRange::Instrument: return "Instrument";
+    }
+    return "Custom";
+}
+
+void PitchTracker::setVoiceRange(VoiceRange r) {
+    if (int(r) < 0 || int(r) >= kNumVoiceRanges) r = VoiceRange::Full;
+    float lo, hi;
+    voiceRangeHz(r, lo, hi);
+    const int cap = r == VoiceRange::Instrument ? kMaxInstrumentWindow : kMaxWindow;
+    if (r == impl->range && lo == impl->minHz && hi == impl->maxHz && cap == impl->capW) return;
+    impl->minHz = lo;
+    impl->maxHz = hi;
+    impl->capW = cap;
+    impl->range = r;
+    impl->configure();   // no allocation; resets the analysis state
+}
+
+VoiceRange PitchTracker::voiceRange() const {
+    return int(impl->range) < 0 ? VoiceRange::Full : impl->range;
 }
 
 void PitchTracker::setThreshold(float t) { impl->thresh = std::clamp(t, 0.01f, 0.9f); }
 
 int PitchTracker::latencySamples() const { return impl->W; }
+
+int PitchTracker::latencySamplesFor(VoiceRange r, double sampleRate) {
+    if (!(sampleRate > 0)) sampleRate = 48000.0;
+    float lo, hi;
+    voiceRangeHz(r, lo, hi);
+    const int cap = r == VoiceRange::Instrument ? kMaxInstrumentWindow : kMaxWindow;
+    const float l = std::max(10.0f, std::min(lo, hi * 0.5f));
+    return 2 * std::min(int(std::ceil(sampleRate / l)) + 1, cap / 2);
+}
 
 void PitchTracker::process(const float* x, int n, std::vector<Estimate>& out) {
     Impl& m = *impl;
