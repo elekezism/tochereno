@@ -106,6 +106,10 @@ struct Settings {
     bool capturePitch = true, captureChords = true, captureTriggers = true;
     int pitchChannel = 1, chordChannel = 1, triggerChannel = 10;
     double takeGapSec = 2.0;
+    // Latency compensation: MIDI from VoxCue's engine lags the voice by its analysis window. Events on the
+    // trigger channel are moved earlier by triggerLatencySamples, all others by pitchLatencySamples, so
+    // takes sit on the host's bar grid where they were performed (0 = off).
+    int pitchLatencySamples = 0, triggerLatencySamples = 0;
     int userRoot = 0;                 // currently selected key (for "transpose to key")
     bool userMinor = false;
     CleanOptions clean;

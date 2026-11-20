@@ -404,8 +404,8 @@ void MidiCapture::finishTake(juce::int64 at) {
 }
 
 void MidiCapture::handle(const Event& e) {
-    const juce::int64 at = e.samplePos;
     if ((e.flags & Event::transport) != 0) {
+        const juce::int64 at = e.samplePos;
         if ((e.flags & Event::hostPlaying) != 0) {
             // Host started: a new take begins at the play position (bar-aligned clip).
             if (open) finishTake(lastActivity);
@@ -424,9 +424,17 @@ void MidiCapture::handle(const Event& e) {
     const int ch = (e.status & 0x0F) + 1;
     if (!wants(ch)) return;
 
+    // Latency compensation: when the voice really happened.
+    const int lat = std::max(0, ch == settings.triggerChannel ? settings.triggerLatencySamples
+                                                               : settings.pitchLatencySamples);
+    juce::int64 at = e.samplePos - lat;
+    if (open) at = std::max(at, takeStart);
+
     if (type == 0x90 && e.data2 > 0) {
         if (!open) {
-            startTake(at, e);
+            Event shifted = e;
+            if (e.bpm > 0.0 && sampleRate > 0.0) shifted.ppq -= double(lat) / sampleRate * e.bpm / 60.0;
+            startTake(at, shifted);
             startedByHost = false;
         }
         closeHeldNote(ch, e.data1, at);   // re-trigger of a held note

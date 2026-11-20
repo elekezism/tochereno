@@ -7,73 +7,15 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "vox/Calibration.h"
 #include "vox/Engine.h"
+#include "ParamIDs.h"
+#include "PluginLogic.h"
 #include "MidiCapture.h"
 #include "PreviewSynth.h"
 #include "Profiles.h"
 
 namespace voxcue {
-
-// Parameter IDs (shared by processor and editor).
-namespace pid {
-// Engine
-inline constexpr const char* pitchOn = "pitchOn";
-inline constexpr const char* triggersOn = "triggersOn";
-inline constexpr const char* expressionOn = "expressionOn";
-inline constexpr const char* inputGain = "inputGain";
-inline constexpr const char* autoKey = "autoKey";
-inline constexpr const char* monitor = "monitor";             // Silent / Monitor input / Preview synth
-inline constexpr const char* previewLevel = "previewLevel";
-inline constexpr const char* reportLatency = "reportLatency";
-// Capture
-inline constexpr const char* captureArm = "captureArm";
-inline constexpr const char* captureMode = "captureMode";     // All / Pitch / Chords / Triggers
-inline constexpr const char* takeGap = "takeGap";
-inline constexpr const char* capMinNote = "capMinNote";
-// Notes
-inline constexpr const char* noteChannel = "noteChannel";
-inline constexpr const char* root = "root";
-inline constexpr const char* scale = "scale";
-inline constexpr const char* keyLock = "keyLock";
-inline constexpr const char* octave = "octave";
-inline constexpr const char* bendMode = "bendMode";
-inline constexpr const char* bendRange = "bendRange";
-inline constexpr const char* minConfidence = "minConfidence";
-inline constexpr const char* noteGate = "noteGate";
-inline constexpr const char* minNoteMs = "minNoteMs";
-inline constexpr const char* hysteresis = "hysteresis";
-inline constexpr const char* noteDynVel = "noteDynVel";
-inline constexpr const char* noteFixedVel = "noteFixedVel";
-inline constexpr const char* chordsOn = "chordsOn";
-inline constexpr const char* voicing = "voicing";
-inline constexpr const char* inversion = "inversion";
-inline constexpr const char* rootBass = "rootBass";
-inline juce::String degree(int i) { return "chordDeg" + juce::String(i + 1); }
-// Triggers
-inline constexpr const char* trigChannel = "trigChannel";
-inline constexpr const char* trigSensitivity = "trigSensitivity";
-inline constexpr const char* trigGate = "trigGate";
-inline constexpr const char* trigMinInterval = "trigMinInterval";
-inline constexpr const char* trigNoteLength = "trigNoteLength";
-inline constexpr const char* trigDynVel = "trigDynVel";
-inline constexpr const char* trigFixedVel = "trigFixedVel";
-inline constexpr const char* trigMinMatch = "trigMinMatch";
-inline juce::String slotNote(int i) { return "slot" + juce::String(i + 1) + "Note"; }
-inline juce::String slotOn(int i) { return "slot" + juce::String(i + 1) + "On"; }
-// Expression
-inline constexpr const char* exprChannel = "exprChannel";
-inline constexpr const char* envOn = "envOn";
-inline constexpr const char* envCC = "envCC";
-inline constexpr const char* vowelOn = "vowelOn";
-inline constexpr const char* ccA = "ccA";
-inline constexpr const char* ccE = "ccE";
-inline constexpr const char* ccO = "ccO";
-inline constexpr const char* envAttack = "envAttack";
-inline constexpr const char* envRelease = "envRelease";
-inline constexpr const char* exprFloor = "exprFloor";
-inline constexpr const char* exprCeil = "exprCeil";
-inline constexpr const char* exprSmoothing = "exprSmoothing";
-} // namespace pid
 
 juce::StringArray keyNames();      // C, C#, ... B
 bool scaleIsMinor(int scaleIndex);   // has a minor third and no major third
@@ -136,6 +78,39 @@ public:
     void requestClearSlot(int slot) { clearRequest.store(slot); }
     void requestPanic() { panicRequest.store(true); }
 
+    // ---- Key (F16-F20), message thread ----
+    // Sing in notes: the collector is atomic, so start/stop are safe from here. apply runs
+    // Engine::applyCollectedNotes() on the audio thread; the resulting key is then copied into the
+    // root/scale/customMask parameters by the processor's timer (ui.collectApplied counts results).
+    void startCollecting() { engine.collector.start(); }
+    void stopCollecting() { engine.collector.stop(); }
+    bool isCollecting() const { return engine.collector.isActive(); }
+    void collectorSuggestion(int& root, vox::Scale& scale, int& distance) const {
+        engine.collector.suggestion(root, scale, distance);
+    }
+    void requestApplyCollected() { applyCollectedRequest.store(true); }
+    void requestRedetectKey() { engine.redetectKey(); }
+    // Toggle a pitch class of the custom scale (switches the scale to Custom).
+    void toggleCustomNote(int pitchClass);
+
+    // ---- Expression MAP / MIDI learn (F44): thread-safe ----
+    void requestDialLearn(int dial) { engine.expression.requestLearn(dial); }
+    int learningDial() const { return engine.expression.learningDial(); }
+
+    // ---- Calibration (F45), message thread. The calibrator runs on the audio thread on the raw
+    // (pre-gain) input; begin/cancel/progress are atomic.
+    void startCalibration() { calibrator.begin(); }
+    void cancelCalibration() { calibrator.cancel(); }
+    vox::CalPhase calibrationPhase() const { return calibrator.phase(); }
+    float calibrationProgress() const { return calibrator.progress(); }
+    float calibrationPhaseProgress() const { return calibrator.phaseProgress(); }
+    vox::CalibrationResult calibrationResult() const { return calibrator.result(); }   // valid when Done
+    void applyCalibration(const vox::CalibrationResult& r);   // writes gain / gates / level range params
+
+    // Sets a parameter from the message thread (as a host-visible gesture).
+    void setParam(const juce::String& id, float value);
+    float param(const juce::String& id) const;
+
     // Slot names live in the processor (message thread), copied into the engine under the state lock.
     juce::String getSlotName(int slot) const;
     void setSlotName(int slot, const juce::String& name);
@@ -145,9 +120,20 @@ public:
         std::atomic<float> levelDb{-120.0f};
         std::atomic<float> pitch{0.0f};       // fractional MIDI pitch (0 = unvoiced)
         std::atomic<int> note{-1};
-        std::atomic<int> keyRoot{0};
+        std::atomic<int> keyRoot{0};          // auto key: best candidate (or the locked key)
         std::atomic<bool> keyMinor{false};
+        std::atomic<int> keyScale{1};         // int(vox::Scale)
         std::atomic<float> keyConfidence{0.0f};
+        std::atomic<bool> keyLocked{false};
+        std::atomic<int> keyNotes{0};         // distinct pitch classes heard while listening
+        std::atomic<int> collectedMask{0};    // sing in notes
+        std::atomic<int> collectApplied{0};   // bumped after each apply request (ok or not)
+        std::atomic<bool> collectAppliedOk{false};
+        std::array<std::atomic<int>, vox::kMaxTriggerSlots> confusedWith{};
+        std::array<std::atomic<float>, vox::kMaxTriggerSlots> consistency{}, confusion{};
+        std::array<std::atomic<bool>, vox::kMaxTriggerSlots> needsRetrain{};
+        std::atomic<int> examplesThisPass{0};
+        std::atomic<int> pitchLatency{0}, triggerLatency{0};
         std::atomic<float> env{0}, vowelA{0}, vowelE{0}, vowelO{0};
         std::atomic<bool> voiced{false};
         std::atomic<int> trainingSlot{-1};
@@ -165,6 +151,9 @@ public:
 
 private:
     void handleAsyncUpdate() override;   // pushes latency changes to the host
+    void messageTick();                  // message-thread timer: capture + parameter sync
+    void syncKeyParams();                // auto-key lock / sing-in result -> root/scale/customMask params
+    void syncChordPreset();
     void cacheParameters();
     void applyParameters();              // audio thread: params -> engine settings (no allocation)
     void appendPanic(juce::MidiBuffer& midi, int channelA, int channelB, int channelC);
@@ -186,6 +175,16 @@ private:
     std::atomic<int> armRequest{-2};   // -2 = no request
     std::atomic<int> clearRequest{-1};
     std::atomic<bool> panicRequest{false};
+    std::atomic<bool> applyCollectedRequest{false};
+    // Audio thread: key written by applyCollectedNotes(), used instead of the root/scale/customMask/autoKey
+    // parameters until the message thread has copied it into them (or ~2 s passed).
+    struct KeyOverride { bool active = false; int root = 0; int scale = 0; int mask = 0; double secondsLeft = 0.0; };
+    KeyOverride keyOverride;
+    std::atomic<int> appliedRoot{0}, appliedScale{0}, appliedMask{0};
+    int collectAppliedSeen = 0;
+    vox::Calibrator calibrator;
+    logic::ChordPresetSync chordSync;
+    std::atomic<bool> chordSyncReset{true};
     bool wasBypassed = false;
     int lastNoteCh = 1, lastTrigCh = 10, lastExprCh = 1;
     bool lastPitchOn = true, lastTriggersOn = false;
@@ -220,12 +219,17 @@ private:
     };
     P pPitchOn, pTriggersOn, pExpressionOn, pInputGain, pAutoKey, pMonitor, pPreviewLevel, pReportLatency;
     P pCaptureArm, pCaptureMode, pTakeGap, pCapMinNote;
-    P pNoteCh, pRoot, pScale, pKeyLock, pOctave, pBendMode, pBendRange, pMinConf, pNoteGate, pMinNoteMs,
-      pHyst, pNoteDynVel, pNoteFixVel, pChordsOn, pVoicing, pInversion, pRootBass;
+    P pAutoKeyThresh, pCapLatComp;
+    P pNoteCh, pRoot, pScale, pCustomMask, pKeyLock, pOctave, pBendMode, pBendTarget, pBendRange, pMinConf,
+      pNoteGate, pMinNoteMs, pHyst, pStickiness, pPitchAdvanced, pOnsetMs, pNoteDynVel, pNoteFixVel, pChordsOn,
+      pVoicing, pInversion, pRootBass, pChordPreset, pChordFollow, pChordOctave, pChordCh, pChordMelody;
     P pDegree[7];
-    P pTrigCh, pTrigSens, pTrigGate, pTrigMinInt, pTrigLen, pTrigDynVel, pTrigFixVel, pTrigMinMatch;
-    P pSlotNote[vox::kMaxTriggerSlots], pSlotOn[vox::kMaxTriggerSlots];
-    P pExprCh, pEnvOn, pEnvCC, pVowelOn, pCcA, pCcE, pCcO, pEnvAttack, pEnvRelease, pFloor, pCeil, pSmoothing;
+    P pTrigCh, pTrigSens, pTrigGate, pTrigMinInt, pTrigLen, pTrigDynVel, pTrigFixVel, pTrigMinMatch, pTrigWindow,
+      pTrigPerPass;
+    P pSlotNote[vox::kMaxTriggerSlots], pSlotOn[vox::kMaxTriggerSlots], pSlotDynVel[vox::kMaxTriggerSlots],
+      pSlotVel[vox::kMaxTriggerSlots];
+    P pExprCh, pDialOn[vox::kNumDials], pDialCC[vox::kNumDials], pDialMin[vox::kNumDials], pDialMax[vox::kNumDials],
+      pEnvAttack, pEnvRelease, pFloor, pCeil, pSmoothing;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VoxCueProcessor)
 };

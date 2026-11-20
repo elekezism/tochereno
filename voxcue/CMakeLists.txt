@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 option(VOX_BUILD_TESTS "Build core unit tests" ON)
+option(VOX_BUILD_TOOLS "Build the offline voxcue-cli tool" ON)
 option(VOX_BUILD_PLUGIN "Build the JUCE plugin (VST3 + Standalone)" OFF)
 
 add_library(voxcore STATIC
@@ -31,6 +32,17 @@ if(VOX_BUILD_TESTS)
     target_include_directories(test_${t} PRIVATE tests)
     add_test(NAME ${t} COMMAND test_${t})
   endforeach()
+endif()
+
+if(VOX_BUILD_TOOLS)
+  add_executable(voxcue-cli tools/voxcue_cli.cpp)
+  target_link_libraries(voxcue-cli PRIVATE voxcore)
+  target_include_directories(voxcue-cli PRIVATE tools)
+  if(MSVC)
+    target_compile_options(voxcue-cli PRIVATE /W4)
+  else()
+    target_compile_options(voxcue-cli PRIVATE -Wall -Wextra -O2)
+  endif()
 endif()
 
 if(VOX_BUILD_PLUGIN)
