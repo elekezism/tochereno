@@ -148,7 +148,7 @@ void NoteDisplay::paint(juce::Graphics& g) {
 
     const bool voiced = note >= 0 && pitch > 0.0f;
     g.setColour(voiced ? colours::text : colours::dim);
-    g.setFont(juce::Font(juce::FontOptions(juce::jmin(54.0f, inner.getHeight() * 0.8f), juce::Font::bold)));
+    g.setFont(juce::Font(juce::FontOptions(juce::jmin(96.0f, inner.getHeight() * 0.8f), juce::Font::bold)));
     g.drawText(voiced ? midiNoteName(note) : juce::String("--"), inner, juce::Justification::centred);
 
     // cents bar relative to the nearest semitone of the sung pitch
@@ -405,8 +405,9 @@ PlayPanel::PlayPanel(VoxCueProcessor& p) : Panel("Play"), proc(p), f(p.apvts, *t
 
 void PlayPanel::resized() {
     auto r = content();
-    auto top = r.removeFromTop(juce::jlimit(120, 170, r.getHeight() * 2 / 5));
-    auto left = top.removeFromLeft(juce::jmin(250, top.getWidth() * 3 / 10));
+    // Scales with the window: the top row, keyboard and pad strip all grow when the editor is enlarged.
+    auto top = r.removeFromTop(juce::jlimit(120, 260, r.getHeight() * 2 / 5));
+    auto left = top.removeFromLeft(juce::jlimit(200, 400, top.getWidth() * 3 / 10));
     detectedKey.setBounds(left.removeFromBottom(20));
     noteDisplay.setBounds(left.reduced(0, 2));
 
@@ -421,19 +422,19 @@ void PlayPanel::resized() {
     autoKey->setBounds(c2.removeFromTop(24));
     chordsOn->setBounds(c2.removeFromTop(24));
     octave->setBounds(c2.removeFromTop(46).withTrimmedRight(juce::jmax(0, c2.getWidth() - 150)));
-    gain->setBounds(c3.removeFromTop(juce::jmin(c3.getHeight(), 110)).withSizeKeepingCentre(juce::jmin(110, c3.getWidth()),
-                                                                                           juce::jmin(c3.getHeight(), 110)));
+    const int knob = juce::jmin(juce::jmax(110, c3.getHeight() * 3 / 4), c3.getHeight(), c3.getWidth());
+    gain->setBounds(c3.removeFromTop(knob).withSizeKeepingCentre(knob, knob));
 
     r.removeFromTop(8);
-    keyboard.setBounds(r.removeFromTop(juce::jlimit(56, 110, r.getHeight() / 2)));
+    keyboard.setBounds(r.removeFromTop(juce::jlimit(56, 200, r.getHeight() / 2)));
     r.removeFromTop(8);
 
     auto dials = r.removeFromRight(juce::jmin(300, r.getWidth() * 2 / 5));
     padsCaption.setBounds(r.removeFromTop(16));
-    lamps.setBounds(r.withTrimmedRight(10).withHeight(juce::jmin(r.getHeight(), 70)));
+    lamps.setBounds(r.withTrimmedRight(10).withHeight(juce::jmin(r.getHeight(), 140)));
 
     dialsCaption.setBounds(dials.removeFromTop(16));
-    const int rowH = juce::jmax(10, juce::jmin(18, dials.getHeight() / 4));
+    const int rowH = juce::jmax(10, juce::jmin(32, dials.getHeight() / 4));
     BarMeter* meters[4] = {&envMeter, &aMeter, &eMeter, &oMeter};
     juce::Label* labels[4] = {&envL, &aL, &eL, &oL};
     for (int i = 0; i < 4; ++i) {
@@ -684,6 +685,7 @@ ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Expression to CC")
     ccA = &f.number(pid::ccA, "CC");
     ccE = &f.number(pid::ccE, "CC");
     ccO = &f.number(pid::ccO, "CC");
+    for (auto* c : {envCC, ccA, ccE, ccO}) c->slider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 40, 18);
 
     attack = &f.knob(pid::envAttack, "Attack");
     release = &f.knob(pid::envRelease, "Release");

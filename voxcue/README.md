@@ -45,3 +45,23 @@ publishing the complete corresponding source under AGPLv3; a **closed-source or 
 appropriate JUCE licence** (check the current JUCE licence terms and revenue limits). VST3 is a trademark of
 Steinberg Media Technologies GmbH; the VST3 SDK bundled with JUCE carries Steinberg's own licence terms
 (check the version JUCE ships).
+
+## Plugin features (beyond the core engine)
+
+- **Capture tab** (`plugin/Source/MidiCapture.*`, `CaptureView.*`): built-in MIDI capture with a 20-take clip
+  history, clean-up (ghost/passing notes, fragment merge, double-hit removal), optional 1/16 quantise, key
+  suggestion and transpose-to-key, `.mid` export (type 1, 960 PPQ) by drag-and-drop or *Save*.
+- **Profiles** (`plugin/Source/Profiles.*`): named full-state profiles in `<user app data>/VoxCue/Profiles/*.voxprofile`,
+  with three factory profiles.
+- **Preview synth** (`plugin/Source/PreviewSynth.*`): 8-voice audition synth with simple synthesised drums
+  (*Settings → Audio output → Preview synth*).
+- **Latency reporting** is off by default (*Settings → Report latency to host*), so FL Studio does not
+  delay-compensate the whole project.
+
+Headless tests for this plugin-side logic are built with the plugin (`VoxCuePluginTests`, option
+`VOX_BUILD_PLUGIN_TESTS`, on by default):
+
+```bash
+cmake --build build --target VoxCuePluginTests
+./build/plugin/VoxCuePluginTests_artefacts/Release/VoxCuePluginTests
+```
