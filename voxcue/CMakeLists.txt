@@ -26,7 +26,7 @@ endif()
 
 if(VOX_BUILD_TESTS)
   enable_testing()
-  foreach(t pitch triggers expression calibration engine)
+  foreach(t pitch triggers expression calibration engine realism)
     add_executable(test_${t} tests/test_${t}.cpp)
     target_link_libraries(test_${t} PRIVATE voxcore)
     target_include_directories(test_${t} PRIVATE tests)
