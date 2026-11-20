@@ -35,6 +35,12 @@ juce::StringArray scaleChoices() {
     return a;
 }
 
+juce::StringArray voicingChoices() {
+    juce::StringArray a;
+    for (int i = 0; i < int(vox::Voicing::Count); ++i) a.add(vox::voicingName(vox::Voicing(i)));
+    return a;
+}
+
 juce::StringArray qualityChoices() {
     juce::StringArray a;
     for (int i = 0; i < int(vox::ChordQuality::Count); ++i) a.add(vox::chordQualityName(vox::ChordQuality(i)));
@@ -100,7 +106,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
         boolParam(pid::noteDynVel, "Note Dynamic Velocity", ns.dynamicVelocity),
         intParam(pid::noteFixedVel, "Note Fixed Velocity", 1, 127, ns.fixedVelocity),
         boolParam(pid::chordsOn, "Chords On", ns.chordsOn),
-        choiceParam(pid::voicing, "Chord Voicing", {"Close", "Open", "Spread"}, int(ns.chords.voicing)),
+        choiceParam(pid::voicing, "Chord Voicing", voicingChoices(), int(ns.chords.voicing)),
         intParam(pid::inversion, "Chord Inversion", 0, 3, ns.chords.inversion),
         boolParam(pid::rootBass, "Chord Root Bass", ns.chords.includeRootBass));
     static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};

@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "CaptureView.h"
 
 #include <cmath>
 
@@ -735,23 +736,63 @@ void ExpressionPanel::refresh() {
 }
 
 //==============================================================================
+// Assign panel
+AssignPanel::AssignPanel(VoxCueProcessor& p) : Panel("Assign"), proc(p), f(p.apvts, *this), expression(p) {
+    styleLabel(midiCaption, "MIDI CHANNELS", juce::Justification::centredLeft);
+    styleLabel(bendCaption, "PITCH BEND", juce::Justification::centredLeft);
+    styleLabel(hint, "Set the instrument's bend range to the same value.", juce::Justification::topLeft);
+    hint.setMinimumHorizontalScale(1.0f);
+    for (auto* l : {&midiCaption, &bendCaption, &hint}) addAndMakeVisible(*l);
+    noteCh = &f.number(pid::noteChannel, "Notes + chords");
+    trigCh = &f.number(pid::trigChannel, "Triggers");
+    exprCh = &f.number(pid::exprChannel, "Expression CCs");
+    bendMode = &f.combo(pid::bendMode, "Mode (Exact / Assisted)");
+    bendRange = &f.number(pid::bendRange, "Bend range (semitones)");
+    addAndMakeVisible(expression);
+}
+
+void AssignPanel::resized() {
+    auto r = content();
+    auto left = r.removeFromLeft(juce::jmin(220, r.getWidth() / 4));
+    midiCaption.setBounds(left.removeFromTop(20));
+    for (auto* c : {noteCh, trigCh, exprCh}) c->setBounds(left.removeFromTop(46).withTrimmedRight(30));
+    left.removeFromTop(10);
+    bendCaption.setBounds(left.removeFromTop(20));
+    bendMode->setBounds(left.removeFromTop(44).withTrimmedRight(10));
+    bendRange->setBounds(left.removeFromTop(46).withTrimmedRight(30));
+    hint.setBounds(left.removeFromTop(40).withTrimmedRight(10));
+    r.removeFromLeft(8);
+    expression.setBounds(r);
+}
+
+void AssignPanel::refresh() {
+    bendRange->slider.setEnabled(proc.apvts.getRawParameterValue(pid::bendMode)->load() > 0.5f);
+    expression.refresh();
+}
+
+//==============================================================================
 // Settings panel
 SettingsPanel::SettingsPanel(VoxCueProcessor& p) : Panel("Settings"), proc(p), f(p.apvts, *this) {
-    styleLabel(midiCaption, "MIDI CHANNELS", juce::Justification::centredLeft);
+    styleLabel(audioCaption, "AUDIO", juce::Justification::centredLeft);
     styleLabel(pitchCaption, "PITCH DETECTION", juce::Justification::centredLeft);
     styleLabel(trigCaption, "TRIGGER DETECTION", juce::Justification::centredLeft);
-    styleLabel(latency, "", juce::Justification::centredLeft);
-    for (auto* l : {&midiCaption, &pitchCaption, &trigCaption, &latency}) addAndMakeVisible(*l);
+    styleLabel(latency, "", juce::Justification::topLeft);
+    latency.setMinimumHorizontalScale(1.0f);
+    for (auto* l : {&audioCaption, &pitchCaption, &trigCaption, &latency}) addAndMakeVisible(*l);
 
-    noteCh = &f.number(pid::noteChannel, "Notes");
-    trigCh = &f.number(pid::trigChannel, "Triggers");
-    exprCh = &f.number(pid::exprChannel, "Expression");
     monitor = &f.combo(pid::monitor, "Audio output");
+    previewLevel = &f.hslider(pid::previewLevel, "Preview synth level");
+    gain = &f.hslider(pid::inputGain, "Input gain");
+    reportLatency = &f.toggle(pid::reportLatency, "Report latency to host");
+    reportLatency->setTooltip("Off (recommended for live playing): the host does not delay-compensate VoxCue. "
+                              "On: the host shifts the whole project by the analysis delay.");
+    for (auto* l : {previewLevel, gain}) l->label.setJustificationType(juce::Justification::centredLeft);
 
     noteGate = &f.knob(pid::noteGate, "Gate");
     minConf = &f.knob(pid::minConfidence, "Confidence");
     minNote = &f.knob(pid::minNoteMs, "Min note");
-    hyst = &f.knob(pid::hysteresis, "Hysteresis");
+    hyst = &f.knob(pid::hysteresis, "Stickiness");
+    hyst->slider.setTooltip("Hysteresis: how far the voice must move before the note changes");
     noteDynVel = &f.toggle(pid::noteDynVel, "Dynamic velocity");
     noteVel = &f.number(pid::noteFixedVel, "Fixed velocity");
 
@@ -761,18 +802,21 @@ SettingsPanel::SettingsPanel(VoxCueProcessor& p) : Panel("Settings"), proc(p), f
 
 void SettingsPanel::resized() {
     auto r = content();
-    auto left = r.removeFromLeft(220);
-    midiCaption.setBounds(left.removeFromTop(20));
-    for (auto* c : {noteCh, trigCh, exprCh}) c->setBounds(left.removeFromTop(46).withTrimmedRight(30));
-    left.removeFromTop(8);
-    monitor->setBounds(left.removeFromTop(44).withTrimmedRight(30));
-    left.removeFromTop(10);
-    latency.setBounds(left.removeFromTop(40));
+    auto left = r.removeFromLeft(juce::jmin(260, r.getWidth() / 3));
+    audioCaption.setBounds(left.removeFromTop(20));
+    monitor->setBounds(left.removeFromTop(44).withTrimmedRight(20));
+    left.removeFromTop(4);
+    previewLevel->setBounds(left.removeFromTop(42).withTrimmedRight(10));
+    gain->setBounds(left.removeFromTop(42).withTrimmedRight(10));
+    left.removeFromTop(6);
+    reportLatency->setBounds(left.removeFromTop(24));
+    latency.setBounds(left.removeFromTop(juce::jmin(left.getHeight(), 72)).withTrimmedRight(10));
 
-    r.removeFromLeft(10);
+    r.removeFromLeft(14);
     pitchCaption.setBounds(r.removeFromTop(20));
     auto row = r.removeFromTop(96);
-    for (auto* k : {noteGate, minConf, minNote, hyst}) k->setBounds(row.removeFromLeft(90).reduced(4));
+    const int kw = juce::jmin(90, row.getWidth() / 6);
+    for (auto* k : {noteGate, minConf, minNote, hyst}) k->setBounds(row.removeFromLeft(kw).reduced(4));
     auto velCol = row.removeFromLeft(160).reduced(6, 4);
     noteDynVel->setBounds(velCol.removeFromTop(26));
     noteVel->setBounds(velCol.removeFromTop(44));
@@ -780,21 +824,184 @@ void SettingsPanel::resized() {
     r.removeFromTop(12);
     trigCaption.setBounds(r.removeFromTop(20));
     auto row2 = r.removeFromTop(96);
-    for (auto* k : {trigSens, trigGate}) k->setBounds(row2.removeFromLeft(90).reduced(4));
+    for (auto* k : {trigSens, trigGate}) k->setBounds(row2.removeFromLeft(kw).reduced(4));
 }
 
 void SettingsPanel::refresh() {
     const int lat = proc.ui.latency.load();
+    const int rep = proc.ui.reportedLatency.load();
     const double sr = proc.ui.sampleRate.load();
-    latency.setText("Latency: " + juce::String(lat) + " samples (" + juce::String(1000.0 * lat / sr, 1) + " ms @ "
-                        + juce::String(sr / 1000.0, 1) + " kHz)",
+    latency.setText("Analysis delay: " + juce::String(lat) + " samples (" + juce::String(1000.0 * lat / sr, 1)
+                        + " ms @ " + juce::String(sr / 1000.0, 1) + " kHz).\nReported to host: "
+                        + (rep > 0 ? juce::String(rep) + " samples" : juce::String("none (live mode)")) + ".",
                     juce::dontSendNotification);
     noteVel->slider.setEnabled(proc.apvts.getRawParameterValue(pid::noteDynVel)->load() < 0.5f);
+    previewLevel->slider.setEnabled(juce::roundToInt(proc.apvts.getRawParameterValue(pid::monitor)->load()) == 2);
+}
+
+//==============================================================================
+// Profile bar
+ProfileBar::ProfileBar(VoxCueProcessor& p) : proc(p) {
+    combo.setTextWhenNothingSelected("(no profile)");
+    combo.setTooltip("Profiles store everything: key, chords, trained triggers, MIDI mapping, capture settings");
+    combo.onChange = [this] { choose(); };
+    saveBtn.setTooltip("Save the current settings into this profile");
+    saveBtn.onClick = [this] { save(); };
+    menuBtn.setTooltip("Save as, duplicate, rename, delete...");
+    menuBtn.onClick = [this] { showMenu(); };
+    for (auto* c : std::initializer_list<juce::Component*>{&combo, &saveBtn, &menuBtn}) addAndMakeVisible(c);
+    refreshList();
+}
+
+void ProfileBar::resized() {
+    auto r = getLocalBounds();
+    menuBtn.setBounds(r.removeFromRight(32).reduced(2));
+    saveBtn.setBounds(r.removeFromRight(54).reduced(2));
+    combo.setBounds(r.reduced(2));
+}
+
+void ProfileBar::refreshList() {
+    const auto names = proc.getProfiles().list();
+    combo.clear(juce::dontSendNotification);
+    combo.addItemList(names, 1);
+    shownName = proc.getProfileName();
+    const int idx = names.indexOf(shownName);
+    if (idx >= 0) combo.setSelectedId(idx + 1, juce::dontSendNotification);
+    else combo.setText(shownName, juce::dontSendNotification);
+}
+
+void ProfileBar::refresh() {
+    if (proc.getProfileName() != shownName) refreshList();
+    if (savedFlash > 0 && --savedFlash == 0) saveBtn.setButtonText("Save");
+}
+
+void ProfileBar::choose() {
+    const int idx = combo.getSelectedItemIndex();
+    if (idx < 0) return;
+    const auto name = combo.getItemText(idx);
+    juce::String err;
+    if (!proc.loadProfile(name, &err)) showError(err);
+    refreshList();
+}
+
+void ProfileBar::save() {
+    const auto cur = proc.getProfileName();
+    if (cur.isEmpty() || !proc.getProfiles().exists(cur)) {
+        promptName("Save profile", proc.getProfiles().uniqueName(cur.isEmpty() ? juce::String("My Profile") : cur),
+                   [this](const juce::String& n) { saveAs(n); });
+        return;
+    }
+    saveAs(cur);
+}
+
+void ProfileBar::saveAs(const juce::String& name) {
+    juce::String err;
+    if (!proc.saveProfile(name, &err)) {
+        showError(err);
+        return;
+    }
+    refreshList();
+    saveBtn.setButtonText("Saved");
+    savedFlash = 30;
+}
+
+void ProfileBar::showMenu() {
+    const auto cur = proc.getProfileName();
+    const bool exists = cur.isNotEmpty() && proc.getProfiles().exists(cur);
+    juce::PopupMenu m;
+    m.addItem(1, "Save as...");
+    m.addItem(2, "Duplicate", exists);
+    m.addItem(3, "Rename...", exists);
+    m.addItem(4, "Delete", exists);
+    m.addSeparator();
+    m.addItem(5, "Show profiles folder");
+    m.addItem(6, "Restore factory profiles");
+    m.addItem(7, "Refresh list");
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&menuBtn), [safe = safeThis](int result) {
+        if (safe != nullptr) safe->menuResult(result);
+    });
+}
+
+void ProfileBar::menuResult(int result) {
+    auto& pm = proc.getProfiles();
+    const auto cur = proc.getProfileName();
+    switch (result) {
+        case 1:
+            promptName("Save profile as", pm.uniqueName(cur.isEmpty() ? juce::String("My Profile") : cur),
+                       [this](const juce::String& n) {
+                           if (proc.getProfiles().exists(n) && n != proc.getProfileName()) {
+                               auto opts = juce::MessageBoxOptions::makeOptionsOkCancel(
+                                   juce::MessageBoxIconType::QuestionIcon, "Overwrite profile",
+                                   "A profile called \"" + n + "\" already exists. Replace it?", "Replace", "Cancel",
+                                   this);
+                               juce::AlertWindow::showAsync(opts, [safe = safeThis, n](int r) {
+                                   if (r == 1 && safe != nullptr) safe->saveAs(n);
+                               });
+                           } else {
+                               saveAs(n);
+                           }
+                       });
+            break;
+        case 2: saveAs(pm.uniqueName(cur + " copy")); break;   // edit a copy, the original stays untouched
+        case 3:
+            promptName("Rename profile", cur, [this, cur](const juce::String& n) {
+                juce::String err;
+                if (!proc.getProfiles().rename(cur, n, &err)) return showError(err);
+                proc.setProfileName(ProfileManager::sanitise(n));
+                refreshList();
+            });
+            break;
+        case 4: {
+            auto opts = juce::MessageBoxOptions::makeOptionsOkCancel(juce::MessageBoxIconType::WarningIcon,
+                                                                     "Delete profile",
+                                                                     "Delete \"" + cur + "\"? This cannot be undone.",
+                                                                     "Delete", "Cancel", this);
+            juce::AlertWindow::showAsync(opts, [safe = safeThis, cur](int r) {
+                if (r != 1 || safe == nullptr) return;
+                safe->proc.getProfiles().remove(cur);
+                safe->proc.setProfileName({});
+                safe->refreshList();
+            });
+            break;
+        }
+        case 5:
+            pm.directory().createDirectory();
+            pm.directory().revealToUser();
+            break;
+        case 6:
+            proc.ensureFactoryProfiles(true);
+            refreshList();
+            break;
+        case 7: refreshList(); break;
+        default: break;
+    }
+}
+
+void ProfileBar::promptName(const juce::String& title, const juce::String& initial,
+                            std::function<void(const juce::String&)> onOk) {
+    auto* w = new juce::AlertWindow(title, "Profile name:", juce::MessageBoxIconType::NoIcon, this);
+    w->addTextEditor("name", initial);
+    w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    w->enterModalState(true, juce::ModalCallbackFunction::create([safe = safeThis, w, onOk](int r) {
+                           if (r != 1 || safe == nullptr) return;
+                           const auto name = ProfileManager::sanitise(w->getTextEditorContents("name"));
+                           if (name.isEmpty()) return safe->showError("Please enter a profile name.");
+                           onOk(name);
+                       }),
+                       true);
+}
+
+void ProfileBar::showError(const juce::String& message) {
+    juce::AlertWindow::showAsync(juce::MessageBoxOptions::makeOptionsOk(juce::MessageBoxIconType::WarningIcon,
+                                                                         "VoxCue profiles", message, "OK", this),
+                                 nullptr);
 }
 
 //==============================================================================
 // Editor
-VoxCueEditor::VoxCueEditor(VoxCueProcessor& p) : AudioProcessorEditor(p), proc(p), f(p.apvts, *this) {
+VoxCueEditor::VoxCueEditor(VoxCueProcessor& p)
+    : AudioProcessorEditor(p), proc(p), f(p.apvts, *this), profileBar(p) {
     setLookAndFeel(&lnf);
 
     title.setText("VoxCue", juce::dontSendNotification);
@@ -805,28 +1012,32 @@ VoxCueEditor::VoxCueEditor(VoxCueProcessor& p) : AudioProcessorEditor(p), proc(p
     pitchBtn = &f.modeButton(pid::pitchOn, "PITCH");
     trigBtn = &f.modeButton(pid::triggersOn, "TRIGGERS");
     exprBtn = &f.modeButton(pid::expressionOn, "EXPRESSION");
-    gain = &f.hslider(pid::inputGain, "Input gain");
-    gain->label.setJustificationType(juce::Justification::centredRight);
+
+    proc.ensureFactoryProfiles();   // first run: write the factory profiles
+    profileBar.refreshList();
+    addAndMakeVisible(profileBar);
 
     addAndMakeVisible(inputMeter);
+    inputMeter.setTooltip("Input level (adjust on the Play tab)");
     styleLabel(levelLabel, "", juce::Justification::centredLeft);
     addAndMakeVisible(levelLabel);
-    liveNote.setFont(juce::Font(juce::FontOptions(18.0f, juce::Font::bold)));
-    liveNote.setJustificationType(juce::Justification::centred);
-    addAndMakeVisible(liveNote);
 
     panic.setTooltip("Send All Notes Off on every VoxCue channel");
     panic.onClick = [this] { proc.requestPanic(); };
     addAndMakeVisible(panic);
 
-    pitchPanel = new PitchPanel(proc);
+    playPanel = new PlayPanel(proc);
     triggersPanel = new TriggersPanel(proc);
-    expressionPanel = new ExpressionPanel(proc);
+    chordsPanel = new ChordsPanel(proc);
+    assignPanel = new AssignPanel(proc);
+    capturePanel = new CapturePanel(proc);
     settingsPanel = new SettingsPanel(proc);
     const auto tabBg = colours::background;
-    tabs.addTab("Pitch", tabBg, pitchPanel, true);
-    tabs.addTab("Triggers", tabBg, triggersPanel, true);
-    tabs.addTab("Expression", tabBg, expressionPanel, true);
+    tabs.addTab("Play", tabBg, playPanel, true);
+    tabs.addTab("Train", tabBg, triggersPanel, true);
+    tabs.addTab("Chords", tabBg, chordsPanel, true);
+    tabs.addTab("Assign", tabBg, assignPanel, true);
+    tabs.addTab("Capture", tabBg, capturePanel, true);
     tabs.addTab("Settings", tabBg, settingsPanel, true);
     tabs.setTabBarDepth(30);
     tabs.setOutline(0);
@@ -852,20 +1063,17 @@ void VoxCueEditor::paint(juce::Graphics& g) {
 void VoxCueEditor::resized() {
     auto r = getLocalBounds();
     auto header = r.removeFromTop(52).reduced(10, 8);
-    title.setBounds(header.removeFromLeft(100));
-    for (auto* b : {pitchBtn, trigBtn, exprBtn}) {
-        b->setBounds(header.removeFromLeft(100).reduced(3, 2));
-    }
-    panic.setBounds(header.removeFromRight(64).reduced(2));
-    header.removeFromRight(6);
-    liveNote.setBounds(header.removeFromRight(56));
-    auto meterArea = header.removeFromRight(juce::jmin(200, header.getWidth() / 3));
-    levelLabel.setBounds(meterArea.removeFromBottom(12));
-    inputMeter.setBounds(meterArea.reduced(0, 4));
+    title.setBounds(header.removeFromLeft(92));
+    const int bw = juce::jmin(100, header.getWidth() / 9);
+    for (auto* b : {pitchBtn, trigBtn, exprBtn}) b->setBounds(header.removeFromLeft(bw).reduced(3, 2));
+    header.removeFromLeft(10);
+    panic.setBounds(header.removeFromRight(60).reduced(2));
     header.removeFromRight(8);
-    auto g = header.removeFromRight(juce::jmin(260, header.getWidth()));
-    gain->label.setBounds(g.removeFromLeft(70));
-    gain->slider.setBounds(g);
+    const int profW = juce::jlimit(200, 380, header.getWidth() - 110);
+    profileBar.setBounds(header.removeFromLeft(profW).withSizeKeepingCentre(profW, 32));
+    header.removeFromLeft(12);
+    levelLabel.setBounds(header.removeFromBottom(12));
+    inputMeter.setBounds(header.reduced(0, 4));
 
     tabs.setBounds(r.reduced(6));
 }
@@ -875,16 +1083,16 @@ void VoxCueEditor::timerCallback() {
     inputMeter.setValue(juce::jmap(juce::jlimit(-60.0f, 0.0f, db), -60.0f, 0.0f, 0.0f, 1.0f));
     levelLabel.setText(db <= -119.0f ? juce::String("-inf dB") : juce::String(db, 1) + " dB",
                        juce::dontSendNotification);
-    const int n = proc.ui.note.load();
-    liveNote.setText(n >= 0 ? midiNoteName(n) : juce::String("-"), juce::dontSendNotification);
-    liveNote.setColour(juce::Label::textColourId, n >= 0 ? colours::accent : colours::dim);
+    profileBar.refresh();
 
-    // Refresh only what's visible (all panels are cheap, but avoid needless repaints).
+    // Refresh only what's visible.
     switch (tabs.getCurrentTabIndex()) {
-        case 0: pitchPanel->refresh(); break;
+        case 0: playPanel->refresh(); break;
         case 1: triggersPanel->refresh(); break;
-        case 2: expressionPanel->refresh(); break;
-        case 3: settingsPanel->refresh(); break;
+        case 2: chordsPanel->refresh(); break;
+        case 3: assignPanel->refresh(); break;
+        case 4: capturePanel->refresh(); break;
+        case 5: settingsPanel->refresh(); break;
         default: break;
     }
 }
