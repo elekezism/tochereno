@@ -36,7 +36,7 @@ public:
 };
 
 // Simple 0..1 bar meter (vertical or horizontal) with optional peak-hold tick.
-class BarMeter final : public juce::Component {
+class BarMeter final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit BarMeter(juce::Colour c, bool vertical = true) : colour(c), isVertical(vertical) {}
     void setValue(float v);

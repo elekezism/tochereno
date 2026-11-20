@@ -133,12 +133,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
     auto exprGroup = std::make_unique<juce::AudioProcessorParameterGroup>("expression", "Expression", "|");
     exprGroup->addChild(
         intParam(pid::exprChannel, "Expression Channel", 1, 16, es.channel),
-        boolParam(pid::envOn, "Envelope On", es.envOn),
-        intParam(pid::envCC, "Envelope CC", 0, 127, es.envCC),
-        boolParam(pid::vowelOn, "Vowels On", es.vowelOn),
-        intParam(pid::ccA, "Vowel A CC", 0, 127, es.ccA),
-        intParam(pid::ccE, "Vowel E CC", 0, 127, es.ccE),
-        intParam(pid::ccO, "Vowel O CC", 0, 127, es.ccO),
+        boolParam(pid::envOn, "Envelope On", es.env.on),
+        intParam(pid::envCC, "Envelope CC", 0, 127, es.env.cc),
+        boolParam(pid::vowelOn, "Vowels On", es.a.on),
+        intParam(pid::ccA, "Vowel A CC", 0, 127, es.a.cc),
+        intParam(pid::ccE, "Vowel E CC", 0, 127, es.e.cc),
+        intParam(pid::ccO, "Vowel O CC", 0, 127, es.o.cc),
         floatParam(pid::envAttack, "Envelope Attack", 0.1f, 200.0f, es.envAttackMs, "ms", 0.1f, 10.0f),
         floatParam(pid::envRelease, "Envelope Release", 1.0f, 2000.0f, es.envReleaseMs, "ms", 1.0f, 150.0f),
         floatParam(pid::exprFloor, "Level Floor", -90.0f, -10.0f, es.floorDb, "dB", 0.5f),
@@ -258,12 +258,13 @@ void VoxCueProcessor::applyParameters() {
 
     auto& e = engine.expression.settings;
     e.channel = juce::jlimit(1, 16, pExprCh.i());
-    e.envOn = pEnvOn.on();
-    e.envCC = juce::jlimit(0, 127, pEnvCC.i());
-    e.vowelOn = pVowelOn.on();
-    e.ccA = juce::jlimit(0, 127, pCcA.i());
-    e.ccE = juce::jlimit(0, 127, pCcE.i());
-    e.ccO = juce::jlimit(0, 127, pCcO.i());
+    e.env.on = pEnvOn.on();
+    e.env.cc = juce::jlimit(0, 127, pEnvCC.i());
+    const bool vowels = pVowelOn.on();   // one switch for the three vowel dials (separate switches: next round)
+    e.a.on = e.e.on = e.o.on = vowels;
+    e.a.cc = juce::jlimit(0, 127, pCcA.i());
+    e.e.cc = juce::jlimit(0, 127, pCcE.i());
+    e.o.cc = juce::jlimit(0, 127, pCcO.i());
     e.envAttackMs = pEnvAttack.get();
     e.envReleaseMs = pEnvRelease.get();
     e.floorDb = pFloor.get();

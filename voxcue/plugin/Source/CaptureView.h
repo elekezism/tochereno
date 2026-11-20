@@ -32,7 +32,7 @@ public:
     int takeId() const { return id; }
 
     // Grip that starts an external file drag of the exported take.
-    class DragHandle final : public juce::Component {
+    class DragHandle final : public juce::Component, public juce::SettableTooltipClient {
     public:
         explicit DragHandle(TakeRow& r) : row(r) { setMouseCursor(juce::MouseCursor::DraggingHandCursor); }
         void paint(juce::Graphics&) override;
