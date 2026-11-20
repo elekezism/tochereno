@@ -109,14 +109,23 @@ bool ProfileManager::rename(const juce::String& from, const juce::String& to, ju
 
 int ProfileManager::installFactoryProfiles(const std::function<std::vector<Factory>()>& make, bool force) {
     const auto marker = dir.getChildFile(kFactoryMarker);
-    if (!force && marker.existsAsFile()) return 0;
-    int written = 0;
+    // Marker contents: "...\nversion=N". The round-3 marker had no version line: it means set 1.
+    int installed = 0;
+    if (marker.existsAsFile()) {
+        installed = 1;
+        for (const auto& line : juce::StringArray::fromLines(marker.loadFileAsString()))
+            if (line.trim().startsWith("version=")) installed = juce::jmax(1, line.trim().substring(8).getIntValue());
+    }
+    int written = 0, newest = installed;
     for (auto& f : make()) {
+        newest = juce::jmax(newest, f.version);
         if (f.state == nullptr) continue;
-        if (!force && exists(f.name)) continue;
+        if (!force && (f.version <= installed || exists(f.name))) continue;
         if (save(f.name, *f.state)) ++written;
     }
-    if (dir.isDirectory()) marker.replaceWithText("VoxCue factory profiles installed. Delete this file to reinstall them.\n");
+    if (dir.isDirectory() && (force || newest != installed || !marker.existsAsFile()))
+        marker.replaceWithText("VoxCue factory profiles installed. Delete this file to reinstall them.\nversion="
+                               + juce::String(newest) + "\n");
     return written;
 }
 

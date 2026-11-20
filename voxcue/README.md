@@ -52,11 +52,18 @@ Steinberg Media Technologies GmbH; the VST3 SDK bundled with JUCE carries Steinb
   history, clean-up (ghost/passing notes, fragment merge, double-hit removal), optional 1/16 quantise, key
   suggestion and transpose-to-key, `.mid` export (type 1, 960 PPQ) by drag-and-drop or *Save*.
 - **Profiles** (`plugin/Source/Profiles.*`): named full-state profiles in `<user app data>/VoxCue/Profiles/*.voxprofile`,
-  with three factory profiles.
+  with four factory profiles (new factory profiles in later versions are added once, deleted ones stay deleted).
 - **Preview synth** (`plugin/Source/PreviewSynth.*`): 8-voice audition synth with simple synthesised drums
   (*Settings → Audio output → Preview synth*).
 - **Latency reporting** is off by default (*Settings → Report latency to host*), so FL Studio does not
-  delay-compensate the whole project.
+  delay-compensate the whole project. When it is on, the reported delay follows the *Voice range*.
+- **Voice range** (Play tab): Full, Bass, Baritone, Tenor, Alto, Soprano or Instrument; higher ranges answer
+  sooner (13–33 ms analysis window at 48 kHz, 50 ms for Instrument).
+- **Calibration wizard**: measures noise, voice level and the dynamic range of soft/loud mouth sounds, then
+  suggests gain, gates, trigger sensitivity and the dial level range.
+- **Learn tab** (`plugin/Source/LearnContent.*`): eight short built-in text guides (FL Studio routing,
+  calibration, melodies, chords, triggers, control dials and FL "Link to controller", capture, latency).
+- **Auto key** is on for new instances; projects saved by earlier versions keep their manual key.
 
 Headless tests for this plugin-side logic are built with the plugin (`VoxCuePluginTests`, option
 `VOX_BUILD_PLUGIN_TESTS`, on by default):
@@ -65,3 +72,21 @@ Headless tests for this plugin-side logic are built with the plugin (`VoxCuePlug
 cmake --build build --target VoxCuePluginTests
 ./build/plugin/VoxCuePluginTests_artefacts/Release/VoxCuePluginTests
 ```
+
+## Known limitations / next steps
+
+- **Needs real-world testing.** All quality figures come from synthetic and simulated-room test signals
+  (`tests/test_realism.cpp`) and headless plugin tests. VoxCue has not yet been tried by real singers and
+  beatboxers inside FL Studio on Windows; defaults (stickiness, gates, ignore-sung timing) may need retuning.
+- **Latency** is 13–33 ms of pitch analysis (by voice range) plus the audio buffer, above the 10–12 ms quoted
+  for Dubler. Triggers take 8–25 ms (default 12).
+- **Reverberant rooms and condenser mics** still cost pitch accuracy (F1@50 about 0.64 against 0.82 with a
+  close dynamic mic in the realism test); loud breathing can produce false notes.
+- **Ignore sung notes** also drops a normal-level drum hit within about 300 ms after a held sung note
+  (hard hits pass); switch it off for beatbox-only takes.
+- **Learn guides are text only**; there is no first-run checklist yet.
+- **Captured takes live in memory** for the session only; drag or save the ones you want.
+- **Unsigned builds**: Windows SmartScreen / macOS Gatekeeper may warn.
+- **Licensing**: the plugin links JUCE (AGPLv3 or commercial JUCE licence, see above); a closed-source release
+  needs a commercial JUCE licence.
+- Feature-by-feature status against Dubler 2 and the prioritised gap list: [`docs/parity-matrix.md`](docs/parity-matrix.md).

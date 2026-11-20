@@ -49,6 +49,7 @@ juce_add_plugin(VoxCue
   COPY_PLUGIN_AFTER_BUILD   FALSE)
 
 set(VOX_PLUGIN_LOGIC_SOURCES
+  Source/LearnContent.cpp
   Source/MidiCapture.cpp
   Source/PluginLogic.cpp
   Source/Profiles.cpp

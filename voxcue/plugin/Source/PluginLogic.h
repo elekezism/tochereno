@@ -9,6 +9,7 @@
 #include "MidiCapture.h"
 #include "vox/Calibration.h"
 #include "vox/Chords.h"
+#include "vox/PitchTracker.h"
 #include "vox/Scales.h"
 
 namespace voxcue::logic {
@@ -75,17 +76,38 @@ struct CalibrationParams {
     float trigGateDb = -45.0f;
     float exprFloorDb = -60.0f;
     float exprCeilDb = -6.0f;
+    // Round 5: trigger sensitivity from the measured dynamic range. Only applied when the voice step found
+    // enough separate events (CalibrationResult::eventCount >= kMinCalibrationEvents); otherwise the user's
+    // current sensitivity is kept.
+    bool setTrigSensitivity = false;
+    float trigSensitivity = 0.5f;
 };
+inline constexpr int kMinCalibrationEvents = 4;
 CalibrationParams calibrationParams(const vox::CalibrationResult& r);
 
 //==============================================================================
 // State migration: updates an APVTS state saved by an older VoxCue (<VoxCue><PARAM id= value=/>...) in place.
 //  - vowelOn (round 1-2: one switch for A/E/O) -> aOn/eOn/oOn, when those are missing;
 //  - no stickiness parameter but hand-tuned hysteresis/minNoteMs -> pitchAdvanced on (keeps the old feel);
-//  - no chordPreset parameter but degrees that are not all Auto -> chordPreset = Custom.
+//  - no chordPreset parameter but degrees that are not all Auto -> chordPreset = Custom;
+//  - no autoKey parameter -> autoKey = off (round 5 made Auto key the default for NEW instances only, so an old
+//    project keeps its manual key).
 // Returns the number of PARAM entries added.
 int migrateLegacyState(juce::XmlElement& state);
 // Value of a PARAM entry, or `fallback` when it is missing.
 float stateParam(const juce::XmlElement& state, const juce::String& id, float fallback);
+
+//==============================================================================
+// Voice range (F51 / F47). range = int(vox::VoiceRange), clamped.
+vox::VoiceRange voiceRangeFromParam(int range);
+// Pitch analysis window of a range in ms at a sample rate (what the Play tab shows).
+double voiceRangeLatencyMs(int range, double sampleRate);
+// "Tenor (98-520 Hz)" style label for menus / tooltips.
+juce::String voiceRangeDescription(int range);
+// Stickiness to set after the voice range changed from oldRange to newRange, or a negative value for "leave it".
+// Stickiness is only changed while it still sits at the old range's default (vox::Engine::defaultStickiness), i.e.
+// the user has not touched it: picking Instrument then sets the instrument default, and leaving Instrument
+// restores the voice default.
+float stickinessForRangeChange(int oldRange, int newRange, float currentStickiness);
 
 } // namespace voxcue::logic

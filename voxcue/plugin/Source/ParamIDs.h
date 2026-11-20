@@ -39,6 +39,9 @@ inline constexpr const char* hysteresis = "hysteresis";
 inline constexpr const char* stickiness = "stickiness";       // round 3: 0..1, drives hysteresis + min note
 inline constexpr const char* pitchAdvanced = "pitchAdvanced"; // round 3: use hysteresis/minNoteMs directly
 inline constexpr const char* onsetMs = "onsetMs";             // round 3
+inline constexpr const char* voiceRange = "voiceRange";       // round 5: vox::VoiceRange (Full .. Instrument)
+inline constexpr const char* glideDetect = "glideDetect";     // round 5: NoteSettings::glideDetect
+inline constexpr const char* scoopBias = "scoopBias";         // round 5: NoteSettings::scoopBiasCents (0..45)
 inline constexpr const char* noteDynVel = "noteDynVel";
 inline constexpr const char* noteFixedVel = "noteFixedVel";
 inline constexpr const char* chordsOn = "chordsOn";
@@ -62,6 +65,7 @@ inline constexpr const char* trigFixedVel = "trigFixedVel";
 inline constexpr const char* trigMinMatch = "trigMinMatch";
 inline constexpr const char* trigWindow = "trigWindow";       // round 3: analysis window (ms)
 inline constexpr const char* trigPerPass = "trigPerPass";     // round 3: examples per training pass
+inline constexpr const char* ignoreSung = "ignoreSung";       // round 5: TriggerSettings::ignoreSung
 inline juce::String slotNote(int i) { return "slot" + juce::String(i + 1) + "Note"; }
 inline juce::String slotOn(int i) { return "slot" + juce::String(i + 1) + "On"; }
 inline juce::String slotDynVel(int i) { return "slot" + juce::String(i + 1) + "DynVel"; }   // round 3

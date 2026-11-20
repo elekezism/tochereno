@@ -33,6 +33,10 @@ public:
     juce::Font getTextButtonFont(juce::TextButton&, int h) override {
         return juce::Font(juce::FontOptions(juce::jmin(13.0f, float(h) * 0.6f), juce::Font::bold));
     }
+    // Round 5: eight tabs must fit at 900 px. A fixed 14 px tab font with even padding, instead of the default
+    // 0.6 x depth font that made "Capture" / "Settings" tight.
+    juce::Font getTabButtonFont(juce::TabBarButton&, float height) override;
+    int getTabButtonBestWidth(juce::TabBarButton&, int tabDepth) override;
 };
 
 // Simple 0..1 bar meter (vertical or horizontal) with optional peak-hold tick.
@@ -160,6 +164,8 @@ private:
     juce::Label detectedKey, padsCaption, dialsCaption;
     ControlFactory::LabeledCombo *key, *scale;
     ControlFactory::Labeled *octave, *gain, *stickiness;
+    ControlFactory::LabeledCombo* voiceRange;
+    juce::Label rangeInfo;
     juce::ToggleButton *keyLock, *autoKey, *chordsOn;
     BarMeter envMeter{colours::accent, false}, aMeter{juce::Colour(0xffe86fff), false},
         eMeter{juce::Colour(0xff7aa7ff), false}, oMeter{juce::Colour(0xffffd166), false};
@@ -235,8 +241,8 @@ private:
     VoxCueProcessor& proc;
     ControlFactory f;
     ControlFactory::Labeled *minInterval, *noteLength, *minMatch, *fixedVel, *window, *perPass;
-    juce::ToggleButton* dynVel;
-    juce::Label hint, progress;
+    juce::ToggleButton *dynVel, *ignoreSung;
+    juce::Label hint, progress, sungCount;
     std::vector<std::unique_ptr<TriggerPad>> pads;
     int lastFireCount = 0;
 };
@@ -297,9 +303,9 @@ private:
     VoxCueProcessor& proc;
     ControlFactory f;
     juce::Label audioCaption, pitchCaption, trigCaption, latency, stickyInfo;
-    ControlFactory::Labeled *noteGate, *minConf, *minNote, *hyst, *onset, *noteVel;
+    ControlFactory::Labeled *noteGate, *minConf, *minNote, *hyst, *onset, *noteVel, *scoop;
     ControlFactory::Labeled *trigSens, *trigGate, *previewLevel, *gain;
-    juce::ToggleButton *noteDynVel, *reportLatency, *advanced, *latComp;
+    juce::ToggleButton *noteDynVel, *reportLatency, *advanced, *latComp, *glide;
     ControlFactory::LabeledCombo* monitor;
 };
 
@@ -352,6 +358,20 @@ private:
 
 class CapturePanel;
 
+// Learn tab (F50): short step-by-step text guides (LearnContent.cpp). No videos or external assets.
+class LearnPanel final : public Panel {
+public:
+    LearnPanel();
+    void resized() override;
+    void select(int index);
+    int selected() const { return current; }
+private:
+    std::vector<std::unique_ptr<juce::TextButton>> items;
+    juce::Label heading;
+    juce::TextEditor text;
+    int current = -1;
+};
+
 //==============================================================================
 class VoxCueEditor final : public juce::AudioProcessorEditor, private juce::Timer {
 public:
@@ -362,6 +382,7 @@ public:
     // Used by the screenshot harness.
     juce::TabbedComponent& getTabs() { return tabs; }
     void openCalibration() { calibration.open(); }
+    LearnPanel& getLearn() { return *learnPanel; }
 private:
     void timerCallback() override;
 
@@ -383,6 +404,7 @@ private:
     AssignPanel* assignPanel;
     CapturePanel* capturePanel;
     SettingsPanel* settingsPanel;
+    LearnPanel* learnPanel;
     CalibrationOverlay calibration;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VoxCueEditor)

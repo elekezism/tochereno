@@ -9,10 +9,12 @@ output* to **Preview synth**, and sing. To get the MIDI into your project, open 
 drag the take into the Playlist or Piano roll (section 7). Routing to a real instrument (sections 5–6)
 is only needed for live playing through your own sounds.
 
-The plugin window has seven tabs: **Play** (note display, key, Stickiness, keyboard, pads and dials),
-**Key** (scale, custom notes, *Sing in notes*, auto key detect), **Train** (beatbox triggers),
-**Chords**, **Assign** (MIDI channels, pitch bend, control dials), **Capture** (recorded takes) and
-**Settings** (audio output, latency, detection). The header holds the PITCH / TRIGGERS / EXPRESSION
+The plugin window has eight tabs: **Play** (note display, key, Stickiness, voice range, keyboard, pads
+and dials), **Key** (scale, custom notes, *Sing in notes*, auto key detect), **Train** (beatbox
+triggers), **Chords**, **Assign** (MIDI channels, pitch bend, control dials), **Capture** (recorded
+takes), **Settings** (audio output, latency, detection) and **Learn** (short step-by-step guides inside
+the plugin: getting started in FL Studio, calibration, melodies, chords, triggers, control dials,
+capture, latency). The header holds the PITCH / TRIGGERS / EXPRESSION
 switches, the **profile** selector, the input meter (click it to calibrate), **Calibrate** and **Panic**.
 
 ## Why VoxCue is an effect, not an instrument
@@ -55,7 +57,10 @@ is silent by default. *Settings → Audio output* offers **Monitor input** (hear
 3. Buffer length: **128–256 samples** (about 3–6 ms at 44.1/48 kHz). If you hear crackles, go up
    one step.
 4. Sample rate 44.1 kHz or 48 kHz both work.
-5. VoxCue needs a short analysis window (about 33 ms; shown in *Settings*). By default it does
+5. VoxCue needs a short analysis window. With *Voice range* (Play tab) on **Full** it is about 33 ms;
+   picking your own range shortens it (at 48 kHz: Bass 31 ms, Baritone 25, Tenor 20, Alto 17,
+   Soprano 13; Instrument 50 ms because it reaches 40 Hz). The Play tab shows the value next to the
+   menu, *Settings* shows the total. By default it does
    **not** report that delay to FL Studio: reporting it would make FL delay-compensate the whole
    project, which makes live playing feel worse, and VoxCue already sends each MIDI event as early
    as it can. Turn on *Settings → Report latency to host* only if you route audio through VoxCue
@@ -81,12 +86,16 @@ Click **Calibrate** in the header, or click the **input meter**. The wizard has 
 measured on the raw mic signal (before VoxCue's *Input gain*):
 
 1. **Stay quiet** (2 s): VoxCue measures the room's noise floor.
-2. **Sing or speak normally** (4 s), at the volume and distance you perform with.
+2. **Sing a few notes and make a few soft and loud mouth sounds** (4 s), for example a quiet and a
+   hard kick, snare and hat, at the volume and distance you perform with.
 
 The result page shows the noise floor, your typical and loud voice level, the peak, how much of the
-step was voiced and any clipping, plus a message (for example *Input is clipping* or *Too noisy*).
-**Apply** sets *Input gain*, the pitch *Gate*, the trigger *Gate* and the control dials' level
-*Floor* / *Ceiling* to the suggested values. **Retry** runs it again; **Cancel** changes nothing.
+step was voiced, any clipping, and the **dynamic range** of the separate sounds it found (the spread
+between your soft and loud hits), plus a message (for example *Input is clipping* or *Too noisy*).
+**Apply** sets *Input gain*, the pitch *Gate*, the trigger *Gate*, the **trigger Sensitivity** and the
+control dials' level *Floor* / *Ceiling* to the suggested values. The sensitivity is only suggested
+when at least 4 separate sounds were found; otherwise the result says so and your current
+sensitivity is kept. **Retry** runs it again; **Cancel** changes nothing.
 Recalibrate whenever you change mic, interface gain or room. Dynamic mics close to the mouth work
 best; condensers pick up more room noise.
 
@@ -219,6 +228,11 @@ After recording, use **Piano roll → Tools → Quantize** (Ctrl+Q) to tighten t
    - **Window** is the trigger analysis time (8–25 ms, default 12): longer is more accurate but
      later. Changing it needs retraining. With *Report latency to host* on, FL is told the new delay.
    - **Clear** forgets a pad's examples.
+   - **Ignore sung notes** (on by default, top of the Train tab): while you hold a sung note, and for
+     about 300 ms after it, soft onsets such as sung syllables don't fire pads. Clear, hard hits
+     (well above your singing level) still fire. The counter next to it shows how many onsets it
+     ignored. Switch it off for beatbox-only takes where a normal hit follows a held note within
+     300 ms. It never applies while training.
 6. Training data is saved with the FL project, with FL presets (the plugin state) and in VoxCue
    **profiles**. Re-train if you change microphone or room.
 
@@ -231,9 +245,11 @@ The header's profile menu lists them; choosing one loads it.
 - **Save** writes the current settings into the selected profile (or asks for a name).
 - **...** → *Save as*, *Duplicate* (keeps the original untouched and switches to the copy),
   *Rename*, *Delete*, *Show profiles folder*, *Restore factory profiles*.
-- Three factory profiles are created on first run: **Beatbox Kit** (triggers on, pitch off; pads on
-  notes 36/38/42/46, untrained), **Melody – Major Key** (C major, key lock) and **Bass – Octave Down**
-  (A minor, one octave down).
+- Four factory profiles are created on first run: **Beatbox Kit** (triggers on, pitch off; pads on
+  notes 36/38/42/46, untrained), **Melody – Major Key** (C major, key lock, auto key off),
+  **Bass – Octave Down** (A minor, one octave down) and **Sing Anything (Auto key)** (auto key
+  detect on, key lock, Full voice range). If you installed an earlier VoxCue, only the new
+  *Sing Anything* profile is added (once); profiles you deleted stay deleted.
 - Files live in `%APPDATA%\VoxCue\Profiles` (Windows), `~/Library/VoxCue/Profiles` (macOS) or
   `~/.config/VoxCue/Profiles` (Linux) as `.voxprofile` XML files, so you can copy them between
   computers.
@@ -248,7 +264,15 @@ The header's profile menu lists them; choosing one loads it.
   the keyboard) with a suggested key. **Apply** makes them the Custom scale (root = suggested key).
 - **Auto-detect key** listens while you sing (sing the melody a couple of times) and locks to the
   closest scale once its confidence passes *Lock threshold*. The locked key is written into the
-  Key / Scale settings. **Re-detect** forgets it and listens again.
+  Key / Scale settings. **Re-detect** forgets it and listens again. It is **on by default for a new
+  VoxCue instance**. Projects and presets saved by an earlier VoxCue (before this setting existed)
+  load with it off, so their key does not change.
+- **Voice range** (Play tab, next to Stickiness): Full, Bass, Baritone, Tenor, Alto, Soprano or
+  Instrument. A range that matches your voice shortens the analysis window (see section 3) and avoids
+  octave mistakes outside it. **Instrument** (40–2000 Hz) is for monophonic instruments such as
+  bass guitar, guitar, violin or a lead synth through a mic or DI: it skips the singers' scoop wait
+  and, if you haven't changed Stickiness, sets it to 25 % (switching back to a voice range restores
+  50 %). With *Report latency to host* on, FL is told the new delay when you change the range.
 - **Chords:** turn on *Chords* (Play or Chords tab) to play a chord on every sung note. Pick a
   **Preset** (Triads, Sevenths, Pop Basic, Pop Advanced) or set each degree yourself (the preset
   then shows *Custom*); each degree label shows the chord it plays, e.g. *ii7 – Dm7*. *Voicing*
@@ -262,6 +286,10 @@ The header's profile menu lists them; choosing one loads it.
   Advanced* lets you set *Hysteresis* and *Min note* directly instead; *Onset* is how long a note
   must be steady before it starts from silence. If notes **drop out**, lower *Gate* and
   *Confidence* in *Settings* (or recalibrate).
+- *Settings → Glide detect* (on by default) changes the note as soon as a smooth slide lands on the
+  next note instead of waiting for the minimum note length. *Scoop wait* (default 25 cents) keeps the
+  note below from sounding when you slide up into a note; set it to 0 if notes start too late for
+  you. *Scoop wait* is not used with the Instrument range.
 - **Control dials** (*Assign* tab, enable **EXPRESSION**): ENV (voice level) and AAA / EEE / OOO
   (vowel likeness), each with its own on switch, CC number (defaults 11, 20, 21, 22) and output
   range (*Out min* / *Out max*; min above max inverts the dial).
@@ -287,3 +315,8 @@ The header's profile menu lists them; choosing one loads it.
 | Notes start late or drop out with a new mic | Run **Calibrate** (header) and *Apply*. |
 | *Chords* has no effect after editing the scale | The custom scale matches no built-in scale; add or remove notes on the Key tab. |
 | FL's Link to controller grabs the wrong CC | Click the dial's **MAP** while FL waits; other dials are muted for that second. |
+| Sung syllables fire drum pads | Leave *Ignore sung notes* on (Train tab). |
+| A drum hit right after a held sung note is missed | Hit harder, or switch *Ignore sung notes* off for that take. |
+| Melody notes feel late | Pick your *Voice range* on the Play tab instead of Full; lower Stickiness a little. |
+| Soft hits are missed / everything fires | Recalibrate with soft and loud mouth sounds and *Apply* (sets trigger Sensitivity). |
+| The key changes by itself | *Auto-detect key* is on (default for new instances); switch it off and set Key / Scale. |

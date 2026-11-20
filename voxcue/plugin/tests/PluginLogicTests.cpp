@@ -1,16 +1,20 @@
 // Headless tests for the plugin-side logic: MIDI capture clean-up, key suggestion, take segmentation,
 // MIDI-file export, profiles, the preview synth, and the round-3 helpers (state migration, chord presets,
-// chord-channel capture filter, calibration mapping, custom scales, chord names, capture latency compensation). Run: VoxCuePluginTests (exit code 0 = all passed).
+// chord-channel capture filter, calibration mapping, custom scales, chord names, capture latency compensation) and
+// round 5 (auto-key migration, calibration trigger sensitivity, voice range helpers, factory profile versions, Learn
+// guides). Run: VoxCuePluginTests (exit code 0 = all passed).
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
+#include "LearnContent.h"
 #include "MidiCapture.h"
 #include "ParamIDs.h"
 #include "PluginLogic.h"
 #include "PreviewSynth.h"
 #include "Profiles.h"
+#include "vox/Engine.h"
 
 using namespace voxcue;
 using namespace voxcue::capture;
@@ -405,13 +409,14 @@ void testStateMigration() {
         CHECK(x != nullptr);
         if (x != nullptr) {
             const int added = logic::migrateLegacyState(*x);
-            CHECK(added == 5);
+            CHECK(added == 6);   // aOn/eOn/oOn, pitchAdvanced, chordPreset, autoKey
             CHECK(near(xmlParam(*x, pid::aOn), 0.0f));
             CHECK(near(xmlParam(*x, pid::eOn), 0.0f));
             CHECK(near(xmlParam(*x, pid::oOn), 0.0f));
             CHECK(near(xmlParam(*x, pid::envOn), 1.0f));           // untouched
             CHECK(near(xmlParam(*x, pid::pitchAdvanced), 1.0f));   // hand-tuned hysteresis kept
             CHECK(near(xmlParam(*x, pid::chordPreset), float(int(vox::ChordPreset::Custom))));
+            CHECK(near(xmlParam(*x, pid::autoKey), 0.0f));          // old project: auto key stays off
             CHECK(logic::migrateLegacyState(*x) == 0);         // idempotent
         }
     }
@@ -419,18 +424,27 @@ void testStateMigration() {
         auto x = juce::parseXML("<VoxCue><PARAM id=\"vowelOn\" value=\"1\"/><PARAM id=\"hysteresis\" value=\"40\"/>"
                                 "<PARAM id=\"minNoteMs\" value=\"35\"/></VoxCue>");
         if (x != nullptr) {
-            CHECK(logic::migrateLegacyState(*x) == 3);
+            CHECK(logic::migrateLegacyState(*x) == 4);
             CHECK(near(xmlParam(*x, pid::aOn), 1.0f) && near(xmlParam(*x, pid::oOn), 1.0f));
             CHECK(near(xmlParam(*x, pid::pitchAdvanced), -999.0f));   // defaults: Stickiness drives them
             CHECK(near(xmlParam(*x, pid::chordPreset), -999.0f));     // all Auto: Triads default fits
         }
     }
-    {   // a round-3 state is left alone, even with vowelOn present
+    {   // a round-5 state that has auto key on keeps it
+        auto x = juce::parseXML("<VoxCue><PARAM id=\"autoKey\" value=\"1\"/><PARAM id=\"aOn\" value=\"1\"/>"
+                                "<PARAM id=\"stickiness\" value=\"0.5\"/><PARAM id=\"chordPreset\" value=\"0\"/></VoxCue>");
+        if (x != nullptr) {
+            CHECK(logic::migrateLegacyState(*x) == 0);
+            CHECK(near(xmlParam(*x, pid::autoKey), 1.0f));
+        }
+    }
+    {   // a round-3 state is left alone, even with vowelOn present (only the missing autoKey is pinned off)
         auto x = juce::parseXML("<VoxCue><PARAM id=\"vowelOn\" value=\"0\"/><PARAM id=\"aOn\" value=\"1\"/>"
                                 "<PARAM id=\"stickiness\" value=\"0.3\"/><PARAM id=\"hysteresis\" value=\"70\"/>"
                                 "<PARAM id=\"chordPreset\" value=\"2\"/><PARAM id=\"chordDeg1\" value=\"3\"/></VoxCue>");
         if (x != nullptr) {
-            CHECK(logic::migrateLegacyState(*x) == 0);
+            CHECK(logic::migrateLegacyState(*x) == 1);
+            CHECK(near(xmlParam(*x, pid::autoKey), 0.0f));
             CHECK(near(xmlParam(*x, pid::aOn), 1.0f));
             CHECK(near(xmlParam(*x, pid::eOn), -999.0f));
         }
@@ -540,6 +554,97 @@ void testCalibrationMapping() {
     c = logic::calibrationParams(r);
     CHECK(near(c.inputGainDb, 24.0f) && near(c.noteGateDb, -90.0f) && near(c.trigGateDb, 0.0f));
     CHECK(near(c.exprFloorDb, -10.0f) && near(c.exprCeilDb, -4.0f));
+    CHECK(!c.setTrigSensitivity);   // no events found: keep the user's sensitivity
+
+    // Round 5: trigger sensitivity from the dynamic range, only with enough separate events.
+    r.eventCount = 3;
+    r.suggestedTriggerSensitivity = 0.8f;
+    CHECK(!logic::calibrationParams(r).setTrigSensitivity);
+    r.eventCount = logic::kMinCalibrationEvents;
+    c = logic::calibrationParams(r);
+    CHECK(c.setTrigSensitivity && near(c.trigSensitivity, 0.8f));
+    r.eventCount = 12;
+    r.suggestedTriggerSensitivity = 1.4f;   // clamped to the parameter range
+    CHECK(near(logic::calibrationParams(r).trigSensitivity, 1.0f));
+}
+
+void testVoiceRange() {
+    std::printf("logic: voice range helpers\n");
+    const int full = int(vox::VoiceRange::Full), tenor = int(vox::VoiceRange::Tenor),
+              soprano = int(vox::VoiceRange::Soprano), instr = int(vox::VoiceRange::Instrument);
+    CHECK(logic::voiceRangeFromParam(99) == vox::VoiceRange::Instrument);
+    CHECK(logic::voiceRangeFromParam(-3) == vox::VoiceRange::Full);
+    const double fullMs = logic::voiceRangeLatencyMs(full, 48000.0);
+    const double sopMs = logic::voiceRangeLatencyMs(soprano, 48000.0);
+    const double insMs = logic::voiceRangeLatencyMs(instr, 48000.0);
+    CHECK(fullMs > 30.0 && fullMs < 36.0);   // documented: 33.4 ms
+    CHECK(sopMs > 11.0 && sopMs < 16.0);     // 13.4 ms
+    CHECK(insMs > fullMs);                    // 50 ms
+    CHECK(std::abs(logic::voiceRangeLatencyMs(tenor, 44100.0) - logic::voiceRangeLatencyMs(tenor, 48000.0)) < 1.5);
+    CHECK(logic::voiceRangeDescription(tenor).startsWith("Tenor ("));
+    CHECK(logic::voiceRangeDescription(tenor).endsWith("Hz)"));
+
+    // Instrument picked with untouched stickiness -> instrument default; touched -> left alone.
+    const float instDef = vox::Engine::defaultStickiness(vox::VoiceRange::Instrument);
+    CHECK(instDef < 0.5f);
+    CHECK(near(logic::stickinessForRangeChange(full, instr, 0.5f), instDef));
+    CHECK(logic::stickinessForRangeChange(full, instr, 0.7f) < 0.0f);
+    CHECK(logic::stickinessForRangeChange(full, tenor, 0.5f) < 0.0f);          // voice -> voice: same default
+    CHECK(near(logic::stickinessForRangeChange(instr, soprano, instDef), 0.5f)); // back to a voice range
+    CHECK(logic::stickinessForRangeChange(instr, soprano, 0.4f) < 0.0f);
+}
+
+void testFactoryVersions() {
+    std::printf("profiles: factory set versions\n");
+    const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("voxcue_factory_test");
+    dir.deleteRecursively();
+    ProfileManager pm(dir);
+    auto make = [](bool withNew) {
+        return [withNew] {
+            std::vector<ProfileManager::Factory> v;
+            for (const char* n : {"A", "B", "New"}) {
+                if (!withNew && juce::String(n) == "New") continue;
+                ProfileManager::Factory f;
+                f.name = n;
+                f.state = std::make_unique<juce::XmlElement>("VoxCue");
+                f.version = juce::String(n) == "New" ? 2 : 1;
+                v.push_back(std::move(f));
+            }
+            return v;
+        };
+    };
+    CHECK(pm.installFactoryProfiles(make(false)) == 2);   // round-3 install
+    CHECK(pm.remove("B"));
+    // a round-3 marker without a version line counts as set 1
+    dir.getChildFile(".factory-profiles-v1").replaceWithText("VoxCue factory profiles installed.\n");
+    CHECK(pm.installFactoryProfiles(make(true)) == 1);    // only the new profile; deleted B stays deleted
+    CHECK(pm.exists("New") && !pm.exists("B"));
+    CHECK(pm.remove("New"));
+    CHECK(pm.installFactoryProfiles(make(true)) == 0);    // set 2 recorded: stays deleted
+    CHECK(pm.installFactoryProfiles(make(true), true) == 3);
+    dir.deleteRecursively();
+    ProfileManager fresh(dir);
+    CHECK(fresh.installFactoryProfiles(make(true)) == 3);   // new machine: everything
+    dir.deleteRecursively();
+}
+
+void testLearnGuides() {
+    std::printf("learn: guides\n");
+    CHECK(learn::numGuides() == 8);
+    juce::StringArray titles;
+    for (int i = 0; i < learn::numGuides(); ++i) {
+        const auto t = juce::String::fromUTF8(learn::guide(i).title);
+        const auto b = learn::bodyText(i);
+        CHECK(t.isNotEmpty() && t.length() <= 32);
+        CHECK(b.length() > 200 && b.length() < 2200);
+        CHECK(!b.containsIgnoreCase("http"));   // no external links / assets
+        titles.add(t);
+    }
+    CHECK(titles.contains("Getting started in FL Studio"));
+    CHECK(learn::bodyText(0).contains("Output port"));
+    CHECK(learn::bodyText(1).contains("soft") && learn::bodyText(1).contains("loud"));
+    CHECK(learn::bodyText(5).contains("Link to controller") && learn::bodyText(5).contains("MAP"));
+    CHECK(&learn::guide(-1) == &learn::guide(0) && &learn::guide(100) == &learn::guide(learn::numGuides() - 1));
 }
 
 void testKeysAndChordNames() {
@@ -611,6 +716,9 @@ int main() {
     testChordPresets();
     testChordChannelCapture();
     testCalibrationMapping();
+    testVoiceRange();
+    testFactoryVersions();
+    testLearnGuides();
     testKeysAndChordNames();
     testCaptureLatencyCompensation();
     std::printf("\n%d checks passed, %d failed\n", passes, failures);

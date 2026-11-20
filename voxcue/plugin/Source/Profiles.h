@@ -33,11 +33,14 @@ public:
     bool remove(const juce::String& name);
     bool rename(const juce::String& from, const juce::String& to, juce::String* error = nullptr);
 
-    // Factory profiles are written once per directory (a marker file remembers it, so users can
-    // delete them). force = rewrite them even if present.
+    // Factory profiles are written once per directory (a marker file remembers the newest factory set
+    // installed, so users can delete them and they stay deleted). A factory profile added in a later release
+    // carries a higher `version`: it is installed once on directories whose marker is older (unless a profile
+    // with that name exists). force = rewrite them all even if present.
     struct Factory {
         juce::String name;
         std::unique_ptr<juce::XmlElement> state;
+        int version = 1;   // factory set that introduced it (1 = round 3, 2 = round 5)
     };
     int installFactoryProfiles(const std::function<std::vector<Factory>()>& make, bool force = false);
 

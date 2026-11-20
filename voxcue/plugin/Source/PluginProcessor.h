@@ -105,7 +105,8 @@ public:
     float calibrationProgress() const { return calibrator.progress(); }
     float calibrationPhaseProgress() const { return calibrator.phaseProgress(); }
     vox::CalibrationResult calibrationResult() const { return calibrator.result(); }   // valid when Done
-    void applyCalibration(const vox::CalibrationResult& r);   // writes gain / gates / level range params
+    // Writes gain / gates / level range, and the trigger sensitivity when the voice step found enough events.
+    void applyCalibration(const vox::CalibrationResult& r);
 
     // Sets a parameter from the message thread (as a host-visible gesture).
     void setParam(const juce::String& id, float value);
@@ -140,6 +141,8 @@ public:
         std::array<std::atomic<int>, vox::kMaxTriggerSlots> examples{};
         std::atomic<int> fireCount{0};
         std::atomic<int> fireSlot{-1};
+        std::atomic<int> sungSuppressed{0};   // onsets ignored by "Ignore sung notes" since prepare
+        std::atomic<int> rangeStickinessApplied{0};   // bumped when a voice-range change set Stickiness
         std::atomic<float> fireConfidence{0.0f};
         std::atomic<int> latency{0};          // analysis latency of the engine
         std::atomic<int> reportedLatency{0};  // what the host was told (0 unless "Report latency" is on)
@@ -154,6 +157,7 @@ private:
     void messageTick();                  // message-thread timer: capture + parameter sync
     void syncKeyParams();                // auto-key lock / sing-in result -> root/scale/customMask params
     void syncChordPreset();
+    void syncVoiceRange();               // voice range change -> range default stickiness (if untouched)
     void cacheParameters();
     void applyParameters();              // audio thread: params -> engine settings (no allocation)
     void appendPanic(juce::MidiBuffer& midi, int channelA, int channelB, int channelC);
@@ -185,6 +189,8 @@ private:
     vox::Calibrator calibrator;
     logic::ChordPresetSync chordSync;
     std::atomic<bool> chordSyncReset{true};
+    std::atomic<bool> rangeSyncReset{true};
+    int lastRangeSeen = 0;   // message thread
     bool wasBypassed = false;
     int lastNoteCh = 1, lastTrigCh = 10, lastExprCh = 1;
     bool lastPitchOn = true, lastTriggersOn = false;
@@ -220,6 +226,7 @@ private:
     P pPitchOn, pTriggersOn, pExpressionOn, pInputGain, pAutoKey, pMonitor, pPreviewLevel, pReportLatency;
     P pCaptureArm, pCaptureMode, pTakeGap, pCapMinNote;
     P pAutoKeyThresh, pCapLatComp;
+    P pVoiceRange, pGlide, pScoop, pIgnoreSung;
     P pNoteCh, pRoot, pScale, pCustomMask, pKeyLock, pOctave, pBendMode, pBendTarget, pBendRange, pMinConf,
       pNoteGate, pMinNoteMs, pHyst, pStickiness, pPitchAdvanced, pOnsetMs, pNoteDynVel, pNoteFixVel, pChordsOn,
       pVoicing, pInversion, pRootBass, pChordPreset, pChordFollow, pChordOctave, pChordCh, pChordMelody;

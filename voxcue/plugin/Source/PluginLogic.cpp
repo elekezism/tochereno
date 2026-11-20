@@ -1,6 +1,8 @@
 #include "PluginLogic.h"
 #include "ParamIDs.h"
+#include "vox/Engine.h"
 #include "vox/NoteTracker.h"
+#include "vox/PitchTracker.h"
 
 #include <algorithm>
 #include <cmath>
@@ -204,6 +206,8 @@ CalibrationParams calibrationParams(const vox::CalibrationResult& r) {
     p.exprFloorDb = juce::jlimit(-90.0f, -10.0f, r.suggestedExprFloorDb);
     p.exprCeilDb = juce::jlimit(-40.0f, 0.0f, r.suggestedExprCeilDb);
     if (p.exprCeilDb < p.exprFloorDb + 6.0f) p.exprCeilDb = juce::jmin(0.0f, p.exprFloorDb + 6.0f);
+    p.setTrigSensitivity = r.eventCount >= kMinCalibrationEvents;
+    p.trigSensitivity = juce::jlimit(0.0f, 1.0f, r.suggestedTriggerSensitivity);
     return p;
 }
 
@@ -253,7 +257,38 @@ int migrateLegacyState(juce::XmlElement& state) {
             ++added;
         }
     }
+    // Round 5: Auto key is on by default for new instances. States saved before it existed keep it off.
+    if (findParam(state, pid::autoKey) == nullptr) {
+        addParam(state, pid::autoKey, 0.0f);
+        ++added;
+    }
     return added;
+}
+
+//==============================================================================
+vox::VoiceRange voiceRangeFromParam(int range) {
+    return vox::VoiceRange(juce::jlimit(0, vox::kNumVoiceRanges - 1, range));
+}
+
+double voiceRangeLatencyMs(int range, double sampleRate) {
+    if (!(sampleRate > 0.0)) sampleRate = 48000.0;
+    return 1000.0 * double(vox::PitchTracker::latencySamplesFor(voiceRangeFromParam(range), sampleRate)) / sampleRate;
+}
+
+juce::String voiceRangeDescription(int range) {
+    const auto r = voiceRangeFromParam(range);
+    float lo = 0.0f, hi = 0.0f;
+    vox::voiceRangeHz(r, lo, hi);
+    return juce::String(vox::voiceRangeName(r)) + " (" + juce::String(juce::roundToInt(lo)) + "-"
+           + juce::String(juce::roundToInt(hi)) + " Hz)";
+}
+
+float stickinessForRangeChange(int oldRange, int newRange, float currentStickiness) {
+    const float oldDef = vox::Engine::defaultStickiness(voiceRangeFromParam(oldRange));
+    const float newDef = vox::Engine::defaultStickiness(voiceRangeFromParam(newRange));
+    if (std::abs(oldDef - newDef) < 1.0e-4f) return -1.0f;
+    if (std::abs(currentStickiness - oldDef) > 0.005f) return -1.0f;   // touched by the user
+    return newDef;
 }
 
 } // namespace voxcue::logic
