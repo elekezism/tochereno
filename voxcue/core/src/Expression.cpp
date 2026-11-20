@@ -7,7 +7,9 @@
 //                                 → pre-emphasis, Hann, autocorrelation + lag window
 //                                 → Levinson-Durbin LPC → Aberth-Ehrlich polynomial roots
 //                                 → plausible F1/F2 → soft vowel likeness (Gaussian, log-freq)
-//   level, a, e, o ──► smoothing one-pole ──► 0..127 with hysteresis ──► per-CC rate limit ──► out
+//   level, a, e, o ──► smoothing one-pole ──► outMin..outMax (per dial) with hysteresis ──► per-CC rate limit ──► out
+//   MAP / MIDI learn: requestLearn(d) → for 1 s only dial d's CC is sent as a 0→127→0 sweep (rate-limited like
+//   normal output, final value 0 always sent); then normal output resumes and all enabled dials re-send.
 //
 // Real-time safety: every buffer is allocated in prepare(); process() only appends to `out`.
 #include "vox/Expression.h"
@@ -100,6 +102,12 @@ struct ExpressionEngine::Impl {
     int lastChan = -1;
     int since[4] = {0, 0, 0, 0};
 
+    // ---- MIDI-learn sweep
+    std::atomic<int> learnReq{-1};
+    std::atomic<int> learnDial{-1};
+    long learnPos = 0, learnLen = 0;
+    int learnLast = -1;
+
     // ---- UI-visible state
     std::atomic<float> uiA{0}, uiE{0}, uiO{0}, uiF1{0}, uiF2{0}, uiLevel{0};
     std::atomic<bool> uiVoiced{false};
@@ -133,6 +141,7 @@ struct ExpressionEngine::Impl {
             const double a = 2 * kPi * 70.0 * k / fsd;
             lagWin[size_t(k)] = std::exp(-0.5 * a * a);
         }
+        learnLen = std::max(1L, long(std::lround(double(ExpressionEngine::kLearnSeconds) * sr)));
         reset();
     }
 
@@ -146,6 +155,8 @@ struct ExpressionEngine::Impl {
         invalidFrames = 0;
         for (int k = 0; k < 4; ++k) { lastSent[k] = -1; lastNum[k] = -1; since[k] = 0; }
         lastChan = -1;
+        learnDial.store(-1);
+        learnPos = 0; learnLast = -1;
         uiA = uiE = uiO = uiF1 = uiF2 = uiLevel = 0.0f;
         uiVoiced = false;
     }
@@ -310,6 +321,11 @@ VowelState ExpressionEngine::state() const {
     return s;
 }
 
+void ExpressionEngine::requestLearn(int dial) {
+    if (dial >= 0 && dial < kNumDials) impl->learnReq.store(dial);
+}
+int ExpressionEngine::learningDial() const { return impl->learnDial.load(std::memory_order_relaxed); }
+
 void ExpressionEngine::process(const float* x, int n, MidiOut& out) {
     if (!x || n <= 0) return;
     Impl& m = *impl;
@@ -326,10 +342,19 @@ void ExpressionEngine::process(const float* x, int n, MidiOut& out) {
 
     const int ch = std::clamp(st.channel, 1, 16);
     if (ch != m.lastChan) { for (int k = 0; k < 4; ++k) m.lastSent[k] = -1; m.lastChan = ch; }
-    const bool on[4] = {st.envOn, st.vowelOn, st.vowelOn, st.vowelOn};
-    const int num[4] = {st.envCC & 127, st.ccA & 127, st.ccE & 127, st.ccO & 127};
-    for (int k = 0; k < 4; ++k)
+    const DialSettings* dial[4] = {&st.env, &st.a, &st.e, &st.o};
+    bool on[4];
+    int num[4], lo[4], hi[4];
+    for (int k = 0; k < 4; ++k) {
+        on[k] = dial[k]->on;
+        num[k] = std::clamp(dial[k]->cc, 0, 127);
+        lo[k] = std::clamp(dial[k]->outMin, 0, 127);
+        hi[k] = std::clamp(dial[k]->outMax, 0, 127);
         if (num[k] != m.lastNum[k]) { m.lastNum[k] = num[k]; m.lastSent[k] = -1; }
+    }
+    // MIDI-learn request (atomic hand-over from the UI thread)
+    const int req = m.learnReq.exchange(-1);
+    if (req >= 0) { m.learnDial.store(req); m.learnPos = 0; m.learnLast = -1; }
 
     for (int i = 0; i < n; ++i) {
         const double v = x[i];
@@ -362,14 +387,35 @@ void ExpressionEngine::process(const float* x, int n, MidiOut& out) {
 
         // ---- CC output: quantise with hysteresis, send on change, rate-limited per controller
         const double vals[4] = {m.sEnv, m.sA, m.sE, m.sO};
+        const int ld = m.learnDial.load(std::memory_order_relaxed);
+        if (ld >= 0) {
+            // MIDI-learn sweep: triangle 0 -> 127 -> 0 on the learning dial's CC only; other dials muted.
+            for (int k = 0; k < 4; ++k) if (m.since[k] < interval) ++m.since[k];
+            const double ph = double(m.learnPos) / double(m.learnLen);
+            // 0 -> 127 over 45 %, hold 127 for 10 %, 127 -> 0 over 40 %, hold 0 (holds make sure the extremes are
+            // sent even with a low maxRateHz)
+            const double tri = ph < 0.45 ? ph / 0.45 : ph < 0.55 ? 1.0 : ph < 0.95 ? (0.95 - ph) / 0.40 : 0.0;
+            const int q = int(std::lround(127.0 * tri));
+            const bool last = m.learnPos + 1 >= m.learnLen;
+            if ((q != m.learnLast && m.since[ld] >= interval) || (last && m.learnLast != 0)) {
+                out.push_back(MidiEvent::cc(i, ch, num[ld], last ? 0 : q));
+                m.learnLast = last ? 0 : q;
+                m.since[ld] = 0;
+            }
+            if (++m.learnPos >= m.learnLen) {
+                m.learnDial.store(-1);
+                for (int k = 0; k < 4; ++k) m.lastSent[k] = -1;   // resume: re-send every enabled dial's value
+            }
+            continue;
+        }
         for (int k = 0; k < 4; ++k) {
             if (m.since[k] < interval) ++m.since[k];
             if (!on[k] || m.since[k] < interval) continue;
-            const double scaled = clamp01(vals[k]) * 127.0;
+            const double scaled = lo[k] + (hi[k] - lo[k]) * clamp01(vals[k]);
             const int q = int(std::lround(scaled));
             if (q == m.lastSent[k]) continue;
-            // Hysteresis: ignore dithering around a quantisation boundary (except to reach 0/127).
-            if (m.lastSent[k] >= 0 && q != 0 && q != 127 && std::fabs(scaled - m.lastSent[k]) < 0.7) continue;
+            // Hysteresis: ignore dithering around a quantisation boundary (except to reach the range ends).
+            if (m.lastSent[k] >= 0 && q != lo[k] && q != hi[k] && std::fabs(scaled - m.lastSent[k]) < 0.7) continue;
             out.push_back(MidiEvent::cc(i, ch, num[k], q));
             m.lastSent[k] = q;
             m.since[k] = 0;

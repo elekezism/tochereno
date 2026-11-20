@@ -48,9 +48,16 @@ juce_add_plugin(VoxCue
   MICROPHONE_PERMISSION_TEXT "VoxCue listens to your voice to generate MIDI."
   COPY_PLUGIN_AFTER_BUILD   FALSE)
 
+set(VOX_PLUGIN_LOGIC_SOURCES
+  Source/MidiCapture.cpp
+  Source/Profiles.cpp
+  Source/PreviewSynth.cpp)
+
 target_sources(VoxCue PRIVATE
   Source/PluginProcessor.cpp
-  Source/PluginEditor.cpp)
+  Source/PluginEditor.cpp
+  Source/CaptureView.cpp
+  ${VOX_PLUGIN_LOGIC_SOURCES})
 
 target_compile_definitions(VoxCue PUBLIC
   JUCE_WEB_BROWSER=0
@@ -70,3 +77,24 @@ target_link_libraries(VoxCue
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags)
+
+# Headless tests for the plugin-side logic (capture clean-up / key suggestion / MIDI export,
+# profiles, preview synth). Only needs juce_core + juce_audio_basics, no GUI or audio device.
+option(VOX_BUILD_PLUGIN_TESTS "Build the plugin-logic test executable" ON)
+if(VOX_BUILD_PLUGIN_TESTS)
+  juce_add_console_app(VoxCuePluginTests PRODUCT_NAME "VoxCuePluginTests")
+  target_sources(VoxCuePluginTests PRIVATE tests/PluginLogicTests.cpp ${VOX_PLUGIN_LOGIC_SOURCES})
+  target_include_directories(VoxCuePluginTests PRIVATE Source)
+  target_compile_definitions(VoxCuePluginTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+                             JUCE_STANDALONE_APPLICATION=1)
+  target_link_libraries(VoxCuePluginTests
+    PRIVATE
+      juce::juce_core
+      juce::juce_audio_basics
+    PUBLIC
+      juce::juce_recommended_config_flags
+      juce::juce_recommended_warning_flags)
+  if(COMMAND add_test)
+    add_test(NAME plugin_logic COMMAND VoxCuePluginTests)
+  endif()
+endif()

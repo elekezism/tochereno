@@ -10,7 +10,7 @@ int chordNotes(int note, int root, Scale scale, const ChordSettings& cs, int* ou
 
 namespace {
 constexpr int kMedianLen = 5;
-constexpr int kMaxSounding = 8;
+constexpr int kMaxSounding = 16;
 constexpr float kReleaseMs = 15.0f;         // unvoiced/gated this long -> note off
 constexpr float kAssistDeadZone = 0.30f;    // semitones (soft knee)
 constexpr float kAssistSmoothMs = 40.0f;
@@ -28,7 +28,15 @@ float median(const float* v, int n) {
     }
     return (n & 1) ? t[n / 2] : 0.5f * (t[n / 2 - 1] + t[n / 2]);
 }
+
+float piecewise(float x, float a, float b, float c) {   // 0 -> a, 0.5 -> b, 1 -> c
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x <= 0.5f ? a + (b - a) * (x * 2.0f) : b + (c - b) * ((x - 0.5f) * 2.0f);
+}
 } // namespace
+
+float stickinessToHysteresisCents(float s) { return piecewise(s, 10.0f, 40.0f, 90.0f); }
+float stickinessToMinNoteMs(float s)       { return piecewise(s, 15.0f, 35.0f, 80.0f); }
 
 struct NoteTracker::State {
     double hopSamples = 128.0;
@@ -40,8 +48,8 @@ struct NoteTracker::State {
     int held = -1;                // sung (un-shifted, snapped) note being held
     int outNote = -1;             // held + octave shift
     int sounding[kMaxSounding] = {};
+    int soundingCh[kMaxSounding] = {};
     int nSounding = 0;
-    int soundingChannel = 1;
 
     int cand = -1;
     double candStart = 0.0;
@@ -50,7 +58,8 @@ struct NoteTracker::State {
     double unvoicedSince = -1.0;
 
     int lastBend = kBendCentre;
-    int bendChannel = 1;
+    int bendCh[2] = {1, 1};       // channels the current note bends on
+    int nBendCh = 0;
     float bendSmooth = 0.0f;
 
     void clear() { *this = State(); }
@@ -71,12 +80,21 @@ void NoteTracker::reset() {
     pitch = 0.0f;
 }
 
+bool NoteTracker::chordsAvailable() const {
+    return vox::chordsAvailable(settings.scale, settings.customMask);
+}
+
+uint16_t NoteTracker::activeMask() const {
+    if (forceChromatic || !settings.keyLock) return kChromaticMask;
+    return effectiveMask(settings.scale, settings.root, settings.customMask);
+}
+
 void NoteTracker::allNotesOff(MidiOut& out, int off) {
     State& s = *st;
-    for (int i = 0; i < s.nSounding; ++i) out.push_back(MidiEvent::noteOff(off, s.soundingChannel, s.sounding[i]));
+    for (int i = 0; i < s.nSounding; ++i) out.push_back(MidiEvent::noteOff(off, s.soundingCh[i], s.sounding[i]));
     s.nSounding = 0;
     if (s.lastBend != kBendCentre) {
-        out.push_back(MidiEvent::pitchBend(off, s.bendChannel, kBendCentre));
+        for (int i = 0; i < s.nBendCh; ++i) out.push_back(MidiEvent::pitchBend(off, s.bendCh[i], kBendCentre));
         s.lastBend = kBendCentre;
     }
     s.held = s.outNote = s.cand = -1;
@@ -88,9 +106,14 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
     State& s = *st;
     const NoteSettings& cfg = settings;
     const int ch = std::clamp(cfg.channel, 1, 16);
+    const float hystCents = cfg.stickiness >= 0.0f ? stickinessToHysteresisCents(cfg.stickiness) : cfg.hysteresisCents;
+    const float minNoteMs = cfg.stickiness >= 0.0f ? stickinessToMinNoteMs(cfg.stickiness) : cfg.minNoteMs;
+    const float onsetMs = std::min(std::max(0.0f, cfg.onsetMs), minNoteMs);
+    const uint16_t snapMask = (forceChromatic || !cfg.keyLock) ? kChromaticMask
+                                                               : effectiveMask(cfg.scale, cfg.root, cfg.customMask);
 
     auto releaseAll = [&](int off) {
-        for (int i = 0; i < s.nSounding; ++i) out.push_back(MidiEvent::noteOff(off, s.soundingChannel, s.sounding[i]));
+        for (int i = 0; i < s.nSounding; ++i) out.push_back(MidiEvent::noteOff(off, s.soundingCh[i], s.sounding[i]));
         s.nSounding = 0;
     };
 
@@ -127,11 +150,10 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
         pitch = p;
 
         // Quantise (key lock) with hysteresis around the held note.
-        int c = cfg.keyLock ? snapToScale(p, cfg.root, cfg.scale, s.held)
-                            : std::clamp(int(std::lround(p)), 0, 127);
+        int c = snapToScale(p, snapMask, s.held);
         if (s.held >= 0 && c != s.held) {
             // Must pass the midpoint between the notes by hysteresisCents/2.
-            const float need = 0.5f * float(std::abs(c - s.held)) + 0.5f * cfg.hysteresisCents * 0.01f;
+            const float need = 0.5f * float(std::abs(c - s.held)) + 0.5f * hystCents * 0.01f;
             if (std::fabs(p - float(s.held)) <= need) c = s.held;
         }
 
@@ -141,15 +163,15 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
             if (c != s.cand) { s.cand = c; s.candStart = s.now; s.candMaxDb = e.rmsDb; }
             else s.candMaxDb = std::max(s.candMaxDb, e.rmsDb);
 
-            // Stability: the first frame of a candidate counts as one hop.
-            if (s.now - s.candStart + s.hopSamples >= cfg.minNoteMs * 1e-3 * sr) {
+            // Stability: the first frame of a candidate counts as one hop. A note after silence only
+            // needs onsetMs (fast attack); a change between notes needs minNoteMs.
+            const float needMs = s.held < 0 ? onsetMs : minNoteMs;
+            if (s.now - s.candStart + s.hopSamples >= double(needMs) * 1e-3 * sr) {
                 const int off = e.sampleOffset;
                 releaseAll(off);                                   // legato: off then on, same offset
-                if (cfg.bend != BendMode::Off && s.lastBend != kBendCentre) {
-                    out.push_back(MidiEvent::pitchBend(off, ch, kBendCentre));
-                }
+                if (s.lastBend != kBendCentre)
+                    for (int i = 0; i < s.nBendCh; ++i) out.push_back(MidiEvent::pitchBend(off, s.bendCh[i], kBendCentre));
                 s.lastBend = kBendCentre;
-                s.bendChannel = ch;
                 s.bendSmooth = 0.0f;
 
                 int vel = std::clamp(cfg.fixedVelocity, 1, 127);
@@ -159,14 +181,35 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
                 }
                 s.held = c;
                 s.outNote = std::clamp(c + 12 * std::clamp(cfg.octaveShift, -3, 3), 0, 127);
-                s.soundingChannel = ch;
-                if (cfg.chordsOn) {
-                    s.nSounding = detail::chordNotes(s.outNote, cfg.root, cfg.scale, cfg.chords, s.sounding, kMaxSounding);
-                } else {
-                    s.sounding[0] = s.outNote;
-                    s.nSounding = 1;
+
+                // Chords: resolve a custom mask to its built-in scale (F29); unavailable -> melody only.
+                Scale chordScale = forceChromatic ? Scale::Chromatic : cfg.scale;
+                int chordRoot = cfg.root;
+                bool chords = cfg.chordsOn;
+                if (chords && chordScale == Scale::Custom)
+                    chords = matchBuiltinScale(cfg.customMask, cfg.root, chordScale, chordRoot);
+                const int chordCh = (cfg.chords.channel >= 1 && cfg.chords.channel <= 16) ? cfg.chords.channel : ch;
+                const bool split = chords && chordCh != ch;
+
+                auto add = [&](int note, int channel) {
+                    if (s.nSounding < kMaxSounding) { s.sounding[s.nSounding] = note; s.soundingCh[s.nSounding] = channel; ++s.nSounding; }
+                };
+                if (!chords || (split && cfg.chords.playMelodyNote)) add(s.outNote, ch);
+                if (chords) {
+                    int tmp[kMaxSounding];
+                    const int n = detail::chordNotes(s.outNote, chordRoot, chordScale, cfg.chords, tmp, kMaxSounding - 1);
+                    for (int i = 0; i < n; ++i) add(tmp[i], chordCh);
                 }
-                for (int i = 0; i < s.nSounding; ++i) out.push_back(MidiEvent::noteOn(off, ch, s.sounding[i], vel));
+                for (int i = 0; i < s.nSounding; ++i) out.push_back(MidiEvent::noteOn(off, s.soundingCh[i], s.sounding[i], vel));
+
+                // Bend channels for this note (F24).
+                s.nBendCh = 0;
+                if (!split) s.bendCh[s.nBendCh++] = ch;
+                else {
+                    if (cfg.bendTarget != BendTarget::Chords) s.bendCh[s.nBendCh++] = ch;
+                    if (cfg.bendTarget != BendTarget::Melody) s.bendCh[s.nBendCh++] = chordCh;
+                }
+
                 current = s.outNote;
                 s.cand = -1;
                 continue;   // bend follows from the next estimate on
@@ -189,7 +232,7 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
             const float range = float(std::max(1, cfg.bendRangeSemis));
             const int b = std::clamp(kBendCentre + int(std::lround(v / range * 8192.0f)), 0, 16383);
             if (std::abs(b - s.lastBend) >= kBendMinStep) {
-                out.push_back(MidiEvent::pitchBend(e.sampleOffset, s.bendChannel, b));
+                for (int i = 0; i < s.nBendCh; ++i) out.push_back(MidiEvent::pitchBend(e.sampleOffset, s.bendCh[i], b));
                 s.lastBend = b;
             }
         }
@@ -197,11 +240,30 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
 }
 
 // ---------------------------------------------------------------------------------------------
-// KeyDetector: Krumhansl-Kessler profiles, Pearson correlation against the pitch-class histogram.
+// KeyDetector: template matching over all 7-note built-in scales x 12 roots.
 
 namespace {
-constexpr double kMajorProfile[12] = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
-constexpr double kMinorProfile[12] = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
+
+inline int pcOf(int n) { return ((n % 12) + 12) % 12; }
+
+// Template for scale `s` rooted at C: 1 on scale notes, 0 elsewhere, plus tonic/fifth/third weight.
+void scaleTemplate(Scale s, double* t) {
+    const uint16_t m = scaleMask(s, 0);
+    for (int k = 0; k < 12; ++k) t[k] = (m >> k) & 1 ? 1.0 : 0.0;
+    t[0] += 1.0;
+    if ((m >> 7) & 1) t[7] += 0.5;
+    if ((m >> 4) & 1) t[4] += 0.35;
+    else if ((m >> 3) & 1) t[3] += 0.35;
+}
+
+// Tie-breaking prior between modes of one note set (added to the correlation).
+double scalePrior(Scale s) {
+    switch (s) {
+        case Scale::Major: case Scale::NaturalMinor: return 0.02;
+        case Scale::HarmonicMinor: case Scale::Dorian: case Scale::Mixolydian: return 0.01;
+        default: return 0.0;
+    }
+}
 
 double pearson(const double* h, const double* prof, int rot) {
     double mh = 0, mp = 0;
@@ -215,7 +277,13 @@ double pearson(const double* h, const double* prof, int rot) {
     const double den = std::sqrt(dh * dp);
     return den > 0 ? num / den : 0.0;
 }
+
+constexpr int kMaxCandidates = kNumBuiltinScales * 12;
 } // namespace
+
+bool KeyDetector::isCandidate(Scale s) {
+    return int(s) >= 0 && int(s) < kNumBuiltinScales && scaleSteps(s).size() == 7;
+}
 
 void KeyDetector::reset() { for (double& v : hist) v = 0.0; }
 
@@ -224,19 +292,110 @@ void KeyDetector::addNote(int midiNote, float durationSec) {
     hist[midiNote % 12] += durationSec;
 }
 
-void KeyDetector::best(int& root, bool& minor, float& confidence) const {
-    root = 0; minor = false; confidence = 0.0f;
+int KeyDetector::distinctNotes(float minSec) const {
+    int n = 0;
+    for (double v : hist) if (v >= double(minSec) && v > 0) ++n;
+    return n;
+}
+
+int KeyDetector::rank(KeyCandidate* out, int maxOut) const {
+    if (maxOut <= 0) return 0;
     double total = 0;
     for (double v : hist) total += v;
-    if (total <= 0) return;
-    double bestR = -2.0;
-    for (int r = 0; r < 12; ++r) {
-        const double cMaj = pearson(hist, kMajorProfile, r);
-        const double cMin = pearson(hist, kMinorProfile, r);
-        if (cMaj > bestR) { bestR = cMaj; root = r; minor = false; }
-        if (cMin > bestR) { bestR = cMin; root = r; minor = true; }
+    if (total <= 0) return 0;
+    KeyCandidate all[kMaxCandidates];
+    double key[kMaxCandidates];
+    int n = 0;
+    double t[12];
+    for (int si = 0; si < kNumBuiltinScales; ++si) {
+        const Scale sc = Scale(si);
+        if (!isCandidate(sc)) continue;
+        scaleTemplate(sc, t);
+        for (int r = 0; r < 12; ++r) {
+            const double c = pearson(hist, t, r);
+            all[n].root = r; all[n].scale = sc; all[n].score = float(c);
+            key[n] = c + scalePrior(sc);
+            ++n;
+        }
     }
-    confidence = float(std::clamp(bestR, 0.0, 1.0));
+    // Selection of the top maxOut (stable: earlier scale/root wins ties).
+    const int m = std::min(maxOut, n);
+    for (int i = 0; i < m; ++i) {
+        int b = i;
+        for (int j = i + 1; j < n; ++j) if (key[j] > key[b] + 1e-12) b = j;
+        if (b != i) {
+            // rotate [i, b] right by one to keep stability
+            const KeyCandidate kc = all[b]; const double kk = key[b];
+            for (int j = b; j > i; --j) { all[j] = all[j - 1]; key[j] = key[j - 1]; }
+            all[i] = kc; key[i] = kk;
+        }
+        out[i] = all[i];
+    }
+    return m;
 }
+
+void KeyDetector::bestScale(int& root, Scale& scale, float& confidence) const {
+    root = 0; scale = Scale::Major; confidence = 0.0f;
+    KeyCandidate c;
+    if (rank(&c, 1) == 1) {
+        root = c.root; scale = c.scale;
+        confidence = std::clamp(c.score, 0.0f, 1.0f);
+    }
+}
+
+void KeyDetector::best(int& root, bool& minor, float& confidence) const {
+    Scale sc;
+    bestScale(root, sc, confidence);
+    const uint16_t m = scaleMask(sc, 0);
+    minor = !((m >> 4) & 1) && ((m >> 3) & 1);
+}
+
+// ---------------------------------------------------------------------------------------------
+// NoteCollector
+
+void NoteCollector::clear() { for (auto& h : hist) h.store(0.0f, std::memory_order_relaxed); }
+
+void NoteCollector::start() { clear(); active.store(true); }
+
+void NoteCollector::addNote(int midiNote, float sec) {
+    if (midiNote < 0 || !(sec > 0)) return;
+    auto& h = hist[pcOf(midiNote)];
+    h.store(h.load(std::memory_order_relaxed) + sec, std::memory_order_relaxed);
+}
+
+float NoteCollector::seconds(int pitchClass) const { return hist[pcOf(pitchClass)].load(std::memory_order_relaxed); }
+
+uint16_t NoteCollector::mask() const {
+    uint16_t m = 0;
+    for (int k = 0; k < 12; ++k) if (hist[k].load(std::memory_order_relaxed) >= kMinSec) m |= uint16_t(1u << k);
+    return m;
+}
+
+void NoteCollector::suggestion(int& root, Scale& scale, int& distance) const {
+    const uint16_t m = mask();
+    root = 0; scale = Scale::Major; distance = maskSize(m);
+    if (!m) return;
+    float w[12];
+    for (int k = 0; k < 12; ++k) w[k] = hist[k].load(std::memory_order_relaxed);
+    int bestD = 1 << 20; bool best7 = false; float bestW = -1.0f;
+    for (int si = 0; si < kNumBuiltinScales; ++si) {
+        const Scale sc = Scale(si);
+        const bool is7 = scaleSteps(sc).size() == 7;
+        for (int r = 0; r < 12; ++r) {
+            if (sc == Scale::Chromatic && r > 0) break;
+            const int d = maskDistance(m, scaleMask(sc, r));
+            const float wt = w[r] + 0.5f * w[(r + 7) % 12];   // time on the root (and its fifth)
+            bool better = false;
+            if (d != bestD) better = d < bestD;
+            else if (is7 != best7) better = is7;
+            else better = wt > bestW + 1e-6f;
+            if (better) { bestD = d; best7 = is7; bestW = wt; root = r; scale = sc; }
+        }
+    }
+    distance = bestD;
+}
+
+int NoteCollector::suggestedRoot() const { int r; Scale s; int d; suggestion(r, s, d); return r; }
+Scale NoteCollector::suggestedScale() const { int r; Scale s; int d; suggestion(r, s, d); return s; }
 
 } // namespace vox

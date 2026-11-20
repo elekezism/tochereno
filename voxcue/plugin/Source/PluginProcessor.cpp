@@ -10,6 +10,14 @@ juce::StringArray keyNames() {
     return {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 }
 
+bool scaleIsMinor(int scaleIndex) {
+    const auto sc = vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, scaleIndex));
+    const auto& steps = vox::scaleSteps(sc);
+    const bool m3 = std::find(steps.begin(), steps.end(), 3) != steps.end();
+    const bool M3 = std::find(steps.begin(), steps.end(), 4) != steps.end();
+    return m3 && !M3;
+}
+
 juce::String midiNoteName(int note) {
     if (note < 0 || note > 127) return "-";
     return juce::MidiMessage::getMidiNoteName(note, true, true, 5);   // FL Studio: 60 = C5
@@ -72,7 +80,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
                           boolParam(pid::expressionOn, "Expression On", false),
                           floatParam(pid::inputGain, "Input Gain", -24.0f, 24.0f, 0.0f, "dB", 0.1f),
                           boolParam(pid::autoKey, "Auto Key", false),
-                          choiceParam(pid::monitor, "Audio Output", {"Silent", "Monitor input"}, 0));
+                          choiceParam(pid::monitor, "Audio Output", {"Silent", "Monitor input", "Preview synth"}, 0),
+                          floatParam(pid::previewLevel, "Preview Level", -48.0f, 0.0f, -12.0f, "dB", 0.5f),
+                          boolParam(pid::reportLatency, "Report Latency To Host", false));
 
     auto pitchGroup = std::make_unique<juce::AudioProcessorParameterGroup>("pitch", "Pitch", "|");
     pitchGroup->addChild(
@@ -129,7 +139,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
         floatParam(pid::exprCeil, "Level Ceiling", -40.0f, 0.0f, es.ceilDb, "dB", 0.5f),
         floatParam(pid::exprSmoothing, "CC Smoothing", 0.0f, 500.0f, es.smoothingMs, "ms", 1.0f, 40.0f));
 
-    layout.add(std::move(engineGroup), std::move(pitchGroup), std::move(trigGroup), std::move(exprGroup));
+    auto capGroup = std::make_unique<juce::AudioProcessorParameterGroup>("capture", "Capture", "|");
+    capGroup->addChild(boolParam(pid::captureArm, "Capture Armed", true),
+                       choiceParam(pid::captureMode, "Capture Mode", {"All", "Pitch", "Chords", "Triggers"}, 0),
+                       floatParam(pid::takeGap, "Take Gap", 0.5f, 10.0f, 2.0f, "s", 0.1f, 2.0f),
+                       floatParam(pid::capMinNote, "Clean Min Note", 0.0f, 200.0f, 40.0f, "ms", 1.0f));
+
+    layout.add(std::move(engineGroup), std::move(pitchGroup), std::move(trigGroup), std::move(exprGroup),
+               std::move(capGroup));
     return layout;
 }
 
@@ -144,9 +161,15 @@ VoxCueProcessor::VoxCueProcessor()
         engine.triggers.slots[s].note = kDefaultSlotNotes[s];
     }
     cacheParameters();
+    drainBuffer.resize(1024);
+    captureTimer.fn = [this] { pollCapture(); };
+    captureTimer.startTimerHz(20);
 }
 
-VoxCueProcessor::~VoxCueProcessor() { cancelPendingUpdate(); }
+VoxCueProcessor::~VoxCueProcessor() {
+    captureTimer.stopTimer();
+    cancelPendingUpdate();
+}
 
 void VoxCueProcessor::cacheParameters() {
     auto get = [this](const juce::String& id) {
@@ -157,6 +180,9 @@ void VoxCueProcessor::cacheParameters() {
     };
     pPitchOn = get(pid::pitchOn); pTriggersOn = get(pid::triggersOn); pExpressionOn = get(pid::expressionOn);
     pInputGain = get(pid::inputGain); pAutoKey = get(pid::autoKey); pMonitor = get(pid::monitor);
+    pPreviewLevel = get(pid::previewLevel); pReportLatency = get(pid::reportLatency);
+    pCaptureArm = get(pid::captureArm); pCaptureMode = get(pid::captureMode); pTakeGap = get(pid::takeGap);
+    pCapMinNote = get(pid::capMinNote);
 
     pNoteCh = get(pid::noteChannel); pRoot = get(pid::root); pScale = get(pid::scale); pKeyLock = get(pid::keyLock);
     pOctave = get(pid::octave); pBendMode = get(pid::bendMode); pBendRange = get(pid::bendRange);
@@ -256,7 +282,11 @@ void VoxCueProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     ui.sampleRate.store(sampleRate);
     const int lat = engine.latencySamples();
     ui.latency.store(lat);
-    setLatencySamples(lat);
+    ui.reportedLatency.store(desiredLatency());
+    setLatencySamples(ui.reportedLatency.load());
+    synth.prepare(sampleRate);
+    synthBuf.assign(size_t(maxBlock), 0.0f);
+    lastOutputMode = pMonitor.i();
     panicRequest.store(true);   // clean slate for whatever the instrument was holding
 }
 
@@ -326,12 +356,94 @@ void VoxCueProcessor::publishUiState() {
     ui.fireConfidence.store(engine.triggers.lastConfidence());
 }
 
+int VoxCueProcessor::desiredLatency() const { return pReportLatency.on() ? ui.latency.load() : 0; }
+
+void VoxCueProcessor::readTransport(int numSamples) {
+    blockBpm = 0.0;
+    blockPpq = 0.0;
+    blockPlaying = false;
+    blockHasPpq = false;
+    if (auto* ph = getPlayHead()) {
+        if (const auto pos = ph->getPosition()) {
+            if (const auto b = pos->getBpm()) blockBpm = *b;
+            blockPlaying = pos->getIsPlaying();
+            if (const auto q = pos->getPpqPosition()) {
+                blockPpq = *q;
+                blockHasPpq = blockPlaying;
+            }
+        }
+    }
+    ui.hostBpm.store(blockBpm);
+    ui.hostPlaying.store(blockPlaying);
+    if (blockPlaying != lastHostPlaying) {
+        capture::Event e;
+        e.samplePos = audioClock.load(std::memory_order_relaxed);
+        e.bpm = blockBpm;
+        e.ppq = blockPpq;
+        e.flags = uint8_t(capture::Event::transport | (blockPlaying ? capture::Event::hostPlaying : 0)
+                          | (blockHasPpq ? capture::Event::hasPpq : 0));
+        captureFifo.push(e);
+        lastHostPlaying = blockPlaying;
+    }
+    juce::ignoreUnused(numSamples);
+}
+
+void VoxCueProcessor::pushCapture(const juce::MidiBuffer& midi, int numSamples) {
+    const juce::int64 start = audioClock.load(std::memory_order_relaxed);
+    const double sr = ui.sampleRate.load();
+    for (const auto meta : midi) {
+        if (meta.numBytes != 3) continue;
+        const auto* d = meta.data;
+        const int type = d[0] & 0xF0;
+        if (type != 0x80 && type != 0x90 && type != 0xB0 && type != 0xE0) continue;
+        capture::Event e;
+        e.samplePos = start + meta.samplePosition;
+        e.bpm = blockBpm;
+        e.ppq = blockPpq + (blockBpm > 0.0 ? double(meta.samplePosition) / sr * blockBpm / 60.0 : 0.0);
+        e.status = d[0];
+        e.data1 = d[1];
+        e.data2 = d[2];
+        e.flags = uint8_t((blockPlaying ? capture::Event::hostPlaying : 0) | (blockHasPpq ? capture::Event::hasPpq : 0));
+        captureFifo.push(e);
+    }
+    audioClock.store(start + numSamples, std::memory_order_relaxed);
+}
+
+void VoxCueProcessor::renderOutput(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi, int n) {
+    // Audio output: silent (default), monitor the (gain-adjusted) mono input, or the preview synth.
+    const int mode = juce::jlimit(0, 2, pMonitor.i());
+    const int numOut = getTotalNumOutputChannels();
+    if (mode == 2 && lastOutputMode != 2) synth.reset();
+    lastOutputMode = mode;
+    if (mode == 2) {
+        if (int(synthBuf.size()) < n) synthBuf.resize(size_t(n));
+        std::fill(synthBuf.begin(), synthBuf.begin() + n, 0.0f);
+        synth.setTriggerChannel(engine.triggers.settings.channel);
+        synth.setBendRange(engine.notes.settings.bendRangeSemis);
+        synth.render(midi, synthBuf.data(), n);
+        const float level = juce::Decibels::decibelsToGain(pPreviewLevel.get(), -48.0f);
+        for (int ch = 0; ch < numOut; ++ch) {
+            float* dst = buffer.getWritePointer(ch);
+            for (int i = 0; i < n; ++i) dst[i] = synthBuf[size_t(i)] * level;
+        }
+        return;
+    }
+    const float gain = juce::Decibels::decibelsToGain(pInputGain.get());
+    for (int ch = 0; ch < numOut; ++ch) {
+        float* dst = buffer.getWritePointer(ch);
+        if (mode == 1)
+            for (int i = 0; i < n; ++i) dst[i] = mono[size_t(i)] * gain;
+        else
+            juce::FloatVectorOperations::clear(dst, n);
+    }
+}
+
 void VoxCueProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     const int numIn = getTotalNumInputChannels();
-    const int numOut = getTotalNumOutputChannels();
     midi.clear();   // NEEDS_MIDI_INPUT is off; never pass anything through
+    readTransport(n);
 
     // Mix input to mono (preallocated; only grows if the host breaks its block-size promise).
     if (int(mono.size()) < n) mono.resize(size_t(n));
@@ -378,23 +490,19 @@ void VoxCueProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         emit(midiOut, midi, n);
         publishUiState();
 
-        const int lat = engine.latencySamples();
-        if (lat != ui.latency.load()) {
-            ui.latency.store(lat);
-            triggerAsyncUpdate();
-        }
+        ui.latency.store(engine.latencySamples());
     }
 
-    // Audio output: silent (default) or monitor the (gain-adjusted) mono input.
-    const bool monitor = pMonitor.i() == 1;
-    const float gain = juce::Decibels::decibelsToGain(pInputGain.get());
-    for (int ch = 0; ch < numOut; ++ch) {
-        float* dst = buffer.getWritePointer(ch);
-        if (monitor)
-            for (int i = 0; i < n; ++i) dst[i] = mono[size_t(i)] * gain;
-        else
-            juce::FloatVectorOperations::clear(dst, n);
+    // Latency is only reported when asked for: FL Studio would otherwise delay-compensate the whole
+    // project by the analysis window, which hurts live playing. MIDI is already emitted as early as possible.
+    const int want = desiredLatency();
+    if (want != ui.reportedLatency.load()) {
+        ui.reportedLatency.store(want);
+        triggerAsyncUpdate();
     }
+
+    renderOutput(buffer, midi, n);
+    pushCapture(midi, n);
 }
 
 void VoxCueProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
@@ -408,13 +516,16 @@ void VoxCueProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juc
             emit(midiOut, midi, buffer.getNumSamples());
         }
         appendPanic(midi, lastNoteCh, lastTrigCh, lastExprCh);
+        synth.reset();
     }
+    readTransport(buffer.getNumSamples());
+    pushCapture(midi, buffer.getNumSamples());
     // Bypassed: let the input through untouched (standard effect-bypass behaviour).
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear(ch, 0, buffer.getNumSamples());
 }
 
-void VoxCueProcessor::handleAsyncUpdate() { setLatencySamples(ui.latency.load()); }
+void VoxCueProcessor::handleAsyncUpdate() { setLatencySamples(ui.reportedLatency.load()); }
 
 juce::String VoxCueProcessor::getSlotName(int slot) const {
     if (slot < 0 || slot >= vox::kMaxTriggerSlots) return {};
@@ -429,6 +540,14 @@ void VoxCueProcessor::setSlotName(int slot, const juce::String& name) {
 }
 
 void VoxCueProcessor::getStateInformation(juce::MemoryBlock& destData) {
+    if (auto xml = createStateXml()) copyXmlToBinary(*xml, destData);
+}
+
+void VoxCueProcessor::setStateInformation(const void* data, int sizeInBytes) {
+    if (auto xml = getXmlFromBinary(data, sizeInBytes)) applyStateXml(*xml);
+}
+
+std::unique_ptr<juce::XmlElement> VoxCueProcessor::createStateXml() {
     auto state = apvts.copyState();
     juce::ValueTree trig("Triggers");
     {
@@ -442,13 +561,12 @@ void VoxCueProcessor::getStateInformation(juce::MemoryBlock& destData) {
     }
     state.removeChild(state.getChildWithName("Triggers"), nullptr);
     state.appendChild(trig, nullptr);
-    if (auto xml = state.createXml()) copyXmlToBinary(*xml, destData);
+    return state.createXml();
 }
 
-void VoxCueProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    auto xml = getXmlFromBinary(data, sizeInBytes);
-    if (xml == nullptr || !xml->hasTagName(apvts.state.getType())) return;
-    auto state = juce::ValueTree::fromXml(*xml);
+bool VoxCueProcessor::applyStateXml(const juce::XmlElement& xml) {
+    if (!xml.hasTagName(apvts.state.getType())) return false;
+    auto state = juce::ValueTree::fromXml(xml);
     auto trig = state.getChildWithName("Triggers");
     state.removeChild(trig, nullptr);
     apvts.replaceState(state);
@@ -460,6 +578,9 @@ void VoxCueProcessor::setStateInformation(const void* data, int sizeInBytes) {
         if (!blob.empty() && engine.triggers.deserialize(blob)) {
             for (int s = 0; s < vox::kMaxTriggerSlots; ++s)
                 slotNames[s] = juce::String(engine.triggers.slots[s].name);
+        } else if (blob.empty() && trig.hasProperty("data")) {
+            // explicitly empty training (e.g. a factory profile): forget all examples
+            for (int s = 0; s < vox::kMaxTriggerSlots; ++s) engine.triggers.clearSlot(s);
         }
         for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
             const auto key = juce::Identifier("name" + juce::String(s + 1));
@@ -468,6 +589,128 @@ void VoxCueProcessor::setStateInformation(const void* data, int sizeInBytes) {
         }
     }
     panicRequest.store(true);
+    return true;
+}
+
+//==============================================================================
+// Profiles
+namespace {
+constexpr const char* kProfileProp = "profileName";
+}
+
+juce::String VoxCueProcessor::getProfileName() const {
+    return apvts.state.getProperty(kProfileProp).toString();
+}
+
+void VoxCueProcessor::setProfileName(const juce::String& name) {
+    apvts.state.setProperty(kProfileProp, name, nullptr);
+}
+
+bool VoxCueProcessor::loadProfile(const juce::String& name, juce::String* error) {
+    auto xml = profiles.load(name, error);
+    if (xml == nullptr) return false;
+    if (!applyStateXml(*xml)) {
+        if (error != nullptr) *error = "The profile does not contain VoxCue settings.";
+        return false;
+    }
+    setProfileName(ProfileManager::sanitise(name));
+    return true;
+}
+
+bool VoxCueProcessor::saveProfile(const juce::String& name, juce::String* error) {
+    const auto clean = ProfileManager::sanitise(name);
+    setProfileName(clean);
+    auto xml = createStateXml();
+    return xml != nullptr && profiles.save(clean, *xml, error);
+}
+
+void VoxCueProcessor::ensureFactoryProfiles(bool force) {
+    if (factoryChecked && !force) return;
+    factoryChecked = true;
+    profiles.installFactoryProfiles([this] { return makeFactoryProfiles(); }, force);
+}
+
+std::vector<ProfileManager::Factory> VoxCueProcessor::makeFactoryProfiles() const {
+    using Overrides = std::vector<std::pair<juce::String, float>>;
+    auto make = [this](const juce::String& name, const Overrides& overrides,
+                       std::initializer_list<const char*> slotNamesList) {
+        // Every parameter at its default, then the profile's overrides.
+        auto xml = std::make_unique<juce::XmlElement>(apvts.state.getType().toString());
+        xml->setAttribute(kProfileProp, name);
+        for (auto* p : getParameters()) {
+            auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p);
+            if (rp == nullptr) continue;
+            float v = rp->convertFrom0to1(rp->getDefaultValue());
+            for (const auto& o : overrides)
+                if (rp->getParameterID() == o.first) v = o.second;
+            auto* e = xml->createNewChildElement("PARAM");
+            e->setAttribute("id", rp->getParameterID());
+            e->setAttribute("value", double(v));
+        }
+        auto* trig = xml->createNewChildElement("Triggers");
+        trig->setAttribute("data", "");   // empty training
+        int s = 0;
+        for (const auto* n : slotNamesList) trig->setAttribute("name" + juce::String(++s), n);
+        for (; s < vox::kMaxTriggerSlots; ++s) trig->setAttribute("name" + juce::String(s + 1), kDefaultSlotNames[s]);
+        ProfileManager::Factory f;
+        f.name = name;
+        f.state = std::move(xml);
+        return f;
+    };
+
+    std::vector<ProfileManager::Factory> out;
+    out.push_back(make("Beatbox Kit",
+                       {{pid::pitchOn, 0.0f}, {pid::triggersOn, 1.0f}, {pid::expressionOn, 0.0f},
+                        {pid::slotNote(0), 36.0f}, {pid::slotNote(1), 38.0f}, {pid::slotNote(2), 42.0f},
+                        {pid::slotNote(3), 46.0f}, {pid::slotOn(4), 0.0f}, {pid::slotOn(5), 0.0f}, {pid::slotOn(6), 0.0f},
+                        {pid::slotOn(7), 0.0f},
+                        {pid::captureMode, 3.0f}},
+                       {"Kick", "Snare", "Hat", "Open Hat"}));
+    out.push_back(make(juce::String::fromUTF8("Melody \xe2\x80\x93 Major Key"),
+                       {{pid::pitchOn, 1.0f}, {pid::triggersOn, 0.0f}, {pid::root, 0.0f},
+                        {pid::scale, float(int(vox::Scale::Major))}, {pid::keyLock, 1.0f}, {pid::autoKey, 0.0f},
+                        {pid::bendMode, 0.0f}, {pid::chordsOn, 0.0f}, {pid::captureMode, 1.0f}},
+                       {}));
+    out.push_back(make(juce::String::fromUTF8("Bass \xe2\x80\x93 Octave Down"),
+                       {{pid::pitchOn, 1.0f}, {pid::triggersOn, 0.0f}, {pid::octave, -1.0f}, {pid::root, 9.0f},
+                        {pid::scale, float(int(vox::Scale::NaturalMinor))}, {pid::keyLock, 1.0f},
+                        {pid::autoKey, 0.0f}, {pid::chordsOn, 0.0f}, {pid::hysteresis, 55.0f},
+                        {pid::captureMode, 1.0f}},
+                       {}));
+    return out;
+}
+
+//==============================================================================
+// Capture (message thread)
+void VoxCueProcessor::pollCapture() {
+    capture::Settings s;
+    s.armed = pCaptureArm.on();
+    const int mode = juce::jlimit(0, 3, pCaptureMode.i());
+    s.capturePitch = mode == 0 || mode == 1;
+    s.captureChords = mode == 0 || mode == 2;
+    s.captureTriggers = mode == 0 || mode == 3;
+    s.pitchChannel = juce::jlimit(1, 16, pNoteCh.i());
+    s.chordChannel = s.pitchChannel;   // chords currently share the note channel
+    s.triggerChannel = juce::jlimit(1, 16, pTrigCh.i());
+    s.takeGapSec = double(pTakeGap.get());
+    s.clean.minNoteMs = double(pCapMinNote.get());
+    if (pAutoKey.on() && ui.keyConfidence.load() > 0.0f) {
+        s.userRoot = ui.keyRoot.load();
+        s.userMinor = ui.keyMinor.load();
+    } else {
+        s.userRoot = juce::jlimit(0, 11, pRoot.i());
+        s.userMinor = scaleIsMinor(pScale.i());
+    }
+    capture.setSampleRate(ui.sampleRate.load());
+    capture.setSettings(s);
+
+    for (;;) {
+        const int got = captureFifo.pop(drainBuffer.data(), int(drainBuffer.size()));
+        for (int i = 0; i < got; ++i) capture.handle(drainBuffer[size_t(i)]);
+        if (got < int(drainBuffer.size())) break;
+    }
+    capture.update(audioClock.load());
+    ui.captureDropped.store(captureFifo.dropped());
 }
 
 juce::AudioProcessorEditor* VoxCueProcessor::createEditor() { return new VoxCueEditor(*this); }

@@ -24,7 +24,24 @@ public:
     TriggerEngine triggers;
     ExpressionEngine expression;
     KeyDetector keyDetect;
-    bool autoKey = false;   // when true, NoteTracker root/scale follow keyDetect (major/minor)
+    NoteCollector collector;
+
+    // Auto key detect (F20). While listening, notes are snapped chromatically and fed (with their
+    // real sounding time) to keyDetect. Once at least autoKeyMinNotes distinct pitch classes were
+    // heard and the best candidate's confidence >= autoKeyThreshold, the key locks: notes.settings
+    // root/scale are set to it and stay until redetectKey() (or autoKey is switched off and on).
+    bool autoKey = false;
+    float autoKeyThreshold = 0.6f;
+    int autoKeyMinNotes = 6;
+    void redetectKey();                 // thread-safe: forget the detected key and listen again
+    bool keyLocked() const { return uiKeyLocked.load(); }
+
+    // Sing-in-notes (F19): call collector.start() / collector.stop() (any thread). While active,
+    // notes are snapped chromatically and their sounding time is collected.
+    // applyCollectedNotes(): settings.scale = Custom, customMask = collector.mask(), root =
+    // collector.suggestedRoot(); stops the collector. Returns false (and changes nothing) if no
+    // note was collected. Call between process() calls (it writes notes.settings).
+    bool applyCollectedNotes();
 
     // mono input; MIDI events appended sorted by sampleOffset
     void process(const float* mono, int n, MidiOut& out);
@@ -34,11 +51,20 @@ public:
     // Read-only UI state
     std::atomic<float> uiPitch{0}, uiLevelDb{-120};
     std::atomic<int> uiNote{-1};
+    // Auto key UI state: best candidate so far (or the locked key), its confidence, lock flag and
+    // the number of distinct pitch classes heard. uiKeyScale holds int(Scale).
+    std::atomic<int> uiKeyRoot{0}, uiKeyScale{int(Scale::Major)}, uiKeyNotes{0};
+    std::atomic<float> uiKeyConfidence{0.0f};
+    std::atomic<bool> uiKeyLocked{false};
+    std::atomic<int> uiCollectedMask{0};   // collector.mask() while collecting
 
 private:
     std::vector<float> buf;
     std::vector<PitchTracker::Estimate> est;
     double sr = 48000.0;
+    bool keyIsLocked = false;
+    bool prevAutoKey = false;
+    std::atomic<bool> redetectRequest{false};
 };
 
 } // namespace vox

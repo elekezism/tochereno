@@ -191,7 +191,7 @@ void testEnvelope() {
     const long silStart = long(x.size());
     testsig::append(x, testsig::silence(sr, 1.0));
     ExpressionEngine eng; eng.prepare(sr, 256);
-    eng.settings.vowelOn = false;
+    eng.settings.a.on = eng.settings.e.on = eng.settings.o.on = false;
     Run r = runSignal(eng, x, 256);
     int prev = -1;
     for (int k = 0; k < 3; ++k) {
@@ -279,7 +279,7 @@ void testBlockSizesAndRouting() {
         std::vector<Ev> ref;
         for (int bs : {32, 64, 100, 128, 256, 333, 512, 1024}) {
             ExpressionEngine eng; eng.prepare(sr, bs);
-            eng.settings.channel = 5; eng.settings.envCC = 2; eng.settings.ccA = 70; eng.settings.ccE = 71; eng.settings.ccO = 72;
+            eng.settings.channel = 5; eng.settings.env.cc = 2; eng.settings.a.cc = 70; eng.settings.e.cc = 71; eng.settings.o.cc = 72;
             Run r = runSignal(eng, x, bs);
             CHECK(r.offsetsOk);
             for (auto& e : r.ev) {
@@ -301,7 +301,7 @@ void testBlockSizesAndRouting() {
     }
     // Disabled outputs send nothing.
     ExpressionEngine eng; eng.prepare(44100, 256);
-    eng.settings.envOn = false; eng.settings.vowelOn = false;
+    eng.settings.env.on = eng.settings.a.on = eng.settings.e.on = eng.settings.o.on = false;
     Run r = runSignal(eng, formantVowel(44100, 120, kVowels[0].F, 0.5), 256);
     CHECK(r.ev.empty());
 }
@@ -351,6 +351,107 @@ void testLatencyAndCpu() {
     }
 }
 
+
+// F43: per-dial on/off and output range (incl. inverted).
+void testDialRanges() {
+    std::printf("-- per-dial range / on-off\n");
+    const double sr = 48000;
+    ExpressionSettings def;
+    CHECK(def.env.on && def.env.cc == 11 && def.a.cc == 20 && def.e.cc == 21 && def.o.cc == 22);
+    CHECK(def.env.outMin == 0 && def.env.outMax == 127 && def.o.outMin == 0 && def.o.outMax == 127);
+    std::vector<float> x = testsig::silence(sr, 0.2);
+    testsig::append(x, formantVowel(sr, 150, kVowels[0].F, 1.0, 0.3));   // loud /a/
+    const long aEnd = long(x.size());
+    testsig::append(x, testsig::silence(sr, 1.5));
+    ExpressionEngine eng; eng.prepare(sr, 128);
+    eng.settings.env.outMin = 20; eng.settings.env.outMax = 100;
+    eng.settings.a.outMin = 127; eng.settings.a.outMax = 0;      // inverted
+    eng.settings.e.on = false;
+    eng.settings.o.outMin = 40; eng.settings.o.outMax = 60;
+    Run r = runSignal(eng, x, 128);
+    int envMin = 999, envMax = -1, aMin = 999, oMin = 999, oMax = -1, eCount = 0;
+    for (auto& e : r.ev) {
+        const int v = e.e.data2;
+        if (e.e.data1 == 11) { envMin = std::min(envMin, v); envMax = std::max(envMax, v); }
+        if (e.e.data1 == 20) aMin = std::min(aMin, v);
+        if (e.e.data1 == 21) ++eCount;
+        if (e.e.data1 == 22) { oMin = std::min(oMin, v); oMax = std::max(oMax, v); }
+    }
+    const int aDuring = ccAt(r.ev, 20, aEnd - long(0.05 * sr));
+    std::printf("   env %d..%d (range 20..100), A inverted: during /a/ %d, after %d; O %d..%d (40..60); E msgs %d\n",
+                envMin, envMax, aDuring, ccAt(r.ev, 20, long(x.size())), oMin, oMax, eCount);
+    CHECK(envMin >= 20 && envMax <= 100 && envMax > 80);
+    CHECK(ccAt(r.ev, 11, long(x.size())) == 20);
+    CHECK(aDuring < 50);
+    CHECK(ccAt(r.ev, 20, long(x.size())) == 127);
+    CHECK(oMin >= 40 && oMax <= 60);
+    CHECK(eCount == 0);
+    // out-of-range settings are clamped, not wrapped
+    ExpressionEngine e2; e2.prepare(sr, 128);
+    e2.settings.env.outMin = -50; e2.settings.env.outMax = 500; e2.settings.env.cc = 300;
+    Run r2 = runSignal(e2, x, 128);
+    for (auto& e : r2.ev) if (e.e.data1 == 127) CHECK(e.e.data2 <= 127);
+    CHECK(ccAt(r2.ev, 127, aEnd) > 100);
+}
+
+// F44: MAP / MIDI-learn sweep.
+void testLearn() {
+    std::printf("-- MIDI learn helper\n");
+    const double sr = 48000;
+    const int block = 128;
+    auto x = formantVowel(sr, 150, kVowels[0].F, 3.0, 0.1, 0.0);
+    ExpressionEngine eng; eng.prepare(sr, block);
+    eng.settings.o.on = false;     // learning works for a dial that is switched off, too
+    CHECK(eng.learningDial() == -1);
+    eng.requestLearn(7); eng.requestLearn(-1);   // ignored
+    const long tReq = long(1.0 * sr) / block * block;
+    std::vector<Ev> ev;
+    MidiOut out;
+    bool sawLearning = false, offsetsOk = true;
+    for (long pos = 0; pos < long(x.size()); pos += block) {
+        if (pos == tReq) eng.requestLearn(kDialO);
+        out.clear();
+        eng.process(x.data() + pos, block, out);
+        for (auto& e : out) { if (e.sampleOffset < 0 || e.sampleOffset >= block) offsetsOk = false; ev.push_back({pos + e.sampleOffset, e}); }
+        if (pos > tReq && pos < tReq + long(0.9 * sr) && eng.learningDial() == kDialO) sawLearning = true;
+    }
+    CHECK(offsetsOk && sawLearning);
+    CHECK(eng.learningDial() == -1);
+    const long tEnd = tReq + long(ExpressionEngine::kLearnSeconds * sr);
+    std::vector<int> sweep;
+    int others = 0; long lastT = -1, minGap = 1L << 40;
+    for (auto& e : ev) {
+        if (e.t < tReq || e.t >= tEnd) continue;
+        if (e.e.data1 != 22) { ++others; continue; }
+        if (lastT >= 0) minGap = std::min(minGap, e.t - lastT);
+        lastT = e.t;
+        sweep.push_back(e.e.data2);
+    }
+    int peakIdx = 0;
+    for (size_t k = 0; k < sweep.size(); ++k) if (sweep[k] > sweep[size_t(peakIdx)]) peakIdx = int(k);
+    bool upMono = true, downMono = true;
+    for (int k = 1; k <= peakIdx; ++k) if (sweep[size_t(k)] < sweep[size_t(k - 1)]) upMono = false;
+    for (size_t k = size_t(peakIdx) + 1; k < sweep.size(); ++k) if (sweep[k] > sweep[k - 1]) downMono = false;
+    std::printf("   sweep on CC22: %zu msgs, first %d, peak %d, last %d, min gap %.2f ms, other CCs during sweep %d\n",
+                sweep.size(), sweep.empty() ? -1 : sweep.front(), sweep.empty() ? -1 : sweep[size_t(peakIdx)],
+                sweep.empty() ? -1 : sweep.back(), minGap * 1000.0 / sr, others);
+    CHECK(others == 0);
+    CHECK(sweep.size() > 60);
+    CHECK(!sweep.empty() && sweep.front() <= 2 && sweep[size_t(peakIdx)] == 127 && sweep.back() == 0);
+    CHECK(upMono && downMono);
+    CHECK(minGap >= long(std::ceil(sr / ExpressionSettings{}.maxRateHz)));
+    // afterwards: normal output resumes and enabled dials re-send their values promptly; CC22 (off) stays silent
+    int resent[3] = {0, 0, 0}, o22 = 0;
+    for (auto& e : ev) {
+        if (e.t < tEnd) continue;
+        if (e.e.data1 == 22) ++o22;
+        if (e.t < tEnd + long(0.02 * sr)) { if (e.e.data1 == 11) ++resent[0]; if (e.e.data1 == 20) ++resent[1]; if (e.e.data1 == 21) ++resent[2]; }
+    }
+    CHECK(resent[0] && resent[1] && resent[2]);
+    CHECK(o22 == 0);
+    CHECK(ccAt(ev, 20, long(x.size())) > 64);   // /a/ still reported after the sweep
+}
+
 } // namespace
 
 int main() {
@@ -360,5 +461,7 @@ int main() {
     testRateAndDuplicates();
     testBlockSizesAndRouting();
     testLatencyAndCpu();
+    testDialRanges();
+    testLearn();
     TEST_MAIN_END();
 }

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <initializer_list>
 #include <string>
 
 using namespace vox;
@@ -74,7 +75,8 @@ double medianHz(const std::vector<float>& x, double sr, double skipSec, float* m
 }
 
 void testScales() {
-    CHECK(int(Scale::Count) == 14);
+    CHECK(kNumBuiltinScales == 15);
+    CHECK(int(Scale::Count) == 16 && int(Scale::Custom) == 15);
     for (int i = 0; i < int(Scale::Count); ++i) {
         CHECK(scaleName(Scale(i)) != nullptr);
         const auto& st = scaleSteps(Scale(i));
@@ -331,21 +333,25 @@ void testChords() {
     CHECK(chordFor(60, 0, Scale::Major, inv) == (std::vector<int>{55, 60, 64}));
     ChordSettings bass = cs; bass.includeRootBass = true;
     CHECK(chordFor(60, 0, Scale::Major, bass) == (std::vector<int>{48, 60, 64, 67}));
-    ChordSettings open = cs; open.voicing = Voicing::Open;
-    CHECK(chordFor(60, 0, Scale::Major, open) == (std::vector<int>{60, 67, 76}));
+    ChordSettings cl = cs; cl.voicing = Voicing::Cluster;
+    CHECK(chordFor(60, 0, Scale::Major, cl) == (std::vector<int>{60, 62, 64, 67}));
     ChordSettings spread = cs; spread.voicing = Voicing::Spread;
-    CHECK(chordFor(60, 0, Scale::Major, spread) == (std::vector<int>{60, 79, 88}));
+    CHECK(chordFor(60, 0, Scale::Major, spread) == (std::vector<int>{60, 79, 88, 96}));
     // Clamping, dedupe, always contains the note
     CHECK(chordFor(126, 0, Scale::Chromatic, cs) == (std::vector<int>{118, 121, 126}));
     ChordSettings pw = cs; pw.degree[0] = ChordQuality::Power; pw.inversion = 2;
     auto p = chordFor(60, 0, Scale::Major, pw);
     CHECK(std::find(p.begin(), p.end(), 60) != p.end());
     for (size_t i = 1; i < p.size(); ++i) CHECK(p[i] > p[i - 1]);
-    for (int n = 0; n < 128; ++n) for (int s = 0; s < int(Scale::Count); ++s) {
-        ChordSettings all = cs; all.voicing = Voicing::Spread; all.includeRootBass = true; all.inversion = 3;
+    for (int n = 0; n < 128; ++n) for (int s = 0; s < int(Scale::Count); ++s) for (int v = 0; v < int(Voicing::Count); ++v)
+        for (int q = 0; q < int(ChordQuality::Count); ++q) {
+        ChordSettings all = cs; all.voicing = Voicing(v); all.includeRootBass = true; all.inversion = 3;
+        all.degree[0] = all.degree[1] = all.degree[2] = all.degree[3] = all.degree[4] = all.degree[5] = all.degree[6] = ChordQuality(q);
         auto c = chordFor(n, 5, Scale(s), all);
+        // Notes near the top of the MIDI range are octave-folded and may collide; the sung note stays.
         CHECK(std::find(c.begin(), c.end(), n) != c.end());
-        for (int v : c) CHECK(v >= 0 && v <= 127);
+        for (int x : c) CHECK(x >= 0 && x <= 127);
+        for (size_t i = 1; i < c.size(); ++i) CHECK(c[i] > c[i - 1]);
     }
     CHECK(std::string(chordQualityName(ChordQuality::Dom7)) == "Dom7");
 }
@@ -369,6 +375,396 @@ void testKeyDetector() {
     CHECK(root == 0); CHECK(!minor); CHECK(conf > 0.6f);
 }
 
+
+std::vector<int> ons1(const std::vector<TimedEvent>& ev, int channel) {   // note-ons on a channel (1-based)
+    std::vector<int> r;
+    for (auto& e : ev) if (isOn(e.ev) && (e.ev.status & 0x0F) == channel - 1) r.push_back(e.ev.data1);
+    std::sort(r.begin(), r.end());
+    return r;
+}
+
+void testCustomScales() {
+    CHECK(std::string(scaleName(Scale::PhrygianDominant)) == "Phrygian Dominant");
+    CHECK(scaleSteps(Scale::PhrygianDominant) == (std::vector<int>{0, 1, 4, 5, 7, 8, 10}));
+    CHECK(std::string(scaleName(Scale::Custom)) == "Custom");
+    CHECK(scaleMask(Scale::Major, 0) == 0x0AB5);
+    CHECK(scaleMask(Scale::Major, 2) == ((1 << 2) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 9) | (1 << 11) | (1 << 1)));
+    CHECK(scaleMask(Scale::Chromatic, 5) == kChromaticMask);
+    for (int s = 0; s < kNumBuiltinScales; ++s) for (int r = 0; r < 12; ++r)
+        for (int n = 40; n < 64; ++n) CHECK(inScale(n, r, Scale(s)) == inScale(n, scaleMask(Scale(s), r)));
+    CHECK(maskSize(0x0AB5) == 7 && maskDistance(0x0AB5, 0x0AB5 | (1 << 6)) == 1);
+    CHECK(effectiveMask(Scale::Custom, 3, 0) == kChromaticMask);
+    CHECK(effectiveMask(Scale::Custom, 3, 0x91) == 0x91);
+    CHECK(effectiveMask(Scale::Major, 0, 0x91) == 0x0AB5);
+
+    // Custom set {C, E, G}
+    const uint16_t ceg = (1 << 0) | (1 << 4) | (1 << 7);
+    CHECK(inScale(64, ceg) && inScale(55, ceg) && !inScale(62, ceg));
+    CHECK(snapToScale(61.9f, ceg) == 60);
+    CHECK(snapToScale(62.0f, ceg) == 64);          // tie -> upwards
+    CHECK(snapToScale(62.0f, ceg, 60) == 60);      // tie -> towards prev
+    CHECK(snapToScale(65.4f, ceg) == 64);
+    CHECK(snapToScale(66.0f, ceg) == 67);
+    CHECK(snapToScale(70.0f, uint16_t(1 << 0)) == 72);   // single pitch class: always reachable
+    CHECK(snapToScale(61.2f, uint16_t(0)) == 61);        // empty = chromatic
+    CHECK(snapToScale(66.4f, scaleMask(Scale::Major, 0)) == snapToScale(66.4f, 0, Scale::Major));
+
+    // closestScale
+    int root = -1, d = -1;
+    CHECK(closestScale(0x0AB5, root, -1, &d) == int(Scale::Major) && root == 0 && d == 0);
+    CHECK(closestScale(0x0AB5, root, 9, &d) == int(Scale::NaturalMinor) && root == 9 && d == 0);
+    CHECK(closestScale(0x0AB5, root, 2, &d) == int(Scale::Dorian) && root == 2);
+    CHECK(closestScale(scaleMask(Scale::HarmonicMinor, 9), root) == int(Scale::HarmonicMinor) && root == 9);
+    CHECK(closestScale(scaleMask(Scale::PhrygianDominant, 4), root, 4) == int(Scale::PhrygianDominant) && root == 4);
+    const int sc = closestScale(uint16_t(0x0AB5 | (1 << 6)), root, -1, &d);    // C major + F#
+    CHECK(d == 1 && scaleSteps(Scale(sc)).size() == 7);
+    const uint16_t pent = scaleMask(Scale::MajorPentatonic, 0);
+    CHECK(closestScale(pent, root, -1, &d) == int(Scale::MajorPentatonic) && root == 0 && d == 0);
+    CHECK(closestScale(pent, root, 9, &d) == int(Scale::MinorPentatonic) && root == 9);
+    CHECK(closestScale(ceg, root, -1, &d) >= 0 && d > 0);
+    CHECK(closestScale(0, root) == int(Scale::Chromatic) && root == 0);
+    CHECK(closestScale(kChromaticMask, root, -1, &d) == int(Scale::Chromatic) && d == 0);
+
+    // Chords availability (F29)
+    Scale ms; int mr;
+    CHECK(matchBuiltinScale(0x0AB5, 9, ms, mr) && ms == Scale::NaturalMinor && mr == 9);
+    CHECK(!matchBuiltinScale(ceg, 0, ms, mr));
+    CHECK(chordsAvailable(Scale::Major, ceg));
+    CHECK(chordsAvailable(Scale::Custom, 0x0AB5));
+    CHECK(chordsAvailable(Scale::Custom, pent));
+    CHECK(!chordsAvailable(Scale::Custom, ceg));
+    CHECK(!chordsAvailable(Scale::Custom, uint16_t(0x0AB5 | (1 << 6))));
+
+    // NoteTracker snapping to a custom mask, and chord availability on the tracker.
+    const double sr = 48000;
+    NoteSettings ns; ns.scale = Scale::Custom; ns.customMask = ceg;
+    auto ons = onsOf(runNotes(testsig::voice(sr, midiToHz(62.3f), 0.4), sr, ns));
+    CHECK(ons.size() == 1);
+    if (!ons.empty()) CHECK(ons[0].ev.data1 == 64);
+    ons = onsOf(runNotes(testsig::voice(sr, midiToHz(61.0f), 0.4), sr, ns));
+    CHECK(ons.size() == 1);
+    if (!ons.empty()) CHECK(ons[0].ev.data1 == 60);
+    {
+        NoteTracker nt; nt.settings = ns;
+        CHECK(!nt.chordsAvailable());
+        CHECK(nt.activeMask() == ceg);
+        nt.settings.customMask = 0x0AB5;
+        CHECK(nt.chordsAvailable());
+        nt.forceChromatic = true;
+        CHECK(nt.activeMask() == kChromaticMask);
+    }
+    // chords on + unmatched custom set -> melody note only
+    ns.chordsOn = true;
+    CHECK(onsOf(runNotes(testsig::voice(sr, midiToHz(60), 0.4), sr, ns)).size() == 1);
+    // chords on + custom set matching D dorian (white keys, root D) -> D F A
+    ns.customMask = 0x0AB5; ns.root = 2;
+    auto ev = runNotes(testsig::voice(sr, midiToHz(62), 0.4), sr, ns);
+    CHECK(ons1(ev, 1) == (std::vector<int>{62, 65, 69}));
+}
+
+void testCollector() {
+    NoteCollector c;
+    CHECK(!c.isActive() && c.mask() == 0);
+    c.start();
+    CHECK(c.isActive() && c.active);
+    // A minor pentatonic melody (A C D E G) + a 30 ms F# glitch (below the 80 ms threshold).
+    const int notes[] = {57, 60, 62, 64, 67, 66, 69, 64, 57};
+    const float secs[] = {0.3f, 0.3f, 0.2f, 0.25f, 0.2f, 0.03f, 0.2f, 0.15f, 0.4f};
+    for (size_t i = 0; i < 9; ++i) c.addNote(notes[i], secs[i]);
+    const uint16_t pentA = (1 << 9) | (1 << 0) | (1 << 2) | (1 << 4) | (1 << 7);
+    CHECK(c.mask() == pentA);
+    CHECK_NEAR(c.seconds(9), 0.9, 1e-4);
+    CHECK(c.suggestedRoot() == 9);
+    CHECK(c.suggestedScale() == Scale::MinorPentatonic);
+    // Add B and F -> the white keys, A has the most time -> A natural minor.
+    c.addNote(71, 0.2f); c.addNote(65, 0.1f);
+    CHECK(c.mask() == 0x0AB5);
+    CHECK(c.suggestedRoot() == 9 && c.suggestedScale() == Scale::NaturalMinor);
+    int r; Scale s; int d;
+    c.suggestion(r, s, d);
+    CHECK(d == 0);
+    c.stop();
+    CHECK(!c.isActive());
+    c.start();
+    CHECK(c.mask() == 0);
+    // Same notes, C-centred -> C major.
+    for (int n : {60, 64, 67, 60, 62, 65, 69, 71}) c.addNote(n, 0.15f);
+    CHECK(c.suggestedRoot() == 0 && c.suggestedScale() == Scale::Major);
+}
+
+void testKeyRanking() {
+    KeyDetector kd;
+    KeyCandidate top[120];
+    auto feed = [&](std::initializer_list<int> notes, std::initializer_list<float> d) {
+        kd.reset();
+        auto di = d.begin();
+        for (int n : notes) { kd.addNote(n, *di); if (di + 1 != d.end()) ++di; }
+    };
+    auto check = [&](int root, Scale sc, const char* what) {
+        const int n = kd.rank(top, 120);
+        CHECK(n == 120);
+        for (int i = 1; i < n; ++i) CHECK(top[i].score <= top[i - 1].score + 0.0201f);
+        if (top[0].root != root || top[0].scale != sc)
+            std::printf("  key %s: got %d %s (%.3f)\n", what, top[0].root, scaleName(top[0].scale), top[0].score);
+        CHECK(top[0].root == root && top[0].scale == sc);
+        for (int i = 0; i < n; ++i) CHECK(KeyDetector::isCandidate(top[i].scale));
+    };
+    // D dorian: D-centred, white keys (B natural)
+    feed({62, 64, 65, 67, 69, 71, 72, 74, 69, 62, 65, 62}, {1.0f, 0.3f, 0.4f, 0.3f, 0.6f, 0.3f, 0.3f, 0.8f, 0.5f, 0.8f, 0.3f, 1.0f});
+    check(2, Scale::Dorian, "D dorian");
+    // G mixolydian
+    feed({67, 69, 71, 72, 74, 76, 77, 79, 74, 67, 71, 67}, {1.0f, 0.3f, 0.4f, 0.3f, 0.6f, 0.3f, 0.4f, 0.8f, 0.5f, 0.8f, 0.3f, 1.0f});
+    check(7, Scale::Mixolydian, "G mixolydian");
+    // A harmonic minor (G#)
+    feed({69, 71, 72, 74, 76, 77, 80, 81, 76, 69, 72, 69}, {1.0f, 0.3f, 0.4f, 0.3f, 0.6f, 0.3f, 0.4f, 0.8f, 0.5f, 0.8f, 0.3f, 1.0f});
+    check(9, Scale::HarmonicMinor, "A harmonic minor");
+    // E phrygian dominant (same notes, E-centred)
+    feed({64, 65, 68, 69, 71, 72, 74, 76, 71, 64, 68, 64}, {1.0f, 0.4f, 0.4f, 0.3f, 0.6f, 0.3f, 0.3f, 0.8f, 0.5f, 0.8f, 0.4f, 1.0f});
+    check(4, Scale::PhrygianDominant, "E phrygian dominant");
+    // E major
+    feed({64, 66, 68, 69, 71, 73, 75, 76, 71, 64, 68, 64}, {1.0f, 0.3f, 0.4f, 0.3f, 0.6f, 0.3f, 0.3f, 0.8f, 0.5f, 0.8f, 0.3f, 1.0f});
+    check(4, Scale::Major, "E major");
+    int r; Scale s; float conf;
+    kd.bestScale(r, s, conf);
+    CHECK(r == 4 && s == Scale::Major && conf > 0.6f);
+    CHECK(kd.distinctNotes() == 7);
+    CHECK(kd.distinctNotes(2.0f) == 1);   // only E has >= 2 s
+    CHECK(!KeyDetector::isCandidate(Scale::Chromatic) && !KeyDetector::isCandidate(Scale::Custom)
+          && !KeyDetector::isCandidate(Scale::Blues) && KeyDetector::isCandidate(Scale::PhrygianDominant));
+}
+
+void testBendTargets() {
+    const double sr = 48000;
+    auto x = testsig::voice(sr, 440.0 * std::pow(2.0, 40.0 / 1200.0), 0.6);   // A4 + 40 cents
+    NoteSettings ns; ns.scale = Scale::Major; ns.bend = BendMode::Exact; ns.chordsOn = true; ns.chords.channel = 2;
+    auto bendChannels = [&](const NoteSettings& cfg) {
+        int mask = 0;
+        for (auto& e : runNotes(x, sr, cfg)) if (isBend(e.ev) && bendValue(e.ev) != 8192) mask |= 1 << (e.ev.status & 0x0F);
+        return mask;
+    };
+    ns.bendTarget = BendTarget::Melody; CHECK(bendChannels(ns) == 1);
+    ns.bendTarget = BendTarget::Chords; CHECK(bendChannels(ns) == 2);
+    ns.bendTarget = BendTarget::Both;   CHECK(bendChannels(ns) == 3);
+    // Chords off or on a shared channel: bend on the melody channel whatever the target.
+    NoteSettings off = ns; off.chordsOn = false; off.bendTarget = BendTarget::Chords;
+    CHECK(bendChannels(off) == 1);
+    NoteSettings shared = ns; shared.chords.channel = 0; shared.bendTarget = BendTarget::Chords;
+    CHECK(bendChannels(shared) == 1);
+    NoteSettings none = ns; none.bend = BendMode::Off;
+    CHECK(bendChannels(none) == 0);
+    // Bends on both channels are reset to centre on the next note.
+    std::vector<float> y = x;
+    testsig::append(y, testsig::voice(sr, midiToHz(72), 0.4));
+    ns.bendTarget = BendTarget::Both;
+    auto ev = runNotes(y, sr, ns);
+    int lastB[2] = {-1, -1};
+    for (auto& e : ev) {
+        if (isBend(e.ev)) lastB[e.ev.status & 1] = bendValue(e.ev);
+        if (isOn(e.ev) && e.ev.data1 == 72 && (e.ev.status & 0x0F) == 0) break;   // melody C5
+    }
+    CHECK(lastB[0] == 8192 && lastB[1] == 8192);
+}
+
+void testChordChannels() {
+    const double sr = 48000;
+    std::vector<float> x = testsig::voice(sr, midiToHz(69), 0.4);
+    testsig::append(x, testsig::silence(sr, 0.2));
+    NoteSettings ns; ns.scale = Scale::Major; ns.chordsOn = true;
+    // shared channel: chord only
+    auto ev = runNotes(x, sr, ns);
+    CHECK(ons1(ev, 1) == (std::vector<int>{69, 72, 76}));
+    CHECK(countOffs(ev) == 3);
+    // separate chord channel: melody note on ch 1, chord on ch 5
+    ns.chords.channel = 5;
+    ev = runNotes(x, sr, ns);
+    CHECK(ons1(ev, 1) == (std::vector<int>{69}));
+    CHECK(ons1(ev, 5) == (std::vector<int>{69, 72, 76}));
+    CHECK(countOffs(ev) == 4);
+    int offCh5 = 0;
+    for (auto& e : ev) if (isOff(e.ev) && (e.ev.status & 0x0F) == 4) ++offCh5;
+    CHECK(offCh5 == 3);
+    // melody note muted
+    ns.chords.playMelodyNote = false;
+    ev = runNotes(x, sr, ns);
+    CHECK(ons1(ev, 1).empty());
+    CHECK(ons1(ev, 5) == (std::vector<int>{69, 72, 76}));
+    // follow off: chord root fixed in octave 3 (C4 = 60 -> A3 = 57), melody stays where sung
+    ns.chords.playMelodyNote = true; ns.chords.follow = false; ns.chords.octave = 3;
+    ev = runNotes(x, sr, ns);
+    CHECK(ons1(ev, 1) == (std::vector<int>{69}));
+    CHECK(ons1(ev, 5) == (std::vector<int>{57, 60, 64}));
+    // allNotesOff releases both channels
+    {
+        PitchTracker pt; pt.prepare(sr, 256);
+        NoteTracker nt; nt.prepare(sr); nt.settings = ns;
+        std::vector<PitchTracker::Estimate> est; MidiOut out;
+        pt.process(x.data(), int(sr * 0.3), est);
+        nt.process(est, out);
+        out.clear();
+        nt.allNotesOff(out, 0);
+        CHECK(out.size() == 4);
+        CHECK(nt.currentNote() == -1);
+    }
+}
+
+void testChordPresets() {
+    ChordSettings cs;
+    // Triads
+    applyChordPreset(cs, ChordPreset::Triads, Scale::Major);
+    for (auto q : cs.degree) CHECK(q == ChordQuality::Auto);
+    CHECK(chordFor(65, 0, Scale::Major, cs) == (std::vector<int>{65, 69, 72}));
+    // Sevenths
+    applyChordPreset(cs, ChordPreset::Sevenths, Scale::Major);
+    CHECK(chordFor(60, 0, Scale::Major, cs) == (std::vector<int>{60, 64, 67, 71}));
+    CHECK(chordFor(62, 0, Scale::Major, cs) == (std::vector<int>{62, 65, 69, 72}));
+    CHECK(chordFor(67, 0, Scale::Major, cs) == (std::vector<int>{67, 71, 74, 77}));
+    CHECK(chordFor(71, 0, Scale::Major, cs) == (std::vector<int>{71, 74, 77, 81}));
+    CHECK(chordFor(69, 9, Scale::NaturalMinor, cs) == (std::vector<int>{69, 72, 76, 79}));
+    CHECK(chordFor(60, 0, Scale::Chromatic, cs) == (std::vector<int>{60, 64, 67, 70}));
+    // Pop Basic in C: I ii7 iii IVadd9 V vi7 vii°
+    applyChordPreset(cs, ChordPreset::PopBasic, Scale::Major);
+    CHECK(chordFor(60, 0, Scale::Major, cs) == (std::vector<int>{60, 64, 67}));
+    CHECK(chordFor(62, 0, Scale::Major, cs) == (std::vector<int>{62, 65, 69, 72}));
+    CHECK(chordFor(64, 0, Scale::Major, cs) == (std::vector<int>{64, 67, 71}));
+    CHECK(chordFor(65, 0, Scale::Major, cs) == (std::vector<int>{65, 69, 72, 79}));
+    CHECK(chordFor(67, 0, Scale::Major, cs) == (std::vector<int>{67, 71, 74}));
+    CHECK(chordFor(69, 0, Scale::Major, cs) == (std::vector<int>{69, 72, 76, 79}));
+    CHECK(chordFor(71, 0, Scale::Major, cs) == (std::vector<int>{71, 74, 77}));
+    // Pop Advanced in C: Iadd9 ii9 iii7 IVmaj7 Vsus4 vi7 viiø7
+    applyChordPreset(cs, ChordPreset::PopAdvanced, Scale::Major);
+    CHECK(chordFor(60, 0, Scale::Major, cs) == (std::vector<int>{60, 64, 67, 74}));
+    CHECK(chordFor(62, 0, Scale::Major, cs) == (std::vector<int>{62, 65, 69, 72, 76}));
+    CHECK(chordFor(64, 0, Scale::Major, cs) == (std::vector<int>{64, 67, 71, 74}));
+    CHECK(chordFor(65, 0, Scale::Major, cs) == (std::vector<int>{65, 69, 72, 76}));
+    CHECK(chordFor(67, 0, Scale::Major, cs) == (std::vector<int>{67, 72, 74}));
+    CHECK(chordFor(69, 0, Scale::Major, cs) == (std::vector<int>{69, 72, 76, 79}));
+    CHECK(chordFor(71, 0, Scale::Major, cs) == (std::vector<int>{71, 74, 77, 81}));
+    // Every preset chord is diatonic, in C major and in A minor (and transposed to E major).
+    for (int p = 0; p < int(ChordPreset::Custom); ++p) {
+        for (Scale sc : {Scale::Major, Scale::NaturalMinor}) for (int root : {0, 9, 4}) {
+            ChordSettings t; applyChordPreset(t, ChordPreset(p), sc);
+            for (int st : scaleSteps(sc)) {
+                const int note = 60 + ((root + st) % 12);
+                for (int n : chordFor(note, root, sc, t)) CHECK(inScale(n, root, sc));
+            }
+        }
+    }
+    // Custom keeps the table; other scales fall back to diatonic triads / sevenths.
+    ChordSettings keep; keep.degree[2] = ChordQuality::Power;
+    applyChordPreset(keep, ChordPreset::Custom, Scale::Major);
+    CHECK(keep.degree[2] == ChordQuality::Power && keep.degree[0] == ChordQuality::Auto);
+    applyChordPreset(keep, ChordPreset::PopAdvanced, Scale::Dorian);
+    for (auto q : keep.degree) CHECK(q == ChordQuality::Auto7);
+    applyChordPreset(keep, ChordPreset::PopBasic, Scale::Lydian);
+    for (auto q : keep.degree) CHECK(q == ChordQuality::Auto);
+    CHECK(std::string(chordPresetName(ChordPreset::PopAdvanced)) == "Pop Advanced");
+    CHECK(std::string(chordQualityName(ChordQuality::HalfDim7)) == "HalfDim7");
+    for (int q = 0; q < int(ChordQuality::Count); ++q) CHECK(std::string(chordQualityName(ChordQuality(q))) != "?");
+    CHECK(int(ChordQuality::Power) == 10 && int(ChordQuality::Auto7) == 11);   // stable order
+}
+
+void testVoicings() {
+    ChordSettings cs;
+    CHECK(std::string(voicingName(Voicing::Block)) == "Block" && Voicing::Close == Voicing::Block);
+    CHECK(std::string(voicingName(Voicing::Cluster)) == "Cluster" && std::string(voicingName(Voicing::Spread)) == "Spread");
+    // Block (close)
+    CHECK(chordFor(60, 0, Scale::Major, cs) == (std::vector<int>{60, 64, 67}));
+    // Cluster: narrowest span incl. the diatonic 2nd, chord root in place
+    cs.voicing = Voicing::Cluster;
+    CHECK(chordFor(60, 0, Scale::Major, cs) == (std::vector<int>{60, 62, 64, 67}));
+    CHECK(chordFor(69, 0, Scale::Major, cs) == (std::vector<int>{69, 71, 72, 76}));
+    ChordSettings g7 = cs; g7.degree[4] = ChordQuality::Dom7;
+    auto c = chordFor(67, 0, Scale::Major, g7);
+    CHECK(c == (std::vector<int>{62, 65, 67, 69, 71}));
+    CHECK(c.back() - c.front() <= 9);
+    cs.inversion = 2;   // ignored for Cluster
+    CHECK(chordFor(60, 0, Scale::Major, cs) == (std::vector<int>{60, 62, 64, 67}));
+    // Spread: four octave ranges; with root bass five
+    cs = ChordSettings(); cs.voicing = Voicing::Spread;
+    c = chordFor(60, 0, Scale::Major, cs);
+    CHECK(c == (std::vector<int>{60, 79, 88, 96}));
+    auto ranges = [](const std::vector<int>& v) { std::vector<int> o; for (int n : v) if (std::find(o.begin(), o.end(), n / 12) == o.end()) o.push_back(n / 12); return int(o.size()); };
+    CHECK(ranges(c) == 4);
+    ChordSettings sb = cs; sb.includeRootBass = true;
+    c = chordFor(60, 0, Scale::Major, sb);
+    CHECK(c == (std::vector<int>{48, 60, 79, 88, 96}));
+    CHECK(ranges(c) == 5);
+    ChordSettings s7 = cs; s7.degree[4] = ChordQuality::Dom7;
+    CHECK(chordFor(43, 0, Scale::Major, s7) == (std::vector<int>{43, 62, 71, 89}));
+    // Follow / Shift
+    ChordSettings f; f.follow = false; f.octave = 3;
+    CHECK(chordFor(72, 0, Scale::Major, f) == (std::vector<int>{48, 52, 55}));
+    CHECK(chordFor(48, 0, Scale::Major, f) == (std::vector<int>{48, 52, 55}));
+    f.octave = 4;
+    CHECK(chordFor(84, 0, Scale::Major, f) == (std::vector<int>{60, 64, 67}));
+    f.octave = 2;
+    CHECK(chordFor(64, 0, Scale::Major, f) == (std::vector<int>{40, 43, 47}));
+    f.follow = true;
+    CHECK(chordFor(64, 0, Scale::Major, f) == (std::vector<int>{64, 67, 71}));
+}
+
+void testStickiness() {
+    CHECK_NEAR(stickinessToHysteresisCents(0.0f), 10, 1e-4);
+    CHECK_NEAR(stickinessToHysteresisCents(0.5f), 40, 1e-4);
+    CHECK_NEAR(stickinessToHysteresisCents(1.0f), 90, 1e-4);
+    CHECK_NEAR(stickinessToMinNoteMs(0.0f), 15, 1e-4);
+    CHECK_NEAR(stickinessToMinNoteMs(0.5f), 35, 1e-4);
+    CHECK_NEAR(stickinessToMinNoteMs(1.0f), 80, 1e-4);
+    NoteSettings def;
+    CHECK(def.stickiness < 0);
+    CHECK_NEAR(stickinessToHysteresisCents(0.5f), def.hysteresisCents, 1e-4);
+    CHECK_NEAR(stickinessToMinNoteMs(0.5f), def.minNoteMs, 1e-4);
+    const double sr = 48000;
+    // C4 then C4 + 60 cents: low stickiness switches to C#4, default and high stickiness hold C4.
+    std::vector<float> x = testsig::voice(sr, midiToHz(60.0f), 0.3);
+    testsig::append(x, testsig::voice(sr, midiToHz(60.6f), 0.4));
+    NoteSettings ns; ns.keyLock = false;
+    CHECK(onsOf(runNotes(x, sr, ns)).size() == 1);
+    ns.stickiness = 0.0f; CHECK(onsOf(runNotes(x, sr, ns)).size() == 2);
+    ns.stickiness = 1.0f; CHECK(onsOf(runNotes(x, sr, ns)).size() == 1);
+    // stickiness 0.5 == defaults on a vibrato sequence
+    std::vector<float> y = testsig::voice(sr, 220.0, 0.5, 0.3, 35.0);
+    testsig::append(y, testsig::voice(sr, 247.0, 0.5, 0.3, 35.0));
+    NoteSettings a; NoteSettings b; b.stickiness = 0.5f;
+    auto ea = runNotes(y, sr, a), eb = runNotes(y, sr, b);
+    CHECK(ea.size() == eb.size());
+    for (size_t i = 0; i < std::min(ea.size(), eb.size()); ++i) CHECK(ea[i].t == eb[i].t && ea[i].ev.data1 == eb[i].ev.data1);
+}
+
+void testFastOnsetStability() {
+    const double sr = 48000;
+    // A 20 ms blip of another pitch inside a held note does not trigger a change (minNoteMs applies)...
+    std::vector<float> x = testsig::voice(sr, midiToHz(60), 0.3);
+    testsig::append(x, testsig::voice(sr, midiToHz(64), 0.02));
+    testsig::append(x, testsig::voice(sr, midiToHz(60), 0.3));
+    NoteSettings ns; ns.keyLock = false;
+    CHECK(onsOf(runNotes(x, sr, ns)).size() == 1);
+    // Short gaps between notes, with various noise floors: no false notes at onsets/offsets (the
+    // incremental YIN must not leave residue from a loud note that fakes a pitch in quiet input).
+    for (double noise : {0.0, 3e-5, 3e-4, 3e-3}) {
+        std::vector<float> y = testsig::silence(sr, 0.1);
+        for (int m : {64, 66, 68, 57, 76, 45}) { testsig::append(y, testsig::voice(sr, midiToHz(float(m)), 0.3)); testsig::append(y, testsig::silence(sr, 0.05)); }
+        if (noise > 0) testsig::addNoise(y, noise, 11);
+        auto ons = onsOf(runNotes(y, sr, ns, 128));
+        std::vector<int> got;
+        for (auto& e : ons) got.push_back(e.ev.data1);
+        if (got != (std::vector<int>{64, 66, 68, 57, 76, 45})) {
+            std::printf("  noise %g:", noise); for (int g : got) std::printf(" %d", g); std::printf("\n");
+        }
+        CHECK(got == (std::vector<int>{64, 66, 68, 57, 76, 45}));
+    }
+    // ...and noisy, quiet or vibrato onsets still give exactly one correct note.
+    for (unsigned seed = 1; seed <= 5; ++seed) {
+        auto y = testsig::silence(sr, 0.1);
+        testsig::append(y, testsig::voice(sr, midiToHz(55 + float(seed)), 0.4, 0.05 + 0.05 * seed, 25.0));
+        testsig::addNoise(y, 0.004, seed);
+        testsig::append(y, testsig::silence(sr, 0.2));
+        auto ons = onsOf(runNotes(y, sr, ns, 64 * int(seed)));
+        CHECK(ons.size() == 1);
+        if (!ons.empty()) CHECK(ons[0].ev.data1 == 55 + int(seed));
+    }
+}
+
 void measurePerformance() {
     const double sr = 48000;
     // Latency: tone start -> note-on.
@@ -381,13 +777,31 @@ void measurePerformance() {
         CHECK(ons.size() == 1);
         if (!ons.empty()) {
             const double ms = (ons[0].t - pre * sr) * 1000.0 / sr;
-            std::printf("  latency tone->note-on @48k (minNoteMs=%.0f, block 128): %.1f ms\n", ns.minNoteMs, ms);
-            CHECK(ms > 0 && ms < 120);
+            std::printf("  latency tone->note-on @48k (defaults: onsetMs=%.0f minNoteMs=%.0f, block 128): %.1f ms\n", ns.onsetMs, ns.minNoteMs, ms);
+            CHECK(ms > 0 && ms <= 35.0);
         }
-        ns.minNoteMs = 0;
+        for (double r : {44100.0, 96000.0}) {
+            auto y = testsig::silence(r, pre);
+            testsig::append(y, testsig::voice(r, 220.0, 0.5));
+            ons = onsOf(runNotes(y, r, NoteSettings(), 128));
+            CHECK(ons.size() == 1);
+            if (!ons.empty()) {
+                const double ms = (ons[0].t - pre * r) * 1000.0 / r;
+                std::printf("  latency tone->note-on @%gk (defaults): %.1f ms\n", r / 1000.0, ms);
+                CHECK(ms > 0 && ms <= 35.0);
+            }
+        }
+        for (double f : {82.0, 110.0, 440.0}) {
+            auto y = testsig::silence(sr, pre);
+            testsig::append(y, testsig::voice(sr, f, 0.5));
+            ons = onsOf(runNotes(y, sr, NoteSettings(), 128));
+            CHECK(ons.size() == 1);
+            if (!ons.empty()) std::printf("  latency tone->note-on @48k, %g Hz: %.1f ms\n", f, (ons[0].t - pre * sr) * 1000.0 / sr);
+        }
+        ns.onsetMs = ns.minNoteMs = 35.0f;
         ons = onsOf(runNotes(x, sr, ns, 128));
         if (!ons.empty())
-            std::printf("  latency tone->note-on @48k (minNoteMs=0): %.1f ms\n", (ons[0].t - pre * sr) * 1000.0 / sr);
+            std::printf("  latency tone->note-on @48k (old behaviour, onsetMs=minNoteMs=35): %.1f ms\n", (ons[0].t - pre * sr) * 1000.0 / sr);
         PitchTracker pt; pt.prepare(sr, 128);
         std::printf("  PitchTracker window (latencySamples) @48k: %d (%.1f ms)\n", pt.latencySamples(), pt.latencySamples() * 1000.0 / sr);
     }
@@ -426,6 +840,15 @@ int main() {
     testChordTracker();
     testChords();
     testKeyDetector();
+    testCustomScales();
+    testCollector();
+    testKeyRanking();
+    testBendTargets();
+    testChordChannels();
+    testChordPresets();
+    testVoicings();
+    testStickiness();
+    testFastOnsetStability();
     measurePerformance();
     TEST_MAIN_END();
 }

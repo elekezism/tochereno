@@ -263,78 +263,208 @@ static void showNoteNames(juce::Slider& s) {
 }
 
 //==============================================================================
-// Pitch panel
-PitchPanel::PitchPanel(VoxCueProcessor& p) : Panel("Pitch to Notes"), proc(p), f(p.apvts, *this) {
+// Keyboard strip
+namespace {
+bool isBlackKey(int note) {
+    const int pc = ((note % 12) + 12) % 12;
+    return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+}
+int whitesBelow(int note) {
+    int n = 0;
+    for (int k = KeyboardStrip::kLowest; k < note; ++k) n += isBlackKey(k) ? 0 : 1;
+    return n;
+}
+} // namespace
+
+KeyboardStrip::KeyboardStrip() { setInterceptsMouseClicks(false, false); }
+
+void KeyboardStrip::setState(int r, int sc, bool lock, int n, float p) {
+    if (r == root && sc == scaleIndex && lock == keyLock && n == note && std::abs(p - pitch) < 0.01f) return;
+    root = r;
+    scaleIndex = sc;
+    keyLock = lock;
+    note = n;
+    pitch = p;
+    repaint();
+}
+
+juce::Rectangle<float> KeyboardStrip::keyRect(int n) const {
+    const float ww = float(getWidth()) / float(whitesBelow(kHighest + 1));
+    const float h = float(getHeight());
+    if (!isBlackKey(n)) return {float(whitesBelow(n)) * ww, 0.0f, ww, h};
+    const float bw = ww * 0.62f;
+    return {float(whitesBelow(n)) * ww - bw * 0.5f, 0.0f, bw, h * 0.6f};
+}
+
+float KeyboardStrip::pitchToX(float p) const {
+    const int lo = int(std::floor(p));
+    const float frac = p - float(lo);
+    return keyRect(lo).getCentreX() * (1.0f - frac) + keyRect(lo + 1).getCentreX() * frac;
+}
+
+void KeyboardStrip::paint(juce::Graphics& g) {
+    const auto sc = vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, scaleIndex));
+    const juce::Colour whiteBase{0xffd9dde4}, whiteOut{0xff9ea4ae}, blackBase{0xff1c1f25};
+    for (int pass = 0; pass < 2; ++pass) {   // whites first, then blacks on top
+        for (int n = kLowest; n <= kHighest; ++n) {
+            if (isBlackKey(n) != (pass == 1)) continue;
+            const auto r = keyRect(n).reduced(pass == 0 ? 0.5f : 0.0f, 0.0f);
+            const bool in = vox::inScale(n, root, sc);
+            juce::Colour c;
+            if (pass == 0) c = in ? whiteBase.interpolatedWith(colours::accent, 0.28f) : (keyLock ? whiteOut : whiteBase);
+            else c = in ? blackBase.interpolatedWith(colours::accent, 0.45f) : blackBase;
+            if (n == note) c = pass == 0 ? colours::accent : colours::accent.brighter(0.2f);
+            g.setColour(c);
+            g.fillRoundedRectangle(r.withTrimmedTop(-3.0f), 3.0f);
+            g.setColour(colours::background.withAlpha(0.6f));
+            g.drawRoundedRectangle(r.withTrimmedTop(-3.0f), 3.0f, 1.0f);
+            if (((n % 12) + 12) % 12 == root) {   // key root marker
+                g.setColour(colours::accent2);
+                const float d = juce::jmin(6.0f, r.getWidth() * 0.35f);
+                g.fillEllipse(r.getCentreX() - d * 0.5f, r.getBottom() - d - (pass == 0 ? 16.0f : 4.0f), d, d);
+            }
+            if (pass == 0 && n % 12 == 0 && r.getWidth() > 12.0f) {
+                g.setColour(n == note ? colours::background : juce::Colour(0xff4a505a));
+                g.setFont(juce::Font(juce::FontOptions(juce::jmin(11.0f, r.getWidth() * 0.5f))));
+                g.drawText(midiNoteName(n), r.withTrimmedBottom(1.0f).removeFromBottom(13.0f),
+                           juce::Justification::centred);
+            }
+        }
+    }
+    if (pitch > float(kLowest) && pitch < float(kHighest)) {   // sung pitch marker
+        const float x = pitchToX(pitch);
+        g.setColour(colours::warn);
+        g.fillRect(x - 1.0f, 0.0f, 2.0f, float(getHeight()));
+    }
+}
+
+//==============================================================================
+// Pad lamps
+void PadLamps::refresh() {
+    const int fc = proc.ui.fireCount.load();
+    const int slot = proc.ui.fireSlot.load();
+    bool dirty = false;
+    for (int i = 0; i < vox::kMaxTriggerSlots; ++i) {
+        if (flash[i] > 0.01f) dirty = true;
+        flash[i] *= 0.82f;
+    }
+    if (lastFireCount >= 0 && fc != lastFireCount && slot >= 0 && slot < vox::kMaxTriggerSlots) {
+        flash[slot] = 1.0f;
+        dirty = true;
+    }
+    if (lastFireCount < 0) dirty = true;
+    lastFireCount = fc;
+    if (dirty) repaint();
+}
+
+void PadLamps::paint(juce::Graphics& g) {
+    const int n = vox::kMaxTriggerSlots;
+    const float w = float(getWidth()) / float(n);
+    const bool trigOn = proc.apvts.getRawParameterValue(pid::triggersOn)->load() > 0.5f;
+    for (int i = 0; i < n; ++i) {
+        auto r = juce::Rectangle<float>(float(i) * w, 0.0f, w, float(getHeight())).reduced(3.0f);
+        const bool trained = proc.ui.examples[size_t(i)].load() > 0;
+        const bool on = proc.apvts.getRawParameterValue(pid::slotOn(i))->load() > 0.5f;
+        g.setColour(colours::control.interpolatedWith(colours::accent2, flash[i] * 0.8f));
+        g.fillRoundedRectangle(r, 6.0f);
+        g.setColour(trained && on && trigOn ? colours::accent2.withAlpha(0.7f) : colours::panelEdge);
+        g.drawRoundedRectangle(r, 6.0f, 1.0f);
+        g.setColour(trained && on ? colours::text : colours::dim);
+        g.setFont(juce::Font(juce::FontOptions(12.0f, juce::Font::bold)));
+        g.drawFittedText(proc.getSlotName(i), r.reduced(4.0f).toNearestInt(), juce::Justification::centred, 2, 0.7f);
+    }
+}
+
+//==============================================================================
+// Play panel
+PlayPanel::PlayPanel(VoxCueProcessor& p) : Panel("Play"), proc(p), f(p.apvts, *this), lamps(p) {
     addAndMakeVisible(noteDisplay);
+    addAndMakeVisible(keyboard);
+    addAndMakeVisible(lamps);
     styleLabel(detectedKey, "", juce::Justification::centredLeft);
-    addAndMakeVisible(detectedKey);
+    styleLabel(padsCaption, "TRIGGER PADS", juce::Justification::centredLeft);
+    styleLabel(dialsCaption, "CONTROL DIALS", juce::Justification::centredLeft);
+    for (auto* l : {&detectedKey, &padsCaption, &dialsCaption}) addAndMakeVisible(*l);
+    styleLabel(envL, "ENV", juce::Justification::centredLeft);
+    styleLabel(aL, "AAA", juce::Justification::centredLeft);
+    styleLabel(eL, "EEE", juce::Justification::centredLeft);
+    styleLabel(oL, "OOO", juce::Justification::centredLeft);
+    for (auto* l : {&envL, &aL, &eL, &oL}) addAndMakeVisible(*l);
+    for (auto* m : {&envMeter, &aMeter, &eMeter, &oMeter}) addAndMakeVisible(*m);
 
     key = &f.combo(pid::root, "Key");
     scale = &f.combo(pid::scale, "Scale");
     keyLock = &f.toggle(pid::keyLock, "Key lock (snap to scale)");
     autoKey = &f.toggle(pid::autoKey, "Auto-detect key");
-    octave = &f.number(pid::octave, "Octave");
-    bendMode = &f.combo(pid::bendMode, "Pitch bend");
-    bendRange = &f.number(pid::bendRange, "Bend range (st)");
-
     chordsOn = &f.toggle(pid::chordsOn, "Chords");
-    voicing = &f.combo(pid::voicing, "Voicing");
-    inversion = &f.number(pid::inversion, "Inversion");
-    rootBass = &f.toggle(pid::rootBass, "Add root bass");
-    static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
-    for (int d = 0; d < 7; ++d) degree[d] = &f.combo(pid::degree(d), roman[d]);
-    styleLabel(chordCaption, "Chord per scale degree (Auto = diatonic)", juce::Justification::centredLeft);
-    addAndMakeVisible(chordCaption);
+    chordsOn->setTooltip("Play a chord on every sung note (configure on the Chords tab)");
+    octave = &f.number(pid::octave, "Octave shift");
+    gain = &f.knob(pid::inputGain, "Input level");
 }
 
-void PitchPanel::resized() {
+void PlayPanel::resized() {
     auto r = content();
-    auto top = r.removeFromTop(juce::jmin(150, r.getHeight() / 2));
-    auto left = top.removeFromLeft(juce::jmin(240, top.getWidth() / 3));
-    noteDisplay.setBounds(left.removeFromTop(left.getHeight() - 22).reduced(0, 2));
-    detectedKey.setBounds(left);
+    auto top = r.removeFromTop(juce::jlimit(120, 170, r.getHeight() * 2 / 5));
+    auto left = top.removeFromLeft(juce::jmin(250, top.getWidth() * 3 / 10));
+    detectedKey.setBounds(left.removeFromBottom(20));
+    noteDisplay.setBounds(left.reduced(0, 2));
 
     top.removeFromLeft(14);
     const int colW = top.getWidth() / 3;
     auto c1 = top.removeFromLeft(colW).reduced(4, 0);
     auto c2 = top.removeFromLeft(colW).reduced(4, 0);
     auto c3 = top.reduced(4, 0);
-    key->setBounds(c1.removeFromTop(44));
-    scale->setBounds(c1.removeFromTop(44));
-    keyLock->setBounds(c1.removeFromTop(24));
-    autoKey->setBounds(c1.removeFromTop(24));
-    octave->setBounds(c2.removeFromTop(46));
-    bendMode->setBounds(c2.removeFromTop(44));
-    bendRange->setBounds(c3.removeFromTop(46));
+    key->setBounds(c1.removeFromTop(46));
+    scale->setBounds(c1.removeFromTop(46));
+    keyLock->setBounds(c2.removeFromTop(24));
+    autoKey->setBounds(c2.removeFromTop(24));
+    chordsOn->setBounds(c2.removeFromTop(24));
+    octave->setBounds(c2.removeFromTop(46).withTrimmedRight(juce::jmax(0, c2.getWidth() - 150)));
+    gain->setBounds(c3.removeFromTop(juce::jmin(c3.getHeight(), 110)).withSizeKeepingCentre(juce::jmin(110, c3.getWidth()),
+                                                                                           juce::jmin(c3.getHeight(), 110)));
 
-    r.removeFromTop(10);
-    auto chordRow = r.removeFromTop(48);
-    chordsOn->setBounds(chordRow.removeFromLeft(90).withSizeKeepingCentre(90, 24).translated(0, 8));
-    voicing->setBounds(chordRow.removeFromLeft(140).reduced(4, 0));
-    inversion->setBounds(chordRow.removeFromLeft(130).reduced(4, 0));
-    rootBass->setBounds(chordRow.removeFromLeft(150).withSizeKeepingCentre(150, 24).translated(8, 8));
+    r.removeFromTop(8);
+    keyboard.setBounds(r.removeFromTop(juce::jlimit(56, 110, r.getHeight() / 2)));
+    r.removeFromTop(8);
 
-    r.removeFromTop(6);
-    chordCaption.setBounds(r.removeFromTop(18));
-    auto degRow = r.removeFromTop(48);
-    const int dw = degRow.getWidth() / 7;
-    for (int d = 0; d < 7; ++d) degree[d]->setBounds(degRow.removeFromLeft(dw).reduced(3, 0));
+    auto dials = r.removeFromRight(juce::jmin(300, r.getWidth() * 2 / 5));
+    padsCaption.setBounds(r.removeFromTop(16));
+    lamps.setBounds(r.withTrimmedRight(10).withHeight(juce::jmin(r.getHeight(), 70)));
+
+    dialsCaption.setBounds(dials.removeFromTop(16));
+    const int rowH = juce::jmax(10, juce::jmin(18, dials.getHeight() / 4));
+    BarMeter* meters[4] = {&envMeter, &aMeter, &eMeter, &oMeter};
+    juce::Label* labels[4] = {&envL, &aL, &eL, &oL};
+    for (int i = 0; i < 4; ++i) {
+        auto row = dials.removeFromTop(rowH);
+        labels[i]->setBounds(row.removeFromLeft(40));
+        meters[i]->setBounds(row.reduced(0, 3));
+    }
 }
 
-void PitchPanel::refresh() {
-    noteDisplay.set(proc.ui.note.load(), proc.ui.pitch.load());
-    const bool chords = proc.apvts.getRawParameterValue(pid::chordsOn)->load() > 0.5f;
-    for (auto* d : degree) d->combo.setEnabled(chords);
-    voicing->combo.setEnabled(chords);
-    inversion->slider.setEnabled(chords);
-    rootBass->setEnabled(chords);
-    const bool bendOn = proc.apvts.getRawParameterValue(pid::bendMode)->load() > 0.5f;
-    bendRange->slider.setEnabled(bendOn);
+void PlayPanel::refresh() {
+    const int note = proc.ui.note.load();
+    const float pitch = proc.ui.pitch.load();
+    noteDisplay.set(note, pitch);
+    lamps.refresh();
+    envMeter.setValue(proc.ui.env.load());
+    aMeter.setValue(proc.ui.vowelA.load());
+    eMeter.setValue(proc.ui.vowelE.load());
+    oMeter.setValue(proc.ui.vowelO.load());
 
     const bool autoK = proc.apvts.getRawParameterValue(pid::autoKey)->load() > 0.5f;
     key->combo.setEnabled(!autoK);
     scale->combo.setEnabled(!autoK);
     const float conf = proc.ui.keyConfidence.load();
+    int root = juce::roundToInt(proc.apvts.getRawParameterValue(pid::root)->load());
+    int sc = juce::roundToInt(proc.apvts.getRawParameterValue(pid::scale)->load());
+    if (autoK && conf > 0.0f) {   // show what the engine actually uses
+        root = proc.ui.keyRoot.load();
+        sc = int(proc.ui.keyMinor.load() ? vox::Scale::NaturalMinor : vox::Scale::Major);
+    }
+    keyboard.setState(root, sc, proc.apvts.getRawParameterValue(pid::keyLock)->load() > 0.5f, note,
+                      proc.ui.voiced.load() || note >= 0 ? pitch : 0.0f);
+
     juce::String txt;
     if (conf > 0.0f)
         txt = "Detected: " + keyNames()[juce::jlimit(0, 11, proc.ui.keyRoot.load())]
@@ -344,6 +474,69 @@ void PitchPanel::refresh() {
         txt = autoK ? "Detecting key... sing a phrase" : "";
     detectedKey.setText(txt, juce::dontSendNotification);
     detectedKey.setColour(juce::Label::textColourId, autoK && conf > 0.6f ? colours::accent : colours::dim);
+}
+
+//==============================================================================
+// Chords panel
+ChordsPanel::ChordsPanel(VoxCueProcessor& p) : Panel("Chords"), proc(p), f(p.apvts, *this) {
+    chordsOn = &f.toggle(pid::chordsOn, "Chords on");
+    voicing = &f.combo(pid::voicing, "Voicing");
+    inversion = &f.number(pid::inversion, "Inversion");
+    rootBass = &f.toggle(pid::rootBass, "Add root bass");
+    static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    for (int d = 0; d < 7; ++d) degree[d] = &f.combo(pid::degree(d), roman[d]);
+    styleLabel(chordCaption, "CHORD PER SCALE DEGREE  (Auto = diatonic triad of the key)", juce::Justification::centredLeft);
+    styleLabel(keyInfo, "", juce::Justification::centredRight);
+    styleLabel(hint,
+               "Every sung note plays the chord assigned to its scale degree in the key chosen on the Play tab. "
+               "Chords need a 7-note scale (Major, minor modes...). They are sent on the note channel "
+               "(see Assign) and can be recorded on the Capture tab.",
+               juce::Justification::topLeft);
+    hint.setMinimumHorizontalScale(1.0f);
+    for (auto* l : {&chordCaption, &keyInfo, &hint}) addAndMakeVisible(*l);
+}
+
+void ChordsPanel::resized() {
+    auto r = content();
+    auto row = r.removeFromTop(48);
+    chordsOn->setBounds(row.removeFromLeft(110).withSizeKeepingCentre(110, 24).translated(0, 8));
+    voicing->setBounds(row.removeFromLeft(150).reduced(4, 0));
+    inversion->setBounds(row.removeFromLeft(130).reduced(4, 0));
+    rootBass->setBounds(row.removeFromLeft(150).withSizeKeepingCentre(150, 24).translated(8, 8));
+    keyInfo.setBounds(row.withTrimmedTop(16));
+
+    r.removeFromTop(14);
+    chordCaption.setBounds(r.removeFromTop(18));
+    auto degRow = r.removeFromTop(50);
+    const int dw = degRow.getWidth() / 7;
+    for (int d = 0; d < 7; ++d) degree[d]->setBounds(degRow.removeFromLeft(dw).reduced(3, 0), 18);
+    r.removeFromTop(14);
+    hint.setBounds(r.removeFromTop(60));
+}
+
+void ChordsPanel::refresh() {
+    const bool chords = proc.apvts.getRawParameterValue(pid::chordsOn)->load() > 0.5f;
+    for (auto* d : degree) d->combo.setEnabled(chords);
+    voicing->combo.setEnabled(chords);
+    inversion->slider.setEnabled(chords);
+    rootBass->setEnabled(chords);
+
+    const int root = juce::roundToInt(proc.apvts.getRawParameterValue(pid::root)->load());
+    const int sc = juce::roundToInt(proc.apvts.getRawParameterValue(pid::scale)->load());
+    if (root == lastRoot && sc == lastScale) return;
+    lastRoot = root;
+    lastScale = sc;
+    const auto scale = vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, sc));
+    const auto& steps = vox::scaleSteps(scale);
+    static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    for (int d = 0; d < 7; ++d) {
+        juce::String t = roman[d];
+        if (steps.size() == 7) t << "  (" << keyNames()[(root + steps[size_t(d)]) % 12] << ")";
+        degree[d]->label.setText(t, juce::dontSendNotification);
+    }
+    keyInfo.setText("Key: " + keyNames()[juce::jlimit(0, 11, root)] + " " + vox::scaleName(scale)
+                        + (steps.size() == 7 ? juce::String() : juce::String("  (chords need a 7-note scale)")),
+                    juce::dontSendNotification);
 }
 
 //==============================================================================
@@ -424,7 +617,7 @@ void TriggerPad::refresh(bool fired, float confidence) {
 
 //==============================================================================
 // Triggers panel
-TriggersPanel::TriggersPanel(VoxCueProcessor& p) : Panel("Beatbox Triggers"), proc(p), f(p.apvts, *this) {
+TriggersPanel::TriggersPanel(VoxCueProcessor& p) : Panel("Train triggers"), proc(p), f(p.apvts, *this) {
     minInterval = &f.knob(pid::trigMinInterval, "Retrigger");
     noteLength = &f.knob(pid::trigNoteLength, "Note len");
     minMatch = &f.knob(pid::trigMinMatch, "Min match");

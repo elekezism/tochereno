@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -100,21 +101,68 @@ private:
 };
 
 //==============================================================================
-class PitchPanel final : public Panel {
+// Horizontal keyboard: in-scale keys tinted, root keys marked, the current output note lit and the
+// sung (fractional) pitch shown as a marker line.
+class KeyboardStrip final : public juce::Component {
 public:
-    explicit PitchPanel(VoxCueProcessor&);
+    KeyboardStrip();
+    void setState(int root, int scaleIndex, bool keyLock, int note, float pitch);
+    void paint(juce::Graphics&) override;
+    static constexpr int kLowest = 24, kHighest = 96;   // FL: C2 .. C8
+private:
+    juce::Rectangle<float> keyRect(int note) const;
+    float pitchToX(float pitch) const;
+    int root = 0, scaleIndex = 0, note = -1;
+    bool keyLock = true;
+    float pitch = 0.0f;
+};
+
+// Eight small trigger lamps that flash when a pad fires (the Play tab's view of the Train tab).
+class PadLamps final : public juce::Component {
+public:
+    explicit PadLamps(VoxCueProcessor& p) : proc(p) {}
+    void refresh();
+    void paint(juce::Graphics&) override;
+private:
+    VoxCueProcessor& proc;
+    float flash[vox::kMaxTriggerSlots] = {};
+    int lastFireCount = -1;
+};
+
+class PlayPanel final : public Panel {
+public:
+    explicit PlayPanel(VoxCueProcessor&);
     void resized() override;
     void refresh();
 private:
     VoxCueProcessor& proc;
     ControlFactory f;
     NoteDisplay noteDisplay;
-    juce::Label detectedKey;
-    ControlFactory::LabeledCombo *key, *scale, *bendMode, *voicing;
-    ControlFactory::Labeled *octave, *bendRange, *inversion;
-    juce::ToggleButton *keyLock, *autoKey, *chordsOn, *rootBass;
+    KeyboardStrip keyboard;
+    PadLamps lamps;
+    juce::Label detectedKey, padsCaption, dialsCaption;
+    ControlFactory::LabeledCombo *key, *scale;
+    ControlFactory::Labeled *octave, *gain;
+    juce::ToggleButton *keyLock, *autoKey, *chordsOn;
+    BarMeter envMeter{colours::accent, false}, aMeter{juce::Colour(0xffe86fff), false},
+        eMeter{juce::Colour(0xff7aa7ff), false}, oMeter{juce::Colour(0xffffd166), false};
+    juce::Label envL, aL, eL, oL;
+};
+
+class ChordsPanel final : public Panel {
+public:
+    explicit ChordsPanel(VoxCueProcessor&);
+    void resized() override;
+    void refresh();
+private:
+    VoxCueProcessor& proc;
+    ControlFactory f;
+    ControlFactory::LabeledCombo *voicing;
+    ControlFactory::Labeled* inversion;
+    juce::ToggleButton *chordsOn, *rootBass;
     ControlFactory::LabeledCombo* degree[7];
-    juce::Label chordCaption;
+    juce::Label chordCaption, keyInfo, hint;
+    int lastRoot = -1, lastScale = -1;
 };
 
 class TriggerPad final : public juce::Component {
@@ -168,6 +216,21 @@ private:
     ControlFactory::Labeled *attack, *release, *floorDb, *ceilDb, *smoothing;
 };
 
+// MIDI routing (channels, pitch bend) + the expression CC section.
+class AssignPanel final : public Panel {
+public:
+    explicit AssignPanel(VoxCueProcessor&);
+    void resized() override;
+    void refresh();
+private:
+    VoxCueProcessor& proc;
+    ControlFactory f;
+    juce::Label midiCaption, bendCaption, hint;
+    ControlFactory::Labeled *noteCh, *trigCh, *exprCh, *bendRange;
+    ControlFactory::LabeledCombo* bendMode;
+    ExpressionPanel expression;
+};
+
 class SettingsPanel final : public Panel {
 public:
     explicit SettingsPanel(VoxCueProcessor&);
@@ -176,13 +239,38 @@ public:
 private:
     VoxCueProcessor& proc;
     ControlFactory f;
-    juce::Label midiCaption, pitchCaption, trigCaption, latency;
-    ControlFactory::Labeled *noteCh, *trigCh, *exprCh;
+    juce::Label audioCaption, pitchCaption, trigCaption, latency;
     ControlFactory::Labeled *noteGate, *minConf, *minNote, *hyst, *noteVel;
-    ControlFactory::Labeled *trigSens, *trigGate;
-    juce::ToggleButton* noteDynVel;
+    ControlFactory::Labeled *trigSens, *trigGate, *previewLevel, *gain;
+    juce::ToggleButton *noteDynVel, *reportLatency;
     ControlFactory::LabeledCombo* monitor;
 };
+
+// Header profile selector (F03): combo + Save + menu (Save as, Duplicate, Rename, Delete...).
+class ProfileBar final : public juce::Component {
+public:
+    explicit ProfileBar(VoxCueProcessor&);
+    void resized() override;
+    void refreshList();
+    void refresh();   // cheap; called from the editor timer
+private:
+    void choose();
+    void save();
+    void saveAs(const juce::String& name);
+    void menuResult(int result);
+    void showMenu();
+    void promptName(const juce::String& title, const juce::String& initial,
+                    std::function<void(const juce::String&)> onOk);
+    void showError(const juce::String& message);
+    VoxCueProcessor& proc;
+    juce::ComboBox combo;
+    juce::TextButton saveBtn{"Save"}, menuBtn{"..."};
+    juce::String shownName;
+    int savedFlash = 0;
+    juce::Component::SafePointer<ProfileBar> safeThis{this};
+};
+
+class CapturePanel;
 
 //==============================================================================
 class VoxCueEditor final : public juce::AudioProcessorEditor, private juce::Timer {
@@ -199,15 +287,17 @@ private:
     ControlFactory f;
     juce::Label title;
     juce::TextButton *pitchBtn, *trigBtn, *exprBtn;
-    ControlFactory::Labeled* gain;
+    ProfileBar profileBar;
     BarMeter inputMeter{colours::accent, false};
-    juce::Label levelLabel, liveNote;
+    juce::Label levelLabel;
     juce::TextButton panic{"Panic"};
 
     juce::TabbedComponent tabs{juce::TabbedButtonBar::TabsAtTop};
-    PitchPanel* pitchPanel;
+    PlayPanel* playPanel;
     TriggersPanel* triggersPanel;
-    ExpressionPanel* expressionPanel;
+    ChordsPanel* chordsPanel;
+    AssignPanel* assignPanel;
+    CapturePanel* capturePanel;
     SettingsPanel* settingsPanel;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VoxCueEditor)

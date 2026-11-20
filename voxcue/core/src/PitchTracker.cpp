@@ -32,6 +32,8 @@ struct PitchTracker::Impl {
     int fill = 0;               // samples pending in the hop area
     int hopsSinceFull = 0;
     bool needFull = true;
+    double lastMs = 0.0;        // mean square of the previous analysis window
+    double msAtFull = 0.0;      // mean square of the window at the last exact computation
 
     void configure() {
         if (sr <= 0) return;
@@ -57,6 +59,7 @@ struct PitchTracker::Impl {
         fill = 0;
         hopsSinceFull = 0;
         needFull = true;
+        lastMs = msAtFull = 0.0;
     }
 
     void fullDifference() {
@@ -107,9 +110,19 @@ struct PitchTracker::Impl {
     }
 
     void analyse(int offset, std::vector<Estimate>& out) {
-        if (!needFull && hopsSinceFull < kFullEvery) incrementalDifference();
+        // Level jumps make the rounding residue of the incremental update large compared with the
+        // true difference values (a loud note's residue vs. a quiet onset or noise floor), which
+        // can fake a confident pitch. Recompute exactly on a sharp rise (new hop >> window level)
+        // or after a 20 dB fall since the last exact computation.
+        double hopSs = 0;
+        for (int i = 0; i < H; ++i) { const double v = buf[size_t(W + i)]; hopSs += v * v; }
+        const double hopMs = hopSs / H;
+        if (hopMs > 4.0 * lastMs + 1e-10 || lastMs < 0.01 * msAtFull) needFull = true;
+
+        const bool full = needFull || hopsSinceFull >= kFullEvery;
+        if (!full) incrementalDifference();
         std::memmove(buf.data(), buf.data() + H, sizeof(float) * size_t(W));
-        if (needFull || hopsSinceFull >= kFullEvery) {
+        if (full) {
             fullDifference();
             needFull = false;
             hopsSinceFull = 0;
@@ -124,6 +137,15 @@ struct PitchTracker::Impl {
         for (int i = 0; i < W; ++i) ss += double(buf[size_t(i)]) * buf[size_t(i)];
         const double ms = ss / W;
         e.rmsDb = ms > 1e-12 ? float(10.0 * std::log10(ms)) : -120.0f;
+        if (ms < 1e-10) {
+            // (Near-)silent window: the true difference function is ~0 everywhere; reset it exactly.
+            std::fill(d.begin(), d.end(), 0.0);
+            hopsSinceFull = 0;
+            msAtFull = ms;
+        } else if (full) {
+            msAtFull = ms;
+        }
+        lastMs = ms;
 
         // Cumulative mean normalised difference.
         cmnd[0] = 1.0f;
