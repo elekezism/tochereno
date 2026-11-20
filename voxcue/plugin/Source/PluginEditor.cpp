@@ -270,27 +270,40 @@ bool isBlackKey(int note) {
     const int pc = ((note % 12) + 12) % 12;
     return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
 }
-int whitesBelow(int note) {
-    int n = 0;
-    for (int k = KeyboardStrip::kLowest; k < note; ++k) n += isBlackKey(k) ? 0 : 1;
-    return n;
-}
+bool paramOn(VoxCueProcessor& p, const juce::String& id) { return p.param(id) >= 0.5f; }
+int paramInt(VoxCueProcessor& p, const juce::String& id) { return juce::roundToInt(p.param(id)); }
+juce::String percent(float v) { return juce::String(juce::roundToInt(v * 100.0f)) + "%"; }
+const juce::String kDash = juce::String::fromUTF8(" \xe2\x80\x93 ");
 } // namespace
 
-KeyboardStrip::KeyboardStrip() { setInterceptsMouseClicks(false, false); }
+KeyboardStrip::KeyboardStrip() { setRepaintsOnMouseActivity(false); }
 
-void KeyboardStrip::setState(int r, int sc, bool lock, int n, float p) {
-    if (r == root && sc == scaleIndex && lock == keyLock && n == note && std::abs(p - pitch) < 0.01f) return;
-    root = r;
-    scaleIndex = sc;
-    keyLock = lock;
-    note = n;
-    pitch = p;
+void KeyboardStrip::setRange(int lo, int hi) {
+    lowest = lo;
+    highest = hi;
     repaint();
 }
 
+void KeyboardStrip::setState(uint16_t m, int r, bool lock, int n, float p, uint16_t coll) {
+    if (m == mask && r == root && lock == keyLock && n == note && coll == collected && std::abs(p - pitch) < 0.01f)
+        return;
+    mask = m;
+    root = r;
+    keyLock = lock;
+    note = n;
+    pitch = p;
+    collected = coll;
+    repaint();
+}
+
+int KeyboardStrip::whitesBelow(int n) const {
+    int w = 0;
+    for (int k = lowest; k < n; ++k) w += isBlackKey(k) ? 0 : 1;
+    return w;
+}
+
 juce::Rectangle<float> KeyboardStrip::keyRect(int n) const {
-    const float ww = float(getWidth()) / float(whitesBelow(kHighest + 1));
+    const float ww = float(getWidth()) / float(juce::jmax(1, whitesBelow(highest + 1)));
     const float h = float(getHeight());
     if (!isBlackKey(n)) return {float(whitesBelow(n)) * ww, 0.0f, ww, h};
     const float bw = ww * 0.62f;
@@ -303,14 +316,28 @@ float KeyboardStrip::pitchToX(float p) const {
     return keyRect(lo).getCentreX() * (1.0f - frac) + keyRect(lo + 1).getCentreX() * frac;
 }
 
+int KeyboardStrip::noteAt(juce::Point<float> p) const {
+    for (int n = lowest; n <= highest; ++n)   // black keys sit on top
+        if (isBlackKey(n) && keyRect(n).contains(p)) return n;
+    for (int n = lowest; n <= highest; ++n)
+        if (!isBlackKey(n) && keyRect(n).contains(p)) return n;
+    return -1;
+}
+
+void KeyboardStrip::mouseDown(const juce::MouseEvent& e) {
+    if (!onToggle) return;
+    const int n = noteAt(e.position);
+    if (n >= 0) onToggle(((n % 12) + 12) % 12);
+}
+
 void KeyboardStrip::paint(juce::Graphics& g) {
-    const auto sc = vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, scaleIndex));
     const juce::Colour whiteBase{0xffd9dde4}, whiteOut{0xff9ea4ae}, blackBase{0xff1c1f25};
     for (int pass = 0; pass < 2; ++pass) {   // whites first, then blacks on top
-        for (int n = kLowest; n <= kHighest; ++n) {
+        for (int n = lowest; n <= highest; ++n) {
             if (isBlackKey(n) != (pass == 1)) continue;
+            const int pc = ((n % 12) + 12) % 12;
             const auto r = keyRect(n).reduced(pass == 0 ? 0.5f : 0.0f, 0.0f);
-            const bool in = vox::inScale(n, root, sc);
+            const bool in = ((mask >> pc) & 1u) != 0;
             juce::Colour c;
             if (pass == 0) c = in ? whiteBase.interpolatedWith(colours::accent, 0.28f) : (keyLock ? whiteOut : whiteBase);
             else c = in ? blackBase.interpolatedWith(colours::accent, 0.45f) : blackBase;
@@ -319,12 +346,17 @@ void KeyboardStrip::paint(juce::Graphics& g) {
             g.fillRoundedRectangle(r.withTrimmedTop(-3.0f), 3.0f);
             g.setColour(colours::background.withAlpha(0.6f));
             g.drawRoundedRectangle(r.withTrimmedTop(-3.0f), 3.0f, 1.0f);
-            if (((n % 12) + 12) % 12 == root) {   // key root marker
+            const float d = juce::jmin(7.0f, r.getWidth() * 0.4f);
+            if (pc == root) {   // key root marker
                 g.setColour(colours::accent2);
-                const float d = juce::jmin(6.0f, r.getWidth() * 0.35f);
                 g.fillEllipse(r.getCentreX() - d * 0.5f, r.getBottom() - d - (pass == 0 ? 16.0f : 4.0f), d, d);
             }
-            if (pass == 0 && n % 12 == 0 && r.getWidth() > 12.0f) {
+            if ((collected >> pc) & 1u) {   // sing in notes: heard pitch classes
+                g.setColour(colours::warn);
+                g.drawEllipse(r.getCentreX() - d * 0.7f, r.getY() + (pass == 0 ? r.getHeight() * 0.62f : 6.0f), d * 1.4f,
+                              d * 1.4f, 2.0f);
+            }
+            if (pass == 0 && pc == 0 && r.getWidth() > 12.0f) {
                 g.setColour(n == note ? colours::background : juce::Colour(0xff4a505a));
                 g.setFont(juce::Font(juce::FontOptions(juce::jmin(11.0f, r.getWidth() * 0.5f))));
                 g.drawText(midiNoteName(n), r.withTrimmedBottom(1.0f).removeFromBottom(13.0f),
@@ -332,7 +364,7 @@ void KeyboardStrip::paint(juce::Graphics& g) {
             }
         }
     }
-    if (pitch > float(kLowest) && pitch < float(kHighest)) {   // sung pitch marker
+    if (pitch > float(lowest) && pitch < float(highest)) {   // sung pitch marker
         const float x = pitchToX(pitch);
         g.setColour(colours::warn);
         g.fillRect(x - 1.0f, 0.0f, 2.0f, float(getHeight()));
@@ -361,11 +393,11 @@ void PadLamps::refresh() {
 void PadLamps::paint(juce::Graphics& g) {
     const int n = vox::kMaxTriggerSlots;
     const float w = float(getWidth()) / float(n);
-    const bool trigOn = proc.apvts.getRawParameterValue(pid::triggersOn)->load() > 0.5f;
+    const bool trigOn = paramOn(proc, pid::triggersOn);
     for (int i = 0; i < n; ++i) {
         auto r = juce::Rectangle<float>(float(i) * w, 0.0f, w, float(getHeight())).reduced(3.0f);
         const bool trained = proc.ui.examples[size_t(i)].load() > 0;
-        const bool on = proc.apvts.getRawParameterValue(pid::slotOn(i))->load() > 0.5f;
+        const bool on = paramOn(proc, pid::slotOn(i));
         g.setColour(colours::control.interpolatedWith(colours::accent2, flash[i] * 0.8f));
         g.fillRoundedRectangle(r, 6.0f);
         g.setColour(trained && on && trigOn ? colours::accent2.withAlpha(0.7f) : colours::panelEdge);
@@ -377,11 +409,32 @@ void PadLamps::paint(juce::Graphics& g) {
 }
 
 //==============================================================================
+// Key view helpers
+uint16_t KeyView::mask(VoxCueProcessor& p) {
+    if (paramOn(p, pid::autoKey) && !p.ui.keyLocked.load()) return vox::kChromaticMask;   // still listening
+    return logic::activeMask(paramInt(p, pid::scale), paramInt(p, pid::root), paramInt(p, pid::customMask));
+}
+
+int KeyView::root(VoxCueProcessor& p) { return juce::jlimit(0, 11, paramInt(p, pid::root)); }
+
+juce::String KeyView::status(VoxCueProcessor& p) {
+    if (!paramOn(p, pid::autoKey)) return {};
+    const auto name = logic::keyName(p.ui.keyRoot.load(), p.ui.keyScale.load());
+    const float conf = p.ui.keyConfidence.load();
+    if (p.ui.keyLocked.load()) return "Key locked: " + name + "  (" + percent(conf) + ")";
+    const int heard = p.ui.keyNotes.load();
+    if (heard == 0) return "Detecting key... sing your melody a couple of times";
+    return "Listening: " + juce::String(heard) + " notes, best " + name + " (" + percent(conf) + ")";
+}
+
+//==============================================================================
 // Play panel
 PlayPanel::PlayPanel(VoxCueProcessor& p) : Panel("Play"), proc(p), f(p.apvts, *this), lamps(p) {
     addAndMakeVisible(noteDisplay);
     addAndMakeVisible(keyboard);
     addAndMakeVisible(lamps);
+    keyboard.setTooltip("Click a key to add or remove that note (switches the scale to Custom)");
+    keyboard.onToggle = [this](int pc) { proc.toggleCustomNote(pc); };
     styleLabel(detectedKey, "", juce::Justification::centredLeft);
     styleLabel(padsCaption, "TRIGGER PADS", juce::Justification::centredLeft);
     styleLabel(dialsCaption, "CONTROL DIALS", juce::Justification::centredLeft);
@@ -401,6 +454,8 @@ PlayPanel::PlayPanel(VoxCueProcessor& p) : Panel("Play"), proc(p), f(p.apvts, *t
     chordsOn->setTooltip("Play a chord on every sung note (configure on the Chords tab)");
     octave = &f.number(pid::octave, "Octave shift");
     gain = &f.knob(pid::inputGain, "Input level");
+    stickiness = &f.knob(pid::stickiness, "Stickiness");
+    stickiness->slider.setTooltip("High: notes hold steady but are harder to leave. Low: very responsive but jittery.");
 }
 
 void PlayPanel::resized() {
@@ -422,8 +477,10 @@ void PlayPanel::resized() {
     autoKey->setBounds(c2.removeFromTop(24));
     chordsOn->setBounds(c2.removeFromTop(24));
     octave->setBounds(c2.removeFromTop(46).withTrimmedRight(juce::jmax(0, c2.getWidth() - 150)));
-    const int knob = juce::jmin(juce::jmax(110, c3.getHeight() * 3 / 4), c3.getHeight(), c3.getWidth());
-    gain->setBounds(c3.removeFromTop(knob).withSizeKeepingCentre(knob, knob));
+    const int knob = juce::jmin(juce::jmax(100, c3.getHeight() * 3 / 4), c3.getHeight(), c3.getWidth() / 2);
+    auto kr = c3.removeFromTop(knob);
+    gain->setBounds(kr.removeFromLeft(kr.getWidth() / 2).withSizeKeepingCentre(knob, knob));
+    stickiness->setBounds(kr.withSizeKeepingCentre(knob, knob));
 
     r.removeFromTop(8);
     keyboard.setBounds(r.removeFromTop(juce::jlimit(56, 200, r.getHeight() / 2)));
@@ -454,90 +511,278 @@ void PlayPanel::refresh() {
     eMeter.setValue(proc.ui.vowelE.load());
     oMeter.setValue(proc.ui.vowelO.load());
 
-    const bool autoK = proc.apvts.getRawParameterValue(pid::autoKey)->load() > 0.5f;
+    const bool autoK = paramOn(proc, pid::autoKey);
     key->combo.setEnabled(!autoK);
     scale->combo.setEnabled(!autoK);
-    const float conf = proc.ui.keyConfidence.load();
-    int root = juce::roundToInt(proc.apvts.getRawParameterValue(pid::root)->load());
-    int sc = juce::roundToInt(proc.apvts.getRawParameterValue(pid::scale)->load());
-    if (autoK && conf > 0.0f) {   // show what the engine actually uses
-        root = proc.ui.keyRoot.load();
-        sc = int(proc.ui.keyMinor.load() ? vox::Scale::NaturalMinor : vox::Scale::Major);
-    }
-    keyboard.setState(root, sc, proc.apvts.getRawParameterValue(pid::keyLock)->load() > 0.5f, note,
-                      proc.ui.voiced.load() || note >= 0 ? pitch : 0.0f);
+    stickiness->slider.setEnabled(!paramOn(proc, pid::pitchAdvanced));
+    keyboard.setState(KeyView::mask(proc), KeyView::root(proc), paramOn(proc, pid::keyLock), note,
+                      proc.ui.voiced.load() || note >= 0 ? pitch : 0.0f,
+                      proc.isCollecting() ? uint16_t(proc.ui.collectedMask.load()) : uint16_t(0));
 
-    juce::String txt;
-    if (conf > 0.0f)
-        txt = "Detected: " + keyNames()[juce::jlimit(0, 11, proc.ui.keyRoot.load())]
-              + (proc.ui.keyMinor.load() ? " minor" : " major") + "  (" + juce::String(juce::roundToInt(conf * 100))
-              + "%)";
-    else
-        txt = autoK ? "Detecting key... sing a phrase" : "";
+    juce::String txt = KeyView::status(proc);
+    if (txt.isEmpty() && proc.isCollecting()) txt = "Sing in notes: listening (Key tab)";
     detectedKey.setText(txt, juce::dontSendNotification);
-    detectedKey.setColour(juce::Label::textColourId, autoK && conf > 0.6f ? colours::accent : colours::dim);
+    detectedKey.setColour(juce::Label::textColourId, proc.ui.keyLocked.load() ? colours::accent : colours::dim);
+}
+
+//==============================================================================
+// Key panel
+KeyPanel::KeyPanel(VoxCueProcessor& p) : Panel("Key"), proc(p), f(p.apvts, *this) {
+    styleLabel(manualCaption, "KEY & SCALE", juce::Justification::centredLeft);
+    styleLabel(singCaption, "SING IN NOTES", juce::Justification::centredLeft);
+    styleLabel(autoCaption, "AUTO KEY DETECT", juce::Justification::centredLeft);
+    styleLabel(keyboardCaption, "Click keys to add or remove notes (makes a Custom scale). Orange dot = root, "
+                                "red ring = note heard while singing in notes.",
+               juce::Justification::centredLeft);
+    for (auto* l : {&notesInfo, &chordsWarning, &collected, &suggestion, &autoStatus}) {
+        styleLabel(*l, "", juce::Justification::topLeft);
+        l->setMinimumHorizontalScale(1.0f);
+    }
+    chordsWarning.setColour(juce::Label::textColourId, colours::warn);
+    for (auto* l : {&manualCaption, &singCaption, &autoCaption, &keyboardCaption, &notesInfo, &chordsWarning,
+                    &collected, &suggestion, &autoStatus})
+        addAndMakeVisible(*l);
+
+    key = &f.combo(pid::root, "Key (root)");
+    scale = &f.combo(pid::scale, "Scale");
+    keyLock = &f.toggle(pid::keyLock, "Key lock (snap to scale)");
+    autoKey = &f.toggle(pid::autoKey, "Auto-detect key");
+    threshold = &f.knob(pid::autoKeyThreshold, "Lock threshold");
+    threshold->slider.setTooltip("Confidence needed before the detected key locks");
+
+    singBtn.setClickingTogglesState(false);
+    singBtn.setTooltip("Sing your melody; every note you use becomes part of the allowed set");
+    singBtn.onClick = [this] {
+        if (proc.isCollecting()) proc.stopCollecting();
+        else proc.startCollecting();
+    };
+    applyBtn.setTooltip("Use the notes you sang as a Custom scale (root = the most-sung suggested key)");
+    applyBtn.onClick = [this] { proc.requestApplyCollected(); };
+    redetect.setTooltip("Forget the detected key and listen again");
+    redetect.onClick = [this] { proc.requestRedetectKey(); };
+    for (auto* b : {&singBtn, &applyBtn, &redetect}) addAndMakeVisible(*b);
+
+    keyboard.setRange(48, 83);   // three octaves (FL: C4 .. B6)
+    keyboard.onToggle = [this](int pc) { proc.toggleCustomNote(pc); };
+    addAndMakeVisible(keyboard);
+    lastApplied = proc.ui.collectApplied.load();
+}
+
+void KeyPanel::resized() {
+    auto r = content();
+    auto top = r.removeFromTop(juce::jmin(240, r.getHeight() * 3 / 5));
+    const int cw = top.getWidth() / 3;
+    auto c1 = top.removeFromLeft(cw).withTrimmedRight(16);
+    auto c2 = top.removeFromLeft(cw).withTrimmedRight(16);
+    auto c3 = top;
+
+    manualCaption.setBounds(c1.removeFromTop(18));
+    key->setBounds(c1.removeFromTop(46));
+    scale->setBounds(c1.removeFromTop(46));
+    keyLock->setBounds(c1.removeFromTop(24));
+    notesInfo.setBounds(c1.removeFromTop(34));
+    chordsWarning.setBounds(c1.removeFromTop(36));
+
+    singCaption.setBounds(c2.removeFromTop(18));
+    c2.removeFromTop(6);
+    singBtn.setBounds(c2.removeFromTop(30));
+    c2.removeFromTop(6);
+    collected.setBounds(c2.removeFromTop(36));
+    suggestion.setBounds(c2.removeFromTop(36));
+    applyBtn.setBounds(c2.removeFromTop(30).withTrimmedRight(c2.getWidth() / 3));
+
+    autoCaption.setBounds(c3.removeFromTop(18));
+    auto row = c3.removeFromTop(26);
+    autoKey->setBounds(row.removeFromLeft(row.getWidth() * 3 / 5));
+    redetect.setBounds(row.reduced(0, 1));
+    autoStatus.setBounds(c3.removeFromTop(52));
+    const int k = juce::jmin(100, c3.getHeight());
+    threshold->setBounds(c3.removeFromTop(k).withSizeKeepingCentre(100, k));
+
+    r.removeFromTop(6);
+    keyboardCaption.setBounds(r.removeFromTop(18));
+    keyboard.setBounds(r.withTrimmedTop(2));
+}
+
+void KeyPanel::refresh() {
+    const bool autoK = paramOn(proc, pid::autoKey);
+    key->combo.setEnabled(!autoK);
+    scale->combo.setEnabled(!autoK);
+    redetect.setEnabled(autoK);
+    threshold->slider.setEnabled(autoK);
+
+    const int sc = paramInt(proc, pid::scale), root = paramInt(proc, pid::root), cm = paramInt(proc, pid::customMask);
+    const uint16_t mask = logic::activeMask(sc, root, cm);
+    notesInfo.setText("Notes (" + juce::String(vox::maskSize(mask)) + "): " + logic::maskNoteNames(mask),
+                      juce::dontSendNotification);
+    vox::Scale chordSc;
+    int chordRoot = 0;
+    const bool chordsOk = logic::chordScale(sc, root, cm, chordSc, chordRoot);
+    if (!chordsOk) chordsWarning.setText("Chords unavailable for this custom scale (it matches no built-in scale).",
+                                         juce::dontSendNotification);
+    else chordsWarning.setText("", juce::dontSendNotification);
+    if (chordsOk && logic::isCustom(sc) && cm != 0) {
+        chordsWarning.setColour(juce::Label::textColourId, colours::dim);
+        chordsWarning.setText("Custom scale = " + logic::keyName(chordRoot, int(chordSc)) + " (chords available)",
+                              juce::dontSendNotification);
+    } else {
+        chordsWarning.setColour(juce::Label::textColourId, colours::warn);
+    }
+
+    const bool coll = proc.isCollecting();
+    singBtn.setButtonText(coll ? "Stop listening" : "Sing in notes");
+    singBtn.setToggleState(coll, juce::dontSendNotification);
+    singBtn.setColour(juce::TextButton::buttonColourId, coll ? colours::accent2.darker(0.4f) : colours::control);
+    const uint16_t heard = uint16_t(proc.ui.collectedMask.load());
+    if (coll || heard != 0) {
+        collected.setText("Heard (" + juce::String(vox::maskSize(heard)) + "): "
+                              + (heard ? logic::maskNoteNames(heard) : juce::String("nothing yet - sing")),
+                          juce::dontSendNotification);
+        int sr = 0, dist = 0;
+        vox::Scale ss = vox::Scale::Major;
+        proc.collectorSuggestion(sr, ss, dist);
+        suggestion.setText(heard ? "Suggested key: " + logic::keyName(sr, int(ss))
+                                       + (dist == 0 ? juce::String(" (exact)")
+                                                    : " (" + juce::String(dist) + (dist == 1 ? " note differs)" : " notes differ)"))
+                                 : juce::String(),
+                           juce::dontSendNotification);
+    } else {
+        collected.setText("Click, then sing your melody. The notes you use become the scale.", juce::dontSendNotification);
+        suggestion.setText("", juce::dontSendNotification);
+    }
+    applyBtn.setEnabled(heard != 0);
+    applyBtn.setColour(juce::TextButton::buttonColourId, heard != 0 ? colours::accent.darker(0.5f) : colours::control);
+    applyBtn.setColour(juce::TextButton::textColourOffId, heard != 0 ? colours::text : colours::dim);
+
+    const int applied = proc.ui.collectApplied.load();
+    if (applied != lastApplied) {
+        lastApplied = applied;
+        applyMessage = proc.ui.collectAppliedOk.load() ? "Applied: custom scale from your notes"
+                                                       : "No notes collected yet";
+        applyMessageTicks = 90;
+    }
+    if (applyMessageTicks > 0) {
+        --applyMessageTicks;
+        suggestion.setText(applyMessage, juce::dontSendNotification);
+    }
+
+    juce::String st = KeyView::status(proc);
+    if (!autoK) st = "Off. Turn on to let VoxCue find the key while you sing; it locks once it is confident.";
+    autoStatus.setText(st, juce::dontSendNotification);
+    autoStatus.setColour(juce::Label::textColourId, proc.ui.keyLocked.load() && autoK ? colours::accent : colours::dim);
+
+    keyboard.setState(KeyView::mask(proc), KeyView::root(proc), paramOn(proc, pid::keyLock), proc.ui.note.load(),
+                      proc.ui.pitch.load(), coll ? heard : uint16_t(0));
 }
 
 //==============================================================================
 // Chords panel
 ChordsPanel::ChordsPanel(VoxCueProcessor& p) : Panel("Chords"), proc(p), f(p.apvts, *this) {
     chordsOn = &f.toggle(pid::chordsOn, "Chords on");
+    preset = &f.combo(pid::chordPreset, "Preset");
+    preset->combo.setTooltip("Fills the seven degrees; editing a degree switches to Custom");
     voicing = &f.combo(pid::voicing, "Voicing");
+    voicing->combo.setTooltip("Block: close position. Cluster: tight with the 2nd. Spread: over four octaves.");
     inversion = &f.number(pid::inversion, "Inversion");
-    rootBass = &f.toggle(pid::rootBass, "Add root bass");
-    static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
-    for (int d = 0; d < 7; ++d) degree[d] = &f.combo(pid::degree(d), roman[d]);
-    styleLabel(chordCaption, "CHORD PER SCALE DEGREE  (Auto = diatonic triad of the key)", juce::Justification::centredLeft);
+    rootBass = &f.toggle(pid::rootBass, "Root bass");
+    rootBass->setTooltip("Add the chord root an octave below the chord");
+    follow = &f.toggle(pid::chordFollow, "Follow voice");
+    follow->setTooltip("On: the chord follows the octave you sing in. Off: chords stay in a fixed octave.");
+    octave = &f.number(pid::chordOctave, "Octave (C4 = 60)");
+    channel = &f.number(pid::chordChannel, "Chord channel");
+    channel->slider.textFromValueFunction = [](double v) {
+        return juce::roundToInt(v) == 0 ? juce::String("Notes") : juce::String(juce::roundToInt(v));
+    };
+    channel->slider.updateText();
+    channel->slider.setTooltip("0 = same channel as the melody notes");
+    melody = &f.toggle(pid::chordMelody, "Melody note too");
+    melody->setTooltip("With chords on their own channel, also play the sung note on the note channel");
+    for (int d = 0; d < 7; ++d) degree[d] = &f.combo(pid::degree(d), "");
+    styleLabel(chordCaption, "CHORD PER SCALE DEGREE", juce::Justification::centredLeft);
     styleLabel(keyInfo, "", juce::Justification::centredRight);
+    styleLabel(warning, "", juce::Justification::centredLeft);
+    warning.setColour(juce::Label::textColourId, colours::warn);
     styleLabel(hint,
-               "Every sung note plays the chord assigned to its scale degree in the key chosen on the Play tab. "
-               "Chords need a 7-note scale (Major, minor modes...). They are sent on the note channel "
-               "(see Assign) and can be recorded on the Capture tab.",
+               "Every sung note plays the chord of its scale degree in the key from the Key tab. Auto = the key's "
+               "own (diatonic) triad, Auto 7th = its seventh chord. With a chord channel set, chords go to that "
+               "channel (point a second instrument at it); the Capture tab's Chords mode records it.",
                juce::Justification::topLeft);
     hint.setMinimumHorizontalScale(1.0f);
-    for (auto* l : {&chordCaption, &keyInfo, &hint}) addAndMakeVisible(*l);
+    for (auto* l : {&chordCaption, &keyInfo, &warning, &hint}) addAndMakeVisible(*l);
 }
 
 void ChordsPanel::resized() {
     auto r = content();
     auto row = r.removeFromTop(48);
-    chordsOn->setBounds(row.removeFromLeft(110).withSizeKeepingCentre(110, 24).translated(0, 8));
-    voicing->setBounds(row.removeFromLeft(150).reduced(4, 0));
-    inversion->setBounds(row.removeFromLeft(130).reduced(4, 0));
-    rootBass->setBounds(row.removeFromLeft(150).withSizeKeepingCentre(150, 24).translated(8, 8));
-    keyInfo.setBounds(row.withTrimmedTop(16));
+    auto toggleAt = [](juce::Rectangle<int> b) { return b.withTrimmedTop(18).withHeight(26); };
+    chordsOn->setBounds(toggleAt(row.removeFromLeft(110)));
+    preset->setBounds(row.removeFromLeft(150).reduced(4, 0));
+    voicing->setBounds(row.removeFromLeft(120).reduced(4, 0));
+    inversion->setBounds(row.removeFromLeft(120).reduced(4, 0));
+    row.removeFromLeft(8);
+    rootBass->setBounds(toggleAt(row.removeFromLeft(110)));
+    keyInfo.setBounds(row.withTrimmedTop(18));
+
+    r.removeFromTop(8);
+    auto row2 = r.removeFromTop(48);
+    channel->setBounds(row2.removeFromLeft(140).reduced(4, 0));
+    row2.removeFromLeft(4);
+    melody->setBounds(toggleAt(row2.removeFromLeft(150)));
+    row2.removeFromLeft(24);
+    follow->setBounds(toggleAt(row2.removeFromLeft(120)));
+    octave->setBounds(row2.removeFromLeft(140).reduced(4, 0));
 
     r.removeFromTop(14);
     chordCaption.setBounds(r.removeFromTop(18));
     auto degRow = r.removeFromTop(50);
     const int dw = degRow.getWidth() / 7;
     for (int d = 0; d < 7; ++d) degree[d]->setBounds(degRow.removeFromLeft(dw).reduced(3, 0), 18);
-    r.removeFromTop(14);
+    r.removeFromTop(8);
+    warning.setBounds(r.removeFromTop(20));
+    r.removeFromTop(4);
     hint.setBounds(r.removeFromTop(60));
 }
 
 void ChordsPanel::refresh() {
-    const bool chords = proc.apvts.getRawParameterValue(pid::chordsOn)->load() > 0.5f;
-    for (auto* d : degree) d->combo.setEnabled(chords);
-    voicing->combo.setEnabled(chords);
-    inversion->slider.setEnabled(chords);
-    rootBass->setEnabled(chords);
+    const bool chords = paramOn(proc, pid::chordsOn);
+    const int root = paramInt(proc, pid::root), sc = paramInt(proc, pid::scale), cm = paramInt(proc, pid::customMask);
+    vox::Scale chordSc = vox::Scale::Chromatic;
+    int chordRoot = 0;
+    const bool available = logic::chordScale(sc, root, cm, chordSc, chordRoot);
+    for (auto* d : degree) d->combo.setEnabled(chords && available);
+    for (auto* c : {preset, voicing}) c->combo.setEnabled(chords && available);
+    inversion->slider.setEnabled(chords && paramInt(proc, pid::voicing) != int(vox::Voicing::Cluster));
+    for (auto* t : {rootBass, follow, melody}) t->setEnabled(chords);
+    octave->slider.setEnabled(chords);
+    octave->slider.setVisible(!paramOn(proc, pid::chordFollow));
+    octave->label.setVisible(octave->slider.isVisible());
+    channel->slider.setEnabled(chords);
+    melody->setEnabled(chords && paramInt(proc, pid::chordChannel) != 0
+                       && paramInt(proc, pid::chordChannel) != paramInt(proc, pid::noteChannel));
 
-    const int root = juce::roundToInt(proc.apvts.getRawParameterValue(pid::root)->load());
-    const int sc = juce::roundToInt(proc.apvts.getRawParameterValue(pid::scale)->load());
-    if (root == lastRoot && sc == lastScale) return;
+    warning.setText(!available ? juce::String("Chords unavailable for this custom scale - add or remove notes on the "
+                                              "Key tab until it matches a built-in scale.")
+                               : (!chords ? juce::String("Chords are off (switch on above or on the Play tab).")
+                                          : juce::String()),
+                    juce::dontSendNotification);
+
+    int deg[7];
+    bool same = root == lastRoot && sc == lastScale && cm == lastMask;
+    for (int d = 0; d < 7; ++d) {
+        deg[d] = paramInt(proc, pid::degree(d));
+        same = same && deg[d] == lastDeg[d];
+    }
+    if (same) return;
     lastRoot = root;
     lastScale = sc;
-    const auto scale = vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, sc));
-    const auto& steps = vox::scaleSteps(scale);
-    static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    lastMask = cm;
+    std::copy(deg, deg + 7, lastDeg);
     for (int d = 0; d < 7; ++d) {
-        juce::String t = roman[d];
-        if (steps.size() == 7) t << "  (" << keyNames()[(root + steps[size_t(d)]) % 12] << ")";
-        degree[d]->label.setText(t, juce::dontSendNotification);
+        const auto q = vox::ChordQuality(juce::jlimit(0, int(vox::ChordQuality::Count) - 1, deg[d]));
+        degree[d]->label.setText(available ? logic::chordDegreeLabel(d, chordRoot, chordSc, q) : juce::String("-"),
+                                 juce::dontSendNotification);
     }
-    keyInfo.setText("Key: " + keyNames()[juce::jlimit(0, 11, root)] + " " + vox::scaleName(scale)
-                        + (steps.size() == 7 ? juce::String() : juce::String("  (chords need a 7-note scale)")),
+    keyInfo.setText("Key: " + logic::keyName(available ? chordRoot : root, available ? int(chordSc) : sc),
                     juce::dontSendNotification);
 }
 
@@ -551,14 +796,27 @@ TriggerPad::TriggerPad(VoxCueProcessor& p, int s) : proc(p), slot(s), f(p.apvts,
     name.setTooltip("Double-click to rename");
     name.onTextChange = [this] { proc.setSlotName(slot, name.getText()); };
     addAndMakeVisible(name);
+    styleLabel(badge, "RETRAIN", juce::Justification::centredRight);
+    badge.setColour(juce::Label::textColourId, colours::accent2);
+    badge.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+    badge.setTooltip("These examples were recorded with another trigger window: train this pad again");
+    addChildComponent(badge);
 
     note = &f.number(pid::slotNote(slot), "");
     showNoteNames(note->slider);
     note->label.setVisible(false);
+    note->slider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 44, 18);
+    note->slider.setTooltip("MIDI note this pad sends");
     enabled = &f.toggle(pid::slotOn(slot), "");
     enabled->setTooltip("Enable this slot");
+    dynVel = &f.toggle(pid::slotDynVel(slot), "Dyn");
+    dynVel->setTooltip("Dynamic velocity: follows how hard you make the sound. Off: fixed velocity.");
+    vel = &f.number(pid::slotVel(slot), "");
+    vel->label.setVisible(false);
+    vel->slider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 30, 18);
+    vel->slider.setTooltip("Fixed velocity (used when Dyn is off)");
 
-    train.setTooltip("Arm training: make the sound 5-10 times, then click again to stop");
+    train.setTooltip("Arm training: make the sound repeatedly; it stops by itself after the pass");
     train.onClick = [this] { proc.requestArmTraining(training ? -1 : slot); };
     clear.setTooltip("Forget all training examples for this slot");
     clear.onClick = [this] {
@@ -567,7 +825,9 @@ TriggerPad::TriggerPad(VoxCueProcessor& p, int s) : proc(p), slot(s), f(p.apvts,
     };
     addAndMakeVisible(train);
     addAndMakeVisible(clear);
-    styleLabel(info, "", juce::Justification::centredRight);
+    consistency.setTooltip("Consistency: how alike this pad's examples are");
+    addAndMakeVisible(consistency);
+    styleLabel(info, "", juce::Justification::centredLeft);
     addAndMakeVisible(info);
 }
 
@@ -583,13 +843,22 @@ void TriggerPad::resized() {
     auto r = getLocalBounds().reduced(10, 8);
     auto top = r.removeFromTop(22);
     enabled->setBounds(top.removeFromLeft(26));
+    badge.setBounds(top.removeFromRight(60));
     name.setBounds(top);
     r.removeFromTop(4);
-    note->slider.setBounds(r.removeFromTop(24));
+    auto noteRow = r.removeFromTop(24);
+    note->slider.setBounds(noteRow.removeFromLeft(juce::jmin(120, noteRow.getWidth())));
+    r.removeFromTop(4);
+    auto velRow = r.removeFromTop(24);
+    dynVel->setBounds(velRow.removeFromLeft(56));
+    vel->slider.setBounds(velRow.removeFromLeft(juce::jmin(104, velRow.getWidth())));
     r.removeFromTop(6);
     auto btns = r.removeFromTop(26);
-    train.setBounds(btns.removeFromLeft(btns.getWidth() * 3 / 5).reduced(0, 0).withTrimmedRight(4));
+    train.setBounds(btns.removeFromLeft(btns.getWidth() * 3 / 5).withTrimmedRight(4));
     clear.setBounds(btns);
+    r.removeFromTop(6);
+    consistency.setBounds(r.removeFromTop(8));
+    r.removeFromTop(2);
     info.setBounds(r.removeFromTop(18));
 }
 
@@ -602,18 +871,39 @@ void TriggerPad::refresh(bool fired, float confidence) {
     }
     const bool nowTraining = proc.ui.trainingSlot.load() == slot;
     const int ex = proc.ui.examples[size_t(slot)].load();
-    train.setButtonText(nowTraining ? "Stop (" + juce::String(ex) + ")" : "Train (" + juce::String(ex) + ")");
+    const int perPass = paramInt(proc, pid::trigPerPass);
+    train.setButtonText(nowTraining ? "Stop " + juce::String(proc.ui.examplesThisPass.load()) + "/" + juce::String(perPass)
+                                    : "Train (" + juce::String(ex) + ")");
     train.setToggleState(nowTraining, juce::dontSendNotification);
     train.setColour(juce::TextButton::buttonColourId, nowTraining ? colours::accent2.darker(0.4f) : colours::control);
+    if (training != nowTraining) repaint();
     training = nowTraining;
+    vel->slider.setEnabled(!paramOn(proc, pid::slotDynVel(slot)) || !paramOn(proc, pid::trigDynVel));
 
     if (!name.isBeingEdited()) {
         const auto n = proc.getSlotName(slot);
         if (n != name.getText()) name.setText(n, juce::dontSendNotification);
     }
-    info.setText(ex == 0 ? juce::String("untrained")
-                         : (lastConf > 0.0f ? "match " + juce::String(juce::roundToInt(lastConf * 100)) + "%" : ""),
-                 juce::dontSendNotification);
+    const bool retrain = proc.ui.needsRetrain[size_t(slot)].load();
+    badge.setVisible(retrain);
+    const float cons = proc.ui.consistency[size_t(slot)].load();
+    consistency.setValue(ex >= 2 ? cons : 0.0f);
+    consistency.setBarColour(cons < 0.5f ? colours::accent2 : colours::accent);
+    const int other = proc.ui.confusedWith[size_t(slot)].load();
+    const float conf = proc.ui.confusion[size_t(slot)].load();
+    juce::String txt;
+    bool warn = false;
+    if (ex == 0) txt = "untrained";
+    else if (retrain) { txt = "retrain needed (window changed)"; warn = true; }
+    else if (other >= 0 && conf > 0.5f) {
+        txt = "confused with " + proc.getSlotName(other) + " (" + percent(conf) + ")";
+        warn = true;
+    } else {
+        txt = (ex >= 2 ? "consistency " + percent(cons) : juce::String("1 example"));
+        if (lastConf > 0.0f) txt << "  match " << percent(lastConf);
+    }
+    info.setText(txt, juce::dontSendNotification);
+    info.setColour(juce::Label::textColourId, warn ? colours::warn : colours::dim);
     if (flash > 0.01f || fired) repaint();
 }
 
@@ -623,14 +913,23 @@ TriggersPanel::TriggersPanel(VoxCueProcessor& p) : Panel("Train triggers"), proc
     minInterval = &f.knob(pid::trigMinInterval, "Retrigger");
     noteLength = &f.knob(pid::trigNoteLength, "Note len");
     minMatch = &f.knob(pid::trigMinMatch, "Min match");
+    window = &f.knob(pid::trigWindow, "Window");
+    window->slider.setTooltip("Analysis window = trigger latency. Longer is more accurate; changing it needs retraining.");
+    perPass = &f.number(pid::trigPerPass, "Per pass");
+    perPass->slider.setTooltip("Examples recorded per training pass (then it stops by itself)");
     fixedVel = &f.number(pid::trigFixedVel, "Fixed velocity");
     dynVel = &f.toggle(pid::trigDynVel, "Dynamic velocity");
+    dynVel->setTooltip("Master switch: off = every pad uses its fixed velocity");
     styleLabel(hint,
-               "Click Train on a pad, make that mouth sound 5-10 times, click Stop. Pads flash when they fire. "
+               "Click Train on a pad and make that sound until the pass is full (it stops by itself). "
                "Enable TRIGGERS in the header.",
                juce::Justification::centredLeft);
     hint.setMinimumHorizontalScale(1.0f);
+    styleLabel(progress, "", juce::Justification::centredLeft);
+    progress.setColour(juce::Label::textColourId, colours::accent2);
+    progress.setFont(juce::Font(juce::FontOptions(13.0f, juce::Font::bold)));
     addAndMakeVisible(hint);
+    addAndMakeVisible(progress);
     for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
         pads.push_back(std::make_unique<TriggerPad>(proc, s));
         addAndMakeVisible(*pads.back());
@@ -641,19 +940,21 @@ TriggersPanel::TriggersPanel(VoxCueProcessor& p) : Panel("Train triggers"), proc
 void TriggersPanel::resized() {
     auto r = content();
     auto top = r.removeFromTop(78);
-    minInterval->setBounds(top.removeFromLeft(80));
-    noteLength->setBounds(top.removeFromLeft(80));
-    minMatch->setBounds(top.removeFromLeft(80));
+    for (auto* k : {minInterval, noteLength, minMatch, window}) k->setBounds(top.removeFromLeft(72));
+    top.removeFromLeft(6);
+    auto ppCol = top.removeFromLeft(100);
+    perPass->setBounds(ppCol.removeFromTop(44).withTrimmedTop(4));
     top.removeFromLeft(10);
-    auto velCol = top.removeFromLeft(150);
+    auto velCol = top.removeFromLeft(140);
     dynVel->setBounds(velCol.removeFromTop(26));
     fixedVel->setBounds(velCol.removeFromTop(44));
     top.removeFromLeft(10);
+    progress.setBounds(top.removeFromTop(24));
     hint.setBounds(top);
 
     r.removeFromTop(6);
     const int cols = 4, rows = 2;
-    const int pw = r.getWidth() / cols, ph = juce::jmin(130, r.getHeight() / rows);
+    const int pw = r.getWidth() / cols, ph = juce::jmin(170, r.getHeight() / rows);
     for (int i = 0; i < int(pads.size()); ++i)
         pads[size_t(i)]->setBounds(r.getX() + (i % cols) * pw, r.getY() + (i / cols) * ph, pw, ph);
 }
@@ -665,28 +966,85 @@ void TriggersPanel::refresh() {
     const int slot = proc.ui.fireSlot.load();
     const float conf = proc.ui.fireConfidence.load();
     for (int i = 0; i < int(pads.size()); ++i) pads[size_t(i)]->refresh(fired && slot == i, conf);
-    fixedVel->slider.setEnabled(proc.apvts.getRawParameterValue(pid::trigDynVel)->load() < 0.5f);
+    fixedVel->slider.setEnabled(!paramOn(proc, pid::trigDynVel));
+    const int ts = proc.ui.trainingSlot.load();
+    if (ts >= 0)
+        progress.setText("Training " + proc.getSlotName(ts) + ": " + juce::String(proc.ui.examplesThisPass.load()) + " / "
+                             + juce::String(paramInt(proc, pid::trigPerPass)),
+                         juce::dontSendNotification);
+    else
+        progress.setText(paramOn(proc, pid::triggersOn) ? juce::String() : juce::String("TRIGGERS are off (header)"),
+                         juce::dontSendNotification);
+}
+
+//==============================================================================
+// Dial column (one control dial)
+DialColumn::DialColumn(VoxCueProcessor& p, int d, const juce::String& n, juce::Colour c)
+    : proc(p), dial(d), f(p.apvts, *this), meter(c, true) {
+    styleLabel(caption, n, juce::Justification::centredLeft);
+    caption.setFont(juce::Font(juce::FontOptions(13.0f, juce::Font::bold)));
+    caption.setColour(juce::Label::textColourId, c);
+    addAndMakeVisible(caption);
+    addAndMakeVisible(meter);
+    on = &f.toggle(pid::dialOn(d), "On");
+    cc = &f.number(pid::dialCC(d), "CC");
+    cc->slider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 36, 18);
+    outMin = &f.hslider(pid::dialMin(d), "Out min");
+    outMax = &f.hslider(pid::dialMax(d), "Out max");
+    for (auto* s : {outMin, outMax}) {
+        s->slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 30, 16);
+        s->label.setJustificationType(juce::Justification::centredLeft);
+    }
+    map.setTooltip("Sends only this dial's CC for 1 s (sweep). Use it while FL's Link to controller / MIDI learn waits.");
+    map.onClick = [this] {
+        proc.requestDialLearn(dial);
+        highlightTicks = 30;
+    };
+    addAndMakeVisible(map);
+}
+
+void DialColumn::paint(juce::Graphics& g) {
+    g.setColour(colours::background.withAlpha(0.5f));
+    g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2.0f), 6.0f);
+}
+
+void DialColumn::resized() {
+    auto r = getLocalBounds().reduced(6);
+    auto top = r.removeFromTop(22);
+    caption.setBounds(top.removeFromLeft(top.getWidth() / 2));
+    on->setBounds(top);
+    map.setBounds(r.removeFromBottom(26));
+    r.removeFromBottom(4);
+    outMax->setBounds(r.removeFromBottom(36), 14);
+    outMin->setBounds(r.removeFromBottom(36), 14);
+    cc->setBounds(r.removeFromBottom(40), 14);
+    r.removeFromBottom(4);
+    meter.setBounds(r.withSizeKeepingCentre(juce::jmin(36, r.getWidth()), r.getHeight()));
+}
+
+void DialColumn::refresh(float value) {
+    meter.setValue(value);
+    const bool learning = proc.learningDial() == dial || highlightTicks > 0;
+    if (highlightTicks > 0) --highlightTicks;
+    map.setToggleState(learning, juce::dontSendNotification);
+    map.setColour(juce::TextButton::buttonColourId, learning ? colours::accent.darker(0.3f) : colours::control);
+    map.setButtonText(learning ? "MAPPING" : "MAP");
+    const bool dialOn = paramOn(proc, pid::dialOn(dial));
+    for (auto* s : {cc, outMin, outMax}) s->slider.setEnabled(dialOn);
 }
 
 //==============================================================================
 // Expression panel
-ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Expression to CC"), proc(p), f(p.apvts, *this) {
-    for (auto* m : {&envMeter, &aMeter, &eMeter, &oMeter}) addAndMakeVisible(*m);
-    styleLabel(envL, "Level");
-    styleLabel(aL, "\"A\"");
-    styleLabel(eL, "\"E\"");
-    styleLabel(oL, "\"O\"");
-    styleLabel(formants, "", juce::Justification::centredLeft);
-    for (auto* l : {&envL, &aL, &eL, &oL, &formants}) addAndMakeVisible(*l);
-
-    envOn = &f.toggle(pid::envOn, "Level to CC");
-    vowelOn = &f.toggle(pid::vowelOn, "Vowels to CC");
-    envCC = &f.number(pid::envCC, "CC");
-    ccA = &f.number(pid::ccA, "CC");
-    ccE = &f.number(pid::ccE, "CC");
-    ccO = &f.number(pid::ccO, "CC");
-    for (auto* c : {envCC, ccA, ccE, ccO}) c->slider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 40, 18);
-
+ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Control dials to CC"), proc(p), f(p.apvts, *this) {
+    const char* const names[vox::kNumDials] = {"ENV", "AAA", "EEE", "OOO"};
+    const juce::Colour cols[vox::kNumDials] = {colours::accent, juce::Colour(0xffe86fff), juce::Colour(0xff7aa7ff),
+                                               juce::Colour(0xffffd166)};
+    for (int d = 0; d < vox::kNumDials; ++d) {
+        dials[d] = std::make_unique<DialColumn>(proc, d, names[d], cols[d]);
+        addAndMakeVisible(*dials[d]);
+    }
+    styleLabel(status, "", juce::Justification::centredLeft);
+    addAndMakeVisible(status);
     attack = &f.knob(pid::envAttack, "Attack");
     release = &f.knob(pid::envRelease, "Release");
     floorDb = &f.knob(pid::exprFloor, "Floor");
@@ -696,45 +1054,30 @@ ExpressionPanel::ExpressionPanel(VoxCueProcessor& p) : Panel("Expression to CC")
 
 void ExpressionPanel::resized() {
     auto r = content();
-    auto knobs = r.removeFromRight(juce::jmin(260, r.getWidth() / 3));
-    const int kh = juce::jmin(95, knobs.getHeight() / 3);
+    status.setBounds(r.removeFromTop(20));
+    r.removeFromTop(4);
+    auto knobs = r.removeFromRight(juce::jmin(190, r.getWidth() / 3));
+    const int kh = juce::jmin(90, knobs.getHeight() / 3);
     auto k1 = knobs.removeFromTop(kh);
-    attack->setBounds(k1.removeFromLeft(k1.getWidth() / 2).reduced(4));
-    release->setBounds(k1.reduced(4));
+    attack->setBounds(k1.removeFromLeft(k1.getWidth() / 2).reduced(3));
+    release->setBounds(k1.reduced(3));
     auto k2 = knobs.removeFromTop(kh);
-    floorDb->setBounds(k2.removeFromLeft(k2.getWidth() / 2).reduced(4));
-    ceilDb->setBounds(k2.reduced(4));
-    smoothing->setBounds(knobs.removeFromTop(kh).withSizeKeepingCentre(knobs.getWidth() / 2, kh).reduced(4));
-
-    auto toggles = r.removeFromTop(26);
-    envOn->setBounds(toggles.removeFromLeft(r.getWidth() / 4));
-    vowelOn->setBounds(toggles.removeFromLeft(160));
-    formants.setBounds(toggles);
-    r.removeFromTop(6);
-
-    auto bottom = r.removeFromBottom(64);
-    const int cw = r.getWidth() / 4;
-    BarMeter* meters[4] = {&envMeter, &aMeter, &eMeter, &oMeter};
-    juce::Label* labels[4] = {&envL, &aL, &eL, &oL};
-    ControlFactory::Labeled* ccs[4] = {envCC, ccA, ccE, ccO};
-    for (int i = 0; i < 4; ++i) {
-        auto col = r.removeFromLeft(cw);
-        auto bcol = bottom.removeFromLeft(cw).reduced(8, 2);
-        meters[i]->setBounds(col.withSizeKeepingCentre(juce::jmin(46, col.getWidth() - 20), col.getHeight()));
-        labels[i]->setBounds(bcol.removeFromTop(18));
-        ccs[i]->setBounds(bcol.removeFromTop(42).withSizeKeepingCentre(juce::jmin(110, bcol.getWidth()), 42));
-    }
+    floorDb->setBounds(k2.removeFromLeft(k2.getWidth() / 2).reduced(3));
+    ceilDb->setBounds(k2.reduced(3));
+    smoothing->setBounds(knobs.removeFromTop(kh).withSizeKeepingCentre(knobs.getWidth() / 2, kh).reduced(3));
+    r.removeFromRight(6);
+    const int cw = r.getWidth() / vox::kNumDials;
+    for (auto& d : dials) d->setBounds(r.removeFromLeft(cw).reduced(2, 0));
 }
 
 void ExpressionPanel::refresh() {
-    envMeter.setValue(proc.ui.env.load());
-    aMeter.setValue(proc.ui.vowelA.load());
-    eMeter.setValue(proc.ui.vowelE.load());
-    oMeter.setValue(proc.ui.vowelO.load());
-    const bool exprOn = proc.apvts.getRawParameterValue(pid::expressionOn)->load() > 0.5f;
-    formants.setText(!exprOn ? "Enable EXPRESSION in the header"
-                             : (proc.ui.voiced.load() ? "voiced" : "silent / unvoiced"),
-                     juce::dontSendNotification);
+    const float v[vox::kNumDials] = {proc.ui.env.load(), proc.ui.vowelA.load(), proc.ui.vowelE.load(),
+                                     proc.ui.vowelO.load()};
+    for (int d = 0; d < vox::kNumDials; ++d) dials[d]->refresh(v[d]);
+    const bool exprOn = paramOn(proc, pid::expressionOn);
+    status.setText(!exprOn ? "Enable EXPRESSION in the header. MAP sends one dial's CC so FL can link it."
+                           : (proc.ui.voiced.load() ? "voiced" : "silent / unvoiced"),
+                   juce::dontSendNotification);
 }
 
 //==============================================================================
@@ -742,33 +1085,43 @@ void ExpressionPanel::refresh() {
 AssignPanel::AssignPanel(VoxCueProcessor& p) : Panel("Assign"), proc(p), f(p.apvts, *this), expression(p) {
     styleLabel(midiCaption, "MIDI CHANNELS", juce::Justification::centredLeft);
     styleLabel(bendCaption, "PITCH BEND", juce::Justification::centredLeft);
-    styleLabel(hint, "Set the instrument's bend range to the same value.", juce::Justification::topLeft);
+    styleLabel(hint, "Set the instrument's bend range to the same value. Chord channel: Chords tab.",
+               juce::Justification::topLeft);
     hint.setMinimumHorizontalScale(1.0f);
     for (auto* l : {&midiCaption, &bendCaption, &hint}) addAndMakeVisible(*l);
-    noteCh = &f.number(pid::noteChannel, "Notes + chords");
+    noteCh = &f.number(pid::noteChannel, "Notes (+ chords)");
     trigCh = &f.number(pid::trigChannel, "Triggers");
-    exprCh = &f.number(pid::exprChannel, "Expression CCs");
-    bendMode = &f.combo(pid::bendMode, "Mode (Exact / Assisted)");
+    exprCh = &f.number(pid::exprChannel, "Control dial CCs");
+    bendMode = &f.combo(pid::bendMode, "Bend mode");
+    bendMode->combo.changeItemText(2, "Exact (follows voice)");
+    bendMode->combo.changeItemText(3, "Assisted (anchored)");
+    bendMode->combo.setTooltip("Exact: bend follows your voice closely. Assisted: bend switches off near note centres "
+                               "(anchor strength follows Stickiness), slides still bend.");
+    bendTarget = &f.combo(pid::bendTarget, "Bend applies to");
+    bendTarget->combo.setTooltip("Only matters when chords play on their own channel");
     bendRange = &f.number(pid::bendRange, "Bend range (semitones)");
     addAndMakeVisible(expression);
 }
 
 void AssignPanel::resized() {
     auto r = content();
-    auto left = r.removeFromLeft(juce::jmin(220, r.getWidth() / 4));
-    midiCaption.setBounds(left.removeFromTop(20));
-    for (auto* c : {noteCh, trigCh, exprCh}) c->setBounds(left.removeFromTop(46).withTrimmedRight(30));
-    left.removeFromTop(10);
-    bendCaption.setBounds(left.removeFromTop(20));
+    auto left = r.removeFromLeft(juce::jmin(210, r.getWidth() / 4));
+    midiCaption.setBounds(left.removeFromTop(18));
+    for (auto* c : {noteCh, trigCh, exprCh}) c->setBounds(left.removeFromTop(44).withTrimmedRight(30));
+    left.removeFromTop(8);
+    bendCaption.setBounds(left.removeFromTop(18));
     bendMode->setBounds(left.removeFromTop(44).withTrimmedRight(10));
-    bendRange->setBounds(left.removeFromTop(46).withTrimmedRight(30));
+    bendTarget->setBounds(left.removeFromTop(44).withTrimmedRight(10));
+    bendRange->setBounds(left.removeFromTop(44).withTrimmedRight(30));
     hint.setBounds(left.removeFromTop(40).withTrimmedRight(10));
     r.removeFromLeft(8);
     expression.setBounds(r);
 }
 
 void AssignPanel::refresh() {
-    bendRange->slider.setEnabled(proc.apvts.getRawParameterValue(pid::bendMode)->load() > 0.5f);
+    const bool bendOn = paramInt(proc, pid::bendMode) > 0;
+    bendRange->slider.setEnabled(bendOn);
+    bendTarget->combo.setEnabled(bendOn && paramOn(proc, pid::chordsOn) && paramInt(proc, pid::chordChannel) != 0);
     expression.refresh();
 }
 
@@ -780,7 +1133,8 @@ SettingsPanel::SettingsPanel(VoxCueProcessor& p) : Panel("Settings"), proc(p), f
     styleLabel(trigCaption, "TRIGGER DETECTION", juce::Justification::centredLeft);
     styleLabel(latency, "", juce::Justification::topLeft);
     latency.setMinimumHorizontalScale(1.0f);
-    for (auto* l : {&audioCaption, &pitchCaption, &trigCaption, &latency}) addAndMakeVisible(*l);
+    styleLabel(stickyInfo, "", juce::Justification::centredLeft);
+    for (auto* l : {&audioCaption, &pitchCaption, &trigCaption, &latency, &stickyInfo}) addAndMakeVisible(*l);
 
     monitor = &f.combo(pid::monitor, "Audio output");
     previewLevel = &f.hslider(pid::previewLevel, "Preview synth level");
@@ -788,13 +1142,18 @@ SettingsPanel::SettingsPanel(VoxCueProcessor& p) : Panel("Settings"), proc(p), f
     reportLatency = &f.toggle(pid::reportLatency, "Report latency to host");
     reportLatency->setTooltip("Off (recommended for live playing): the host does not delay-compensate VoxCue. "
                               "On: the host shifts the whole project by the analysis delay.");
+    latComp = &f.toggle(pid::capLatencyComp, "Capture: compensate delay");
+    latComp->setTooltip("Move captured takes earlier by the analysis delay so clips line up with the bar grid");
     for (auto* l : {previewLevel, gain}) l->label.setJustificationType(juce::Justification::centredLeft);
 
     noteGate = &f.knob(pid::noteGate, "Gate");
     minConf = &f.knob(pid::minConfidence, "Confidence");
+    onset = &f.knob(pid::onsetMs, "Onset");
+    onset->slider.setTooltip("Consistent pitch needed before a note starts from silence");
     minNote = &f.knob(pid::minNoteMs, "Min note");
-    hyst = &f.knob(pid::hysteresis, "Stickiness");
-    hyst->slider.setTooltip("Hysteresis: how far the voice must move before the note changes");
+    hyst = &f.knob(pid::hysteresis, "Hysteresis");
+    hyst->slider.setTooltip("Extra distance the voice must move before the note changes");
+    advanced = &f.toggle(pid::pitchAdvanced, "Advanced: set hysteresis / min note directly (ignores Stickiness)");
     noteDynVel = &f.toggle(pid::noteDynVel, "Dynamic velocity");
     noteVel = &f.number(pid::noteFixedVel, "Fixed velocity");
 
@@ -804,7 +1163,7 @@ SettingsPanel::SettingsPanel(VoxCueProcessor& p) : Panel("Settings"), proc(p), f
 
 void SettingsPanel::resized() {
     auto r = content();
-    auto left = r.removeFromLeft(juce::jmin(260, r.getWidth() / 3));
+    auto left = r.removeFromLeft(juce::jmin(250, r.getWidth() / 3));
     audioCaption.setBounds(left.removeFromTop(20));
     monitor->setBounds(left.removeFromTop(44).withTrimmedRight(20));
     left.removeFromTop(4);
@@ -812,21 +1171,24 @@ void SettingsPanel::resized() {
     gain->setBounds(left.removeFromTop(42).withTrimmedRight(10));
     left.removeFromTop(6);
     reportLatency->setBounds(left.removeFromTop(24));
+    latComp->setBounds(left.removeFromTop(24));
     latency.setBounds(left.removeFromTop(juce::jmin(left.getHeight(), 72)).withTrimmedRight(10));
 
     r.removeFromLeft(14);
     pitchCaption.setBounds(r.removeFromTop(20));
-    auto row = r.removeFromTop(96);
-    const int kw = juce::jmin(90, row.getWidth() / 6);
-    for (auto* k : {noteGate, minConf, minNote, hyst}) k->setBounds(row.removeFromLeft(kw).reduced(4));
-    auto velCol = row.removeFromLeft(160).reduced(6, 4);
+    auto row = r.removeFromTop(92);
+    const int kw = juce::jmin(84, row.getWidth() / 7);
+    for (auto* k : {noteGate, minConf, onset, minNote, hyst}) k->setBounds(row.removeFromLeft(kw).reduced(3));
+    auto velCol = row.removeFromLeft(150).reduced(6, 4);
     noteDynVel->setBounds(velCol.removeFromTop(26));
     noteVel->setBounds(velCol.removeFromTop(44));
+    advanced->setBounds(r.removeFromTop(24));
+    stickyInfo.setBounds(r.removeFromTop(20));
 
-    r.removeFromTop(12);
+    r.removeFromTop(10);
     trigCaption.setBounds(r.removeFromTop(20));
-    auto row2 = r.removeFromTop(96);
-    for (auto* k : {trigSens, trigGate}) k->setBounds(row2.removeFromLeft(kw).reduced(4));
+    auto row2 = r.removeFromTop(92);
+    for (auto* k : {trigSens, trigGate}) k->setBounds(row2.removeFromLeft(kw).reduced(3));
 }
 
 void SettingsPanel::refresh() {
@@ -837,8 +1199,160 @@ void SettingsPanel::refresh() {
                         + " ms @ " + juce::String(sr / 1000.0, 1) + " kHz).\nReported to host: "
                         + (rep > 0 ? juce::String(rep) + " samples" : juce::String("none (live mode)")) + ".",
                     juce::dontSendNotification);
-    noteVel->slider.setEnabled(proc.apvts.getRawParameterValue(pid::noteDynVel)->load() < 0.5f);
-    previewLevel->slider.setEnabled(juce::roundToInt(proc.apvts.getRawParameterValue(pid::monitor)->load()) == 2);
+    noteVel->slider.setEnabled(!paramOn(proc, pid::noteDynVel));
+    previewLevel->slider.setEnabled(paramInt(proc, pid::monitor) == 2);
+    const bool adv = paramOn(proc, pid::pitchAdvanced);
+    hyst->slider.setEnabled(adv);
+    minNote->slider.setEnabled(adv);
+    const float st = proc.param(pid::stickiness);
+    stickyInfo.setText(adv ? juce::String("Hysteresis and Min note are used as set; Stickiness (Play tab) is ignored.")
+                           : "Stickiness " + percent(st) + " (Play tab) sets hysteresis "
+                                 + juce::String(juce::roundToInt(vox::stickinessToHysteresisCents(st))) + " ct, min note "
+                                 + juce::String(juce::roundToInt(vox::stickinessToMinNoteMs(st))) + " ms.",
+                       juce::dontSendNotification);
+}
+
+//==============================================================================
+// Calibration overlay
+CalibrationOverlay::CalibrationOverlay(VoxCueProcessor& p) : proc(p) {
+    heading.setFont(juce::Font(juce::FontOptions(18.0f, juce::Font::bold)));
+    heading.setColour(juce::Label::textColourId, colours::text);
+    for (auto* l : {&body, &values}) {
+        l->setJustificationType(juce::Justification::topLeft);
+        l->setColour(juce::Label::textColourId, colours::text);
+        l->setFont(juce::Font(juce::FontOptions(13.0f)));
+        l->setMinimumHorizontalScale(1.0f);
+    }
+    values.setColour(juce::Label::textColourId, colours::dim);
+    for (auto* c : std::initializer_list<juce::Component*>{&heading, &body, &values, &progress, &level, &startBtn,
+                                                            &applyBtn, &retryBtn, &cancelBtn})
+        addAndMakeVisible(c);
+    startBtn.onClick = [this] { show(Page::Running); };
+    retryBtn.onClick = [this] { show(Page::Running); };
+    applyBtn.onClick = [this] {
+        proc.applyCalibration(result);
+        close();
+    };
+    cancelBtn.onClick = [this] {
+        if (page == Page::Running) proc.cancelCalibration();
+        close();
+    };
+    setVisible(false);
+}
+
+void CalibrationOverlay::open() {
+    setVisible(true);
+    toFront(false);
+    show(Page::Intro);
+}
+
+void CalibrationOverlay::close() { setVisible(false); }
+
+juce::Rectangle<int> CalibrationOverlay::card() const {
+    return getLocalBounds().withSizeKeepingCentre(juce::jmin(500, getWidth() - 40), juce::jmin(330, getHeight() - 40));
+}
+
+void CalibrationOverlay::paint(juce::Graphics& g) {
+    g.fillAll(juce::Colours::black.withAlpha(0.6f));
+    const auto c = card().toFloat();
+    g.setColour(colours::panel);
+    g.fillRoundedRectangle(c, 10.0f);
+    g.setColour(colours::accent.withAlpha(0.6f));
+    g.drawRoundedRectangle(c, 10.0f, 1.5f);
+}
+
+void CalibrationOverlay::resized() {
+    auto r = card().reduced(20, 16);
+    heading.setBounds(r.removeFromTop(28));
+    r.removeFromTop(6);
+    auto buttons = r.removeFromBottom(30);
+    const int bw = 90;
+    cancelBtn.setBounds(buttons.removeFromRight(bw));
+    buttons.removeFromRight(8);
+    retryBtn.setBounds(buttons.removeFromRight(bw));
+    buttons.removeFromRight(8);
+    applyBtn.setBounds(buttons.removeFromRight(bw));
+    startBtn.setBounds(applyBtn.getBounds());
+    r.removeFromBottom(10);
+    if (page == Page::Running) {
+        level.setBounds(r.removeFromBottom(10));
+        r.removeFromBottom(8);
+        progress.setBounds(r.removeFromBottom(14));
+        r.removeFromBottom(8);
+    }
+    if (page == Page::Result) values.setBounds(r.removeFromBottom(juce::jmin(120, r.getHeight() / 2 + 30)));
+    body.setBounds(r);
+}
+
+void CalibrationOverlay::show(Page p) {
+    page = p;
+    startBtn.setVisible(p == Page::Intro);
+    applyBtn.setVisible(p == Page::Result);
+    retryBtn.setVisible(p == Page::Result);
+    progress.setVisible(p == Page::Running);
+    level.setVisible(p == Page::Running);
+    values.setVisible(p == Page::Result);
+    if (p == Page::Intro) {
+        heading.setText("Calibrate your microphone", juce::dontSendNotification);
+        body.setText("Use the mic, distance and interface gain you will perform with.\n\n"
+                         "Step 1 (2 s): stay quiet so VoxCue can measure the room noise.\n"
+                         "Step 2 (4 s): sing or speak normally, at performance volume.\n\n"
+                         "Afterwards VoxCue suggests an input gain and the pitch, trigger and control dial "
+                         "thresholds. Re-run it when you change mic or room.",
+                     juce::dontSendNotification);
+    } else if (p == Page::Running) {
+        sawRunning = false;
+        proc.startCalibration();
+        heading.setText("Step 1 of 2: stay quiet", juce::dontSendNotification);
+        body.setText("Measuring the noise floor...", juce::dontSendNotification);
+        progress.setValue(0.0f);
+    } else {
+        result = proc.calibrationResult();
+        heading.setText(result.ok ? "Calibration OK" : "Check your input", juce::dontSendNotification);
+        body.setText(juce::String(result.message)
+                         + (result.ok ? "\n\nApply sets the input gain, the pitch and trigger gates and the control "
+                                        "dial level range to the suggested values."
+                                      : juce::String()),
+                     juce::dontSendNotification);
+        heading.setColour(juce::Label::textColourId, result.ok ? colours::accent : colours::warn);
+        const auto c = logic::calibrationParams(result);
+        auto db = [](float v) { return juce::String(v, 1) + " dB"; };
+        values.setText("Noise floor " + db(result.noiseFloorDb) + "    Voice " + db(result.voiceP50Db) + " (loud "
+                           + db(result.voiceP90Db) + ", peak " + db(result.voicePeakDb) + ")\n"
+                           + "Voiced " + percent(result.voicedFraction) + "    Clipped samples "
+                           + juce::String(result.clippedSamples) + "\n\nSuggested: input gain "
+                           + (c.inputGainDb >= 0 ? "+" : "") + db(c.inputGainDb) + ",  pitch gate " + db(c.noteGateDb)
+                           + ",\ntrigger gate " + db(c.trigGateDb) + ",  dial level range " + db(c.exprFloorDb)
+                           + " .. " + db(c.exprCeilDb),
+                       juce::dontSendNotification);
+        applyBtn.setEnabled(result.ok);
+        applyBtn.setTooltip(result.ok ? "Set input gain, gates and level range" : "Fix the problem and retry");
+    }
+    if (p != Page::Result) heading.setColour(juce::Label::textColourId, colours::text);
+    resized();
+    repaint();
+}
+
+void CalibrationOverlay::refresh() {
+    if (!isVisible() || page != Page::Running) return;
+    const auto ph = proc.calibrationPhase();
+    level.setValue(juce::jmap(juce::jlimit(-60.0f, 0.0f, proc.ui.levelDb.load()), -60.0f, 0.0f, 0.0f, 1.0f));
+    if (ph == vox::CalPhase::NoiseFloor || ph == vox::CalPhase::Voice) {
+        sawRunning = true;
+        const bool voice = ph == vox::CalPhase::Voice;
+        heading.setText(voice ? "Step 2 of 2: sing or speak normally" : "Step 1 of 2: stay quiet",
+                        juce::dontSendNotification);
+        body.setText(voice ? "Sing a phrase or talk at the volume you perform with..."
+                           : "Measuring the noise floor. Don't make a sound...",
+                     juce::dontSendNotification);
+        progress.setValue(proc.calibrationPhaseProgress());
+    } else if (ph == vox::CalPhase::Done) {
+        show(Page::Result);
+    } else if (sawRunning) {   // Idle again: the host restarted audio
+        show(Page::Intro);
+        body.setText("Calibration was interrupted (audio restarted). Press Start to try again.",
+                     juce::dontSendNotification);
+    }
 }
 
 //==============================================================================
@@ -1003,7 +1517,7 @@ void ProfileBar::showError(const juce::String& message) {
 //==============================================================================
 // Editor
 VoxCueEditor::VoxCueEditor(VoxCueProcessor& p)
-    : AudioProcessorEditor(p), proc(p), f(p.apvts, *this), profileBar(p) {
+    : AudioProcessorEditor(p), proc(p), f(p.apvts, *this), profileBar(p), calibration(p) {
     setLookAndFeel(&lnf);
 
     title.setText("VoxCue", juce::dontSendNotification);
@@ -1020,15 +1534,22 @@ VoxCueEditor::VoxCueEditor(VoxCueProcessor& p)
     addAndMakeVisible(profileBar);
 
     addAndMakeVisible(inputMeter);
-    inputMeter.setTooltip("Input level (adjust on the Play tab)");
+    inputMeter.setTooltip("Input level - click to calibrate your mic");
+    inputMeter.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    inputMeter.onClick = [this] { calibration.open(); };
     styleLabel(levelLabel, "", juce::Justification::centredLeft);
+    levelLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(levelLabel);
 
+    calibrate.setTooltip("Mic calibration: measures room noise and your voice, then suggests gain and thresholds");
+    calibrate.onClick = [this] { calibration.open(); };
+    addAndMakeVisible(calibrate);
     panic.setTooltip("Send All Notes Off on every VoxCue channel");
     panic.onClick = [this] { proc.requestPanic(); };
     addAndMakeVisible(panic);
 
     playPanel = new PlayPanel(proc);
+    keyPanel = new KeyPanel(proc);
     triggersPanel = new TriggersPanel(proc);
     chordsPanel = new ChordsPanel(proc);
     assignPanel = new AssignPanel(proc);
@@ -1036,6 +1557,7 @@ VoxCueEditor::VoxCueEditor(VoxCueProcessor& p)
     settingsPanel = new SettingsPanel(proc);
     const auto tabBg = colours::background;
     tabs.addTab("Play", tabBg, playPanel, true);
+    tabs.addTab("Key", tabBg, keyPanel, true);
     tabs.addTab("Train", tabBg, triggersPanel, true);
     tabs.addTab("Chords", tabBg, chordsPanel, true);
     tabs.addTab("Assign", tabBg, assignPanel, true);
@@ -1044,6 +1566,7 @@ VoxCueEditor::VoxCueEditor(VoxCueProcessor& p)
     tabs.setTabBarDepth(30);
     tabs.setOutline(0);
     addAndMakeVisible(tabs);
+    addChildComponent(calibration);
 
     setResizable(true, true);
     setResizeLimits(820, 520, 1800, 1200);
@@ -1064,16 +1587,18 @@ void VoxCueEditor::paint(juce::Graphics& g) {
 
 void VoxCueEditor::resized() {
     auto r = getLocalBounds();
+    calibration.setBounds(r);
     auto header = r.removeFromTop(52).reduced(10, 8);
-    title.setBounds(header.removeFromLeft(92));
-    const int bw = juce::jmin(100, header.getWidth() / 9);
+    title.setBounds(header.removeFromLeft(88));
+    const int bw = juce::jmin(96, header.getWidth() / 10);
     for (auto* b : {pitchBtn, trigBtn, exprBtn}) b->setBounds(header.removeFromLeft(bw).reduced(3, 2));
-    header.removeFromLeft(10);
-    panic.setBounds(header.removeFromRight(60).reduced(2));
-    header.removeFromRight(8);
-    const int profW = juce::jlimit(200, 380, header.getWidth() - 110);
+    header.removeFromLeft(8);
+    panic.setBounds(header.removeFromRight(58).reduced(2));
+    calibrate.setBounds(header.removeFromRight(82).reduced(2));
+    header.removeFromRight(6);
+    const int profW = juce::jlimit(180, 380, header.getWidth() - 110);
     profileBar.setBounds(header.removeFromLeft(profW).withSizeKeepingCentre(profW, 32));
-    header.removeFromLeft(12);
+    header.removeFromLeft(10);
     levelLabel.setBounds(header.removeFromBottom(12));
     inputMeter.setBounds(header.reduced(0, 4));
 
@@ -1086,15 +1611,17 @@ void VoxCueEditor::timerCallback() {
     levelLabel.setText(db <= -119.0f ? juce::String("-inf dB") : juce::String(db, 1) + " dB",
                        juce::dontSendNotification);
     profileBar.refresh();
+    calibration.refresh();
 
     // Refresh only what's visible.
     switch (tabs.getCurrentTabIndex()) {
         case 0: playPanel->refresh(); break;
-        case 1: triggersPanel->refresh(); break;
-        case 2: chordsPanel->refresh(); break;
-        case 3: assignPanel->refresh(); break;
-        case 4: capturePanel->refresh(); break;
-        case 5: settingsPanel->refresh(); break;
+        case 1: keyPanel->refresh(); break;
+        case 2: triggersPanel->refresh(); break;
+        case 3: chordsPanel->refresh(); break;
+        case 4: assignPanel->refresh(); break;
+        case 5: capturePanel->refresh(); break;
+        case 6: settingsPanel->refresh(); break;
         default: break;
     }
 }

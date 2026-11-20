@@ -90,6 +90,8 @@ struct ExpressionEngine::Impl {
 
     // ---- envelope
     double peak = 0.0, lvl = 0.0;
+    double dcR = 0.9987, dcX1 = 0.0, dcY1 = 0.0;
+    bool dcInit = false;
 
     // ---- vowel targets & smoothers
     double tA = 0, tE = 0, tO = 0;
@@ -150,6 +152,7 @@ struct ExpressionEngine::Impl {
         std::fill(ring.begin(), ring.end(), 0.0);
         ringPos = filled = hopCount = decimPhase = 0;
         peak = lvl = 0;
+        dcR = std::exp(-2.0 * kPi * 10.0 / sr); dcX1 = dcY1 = 0.0; dcInit = false;
         tA = tE = tO = 0;
         sEnv = sA = sE = sO = 0;
         invalidFrames = 0;
@@ -357,7 +360,12 @@ void ExpressionEngine::process(const float* x, int n, MidiOut& out) {
     if (req >= 0) { m.learnDial.store(req); m.learnPos = 0; m.learnLast = -1; }
 
     for (int i = 0; i < n; ++i) {
-        const double v = x[i];
+        // DC blocker (10 Hz one-pole high-pass, seeded with the first sample): a DC offset would otherwise hold the
+        // ENV dial up (the peak detector sees |DC|).
+        if (!m.dcInit) { m.dcX1 = x[i]; m.dcInit = true; }
+        const double v = x[i] - m.dcX1 + m.dcR * m.dcY1;
+        m.dcX1 = x[i];
+        m.dcY1 = std::fabs(v) < 1e-20 ? 0.0 : v;
         // ---- level envelope
         const double av = std::fabs(v);
         m.peak = av > m.peak ? av : m.peak * cPk;

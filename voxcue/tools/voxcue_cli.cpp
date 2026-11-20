@@ -417,8 +417,11 @@ int main(int argc, char** argv) {
         std::printf(", %d pitch-bend messages\n", bends);
         int r = eng.notes.settings.root;
         Scale sc = eng.notes.settings.scale;
-        if (a.autoKey) std::printf("key: %s %s (%s, confidence %.2f)\n", kNoteNames[r], scaleName(sc), eng.keyLocked() ? "locked" : "not locked",
-                                   double(eng.uiKeyConfidence.load()));
+        if (a.autoKey) {
+            if (!eng.keyLocked()) { r = eng.uiKeyRoot.load(); sc = Scale(eng.uiKeyScale.load()); }
+            std::printf("key: %s %s (auto key %s, confidence %.2f, %d distinct notes)\n", kNoteNames[r], scaleName(sc),
+                        eng.keyLocked() ? "locked" : "best guess, not locked", double(eng.uiKeyConfidence.load()), eng.uiKeyNotes.load());
+        }
         else std::printf("key: %s %s\n", kNoteNames[r], scaleName(sc));
         if (a.chords) std::printf("chords: %zu chord notes on channel %d\n", chordCh != ns.channel ? notes[kChordSrc].size() : v.size(), chordCh);
     }

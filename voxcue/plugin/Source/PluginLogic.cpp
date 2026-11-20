@@ -42,8 +42,8 @@ uint16_t toggledCustomMask(int scaleIndex, int root, int customMaskParam, int pi
 }
 
 bool maskIsMinor(uint16_t mask, int root) {
-    const bool m3 = (mask >> pcOf(root + 3)) & 1u;
-    const bool M3 = (mask >> pcOf(root + 4)) & 1u;
+    const bool m3 = ((unsigned(mask) >> unsigned(pcOf(root + 3))) & 1u) != 0;
+    const bool M3 = ((unsigned(mask) >> unsigned(pcOf(root + 4))) & 1u) != 0;
     return m3 && !M3;
 }
 

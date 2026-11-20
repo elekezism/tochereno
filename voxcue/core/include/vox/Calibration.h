@@ -80,6 +80,8 @@ private:
     int noiseRms[kBins] = {}, noisePk[kBins] = {}, voiceRms[kBins] = {}, voicePk[kBins] = {};
     int voiceFrames = 0, voicedFrames = 0, clipped = 0;
     double peakAbs = 0;
+    double dcR = 0.9987, dcX1 = 0, dcY1 = 0;   // DC blocker for the level/spectrum measurements
+    bool dcInit = false;
     float noiseDb = -120.f, noiseFlat = 0.f;
     CalibrationResult res;
 };

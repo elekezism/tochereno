@@ -40,7 +40,10 @@ class BarMeter final : public juce::Component, public juce::SettableTooltipClien
 public:
     explicit BarMeter(juce::Colour c, bool vertical = true) : colour(c), isVertical(vertical) {}
     void setValue(float v);
+    void setBarColour(juce::Colour c) { if (c != colour) { colour = c; repaint(); } }
     void paint(juce::Graphics&) override;
+    void mouseDown(const juce::MouseEvent&) override { if (onClick) onClick(); }
+    std::function<void()> onClick;   // e.g. the header input meter opens calibration
 private:
     juce::Colour colour;
     bool isVertical;
@@ -101,18 +104,25 @@ private:
 };
 
 //==============================================================================
-// Horizontal keyboard: in-scale keys tinted, root keys marked, the current output note lit and the
-// sung (fractional) pitch shown as a marker line.
-class KeyboardStrip final : public juce::Component {
+// Horizontal keyboard: in-key keys tinted (from a pitch-class mask), root keys marked, the current
+// output note lit and the sung (fractional) pitch shown as a marker line. With onToggle set, clicking a
+// key toggles its pitch class (custom scale editing, F18). `collected` (sing in notes) is drawn as dots.
+class KeyboardStrip final : public juce::Component, public juce::SettableTooltipClient {
 public:
     KeyboardStrip();
-    void setState(int root, int scaleIndex, bool keyLock, int note, float pitch);
+    void setState(uint16_t mask, int root, bool keyLock, int note, float pitch, uint16_t collected = 0);
+    void setRange(int lowest, int highest);
     void paint(juce::Graphics&) override;
-    static constexpr int kLowest = 24, kHighest = 96;   // FL: C2 .. C8
+    void mouseDown(const juce::MouseEvent&) override;
+    std::function<void(int pitchClass)> onToggle;
 private:
     juce::Rectangle<float> keyRect(int note) const;
+    int whitesBelow(int note) const;
     float pitchToX(float pitch) const;
-    int root = 0, scaleIndex = 0, note = -1;
+    int noteAt(juce::Point<float> p) const;
+    int lowest = 24, highest = 96;   // FL: C2 .. C8
+    uint16_t mask = 0x0FFF, collected = 0;
+    int root = 0, note = -1;
     bool keyLock = true;
     float pitch = 0.0f;
 };
@@ -129,6 +139,13 @@ private:
     int lastFireCount = -1;
 };
 
+// Shared helpers for the key display (Play and Key tabs).
+struct KeyView {
+    static uint16_t mask(VoxCueProcessor&);          // what the notes snap to now
+    static int root(VoxCueProcessor&);
+    static juce::String status(VoxCueProcessor&);    // "Detected: A Natural Minor (82%) - locked"
+};
+
 class PlayPanel final : public Panel {
 public:
     explicit PlayPanel(VoxCueProcessor&);
@@ -142,11 +159,34 @@ private:
     PadLamps lamps;
     juce::Label detectedKey, padsCaption, dialsCaption;
     ControlFactory::LabeledCombo *key, *scale;
-    ControlFactory::Labeled *octave, *gain;
+    ControlFactory::Labeled *octave, *gain, *stickiness;
     juce::ToggleButton *keyLock, *autoKey, *chordsOn;
     BarMeter envMeter{colours::accent, false}, aMeter{juce::Colour(0xffe86fff), false},
         eMeter{juce::Colour(0xff7aa7ff), false}, oMeter{juce::Colour(0xffffd166), false};
     juce::Label envL, aL, eL, oL;
+};
+
+// Key tab (F16-F20): manual key + custom scale, sing in notes, auto key detection.
+class KeyPanel final : public Panel {
+public:
+    explicit KeyPanel(VoxCueProcessor&);
+    void resized() override;
+    void refresh();
+private:
+    VoxCueProcessor& proc;
+    ControlFactory f;
+    juce::Label manualCaption, singCaption, autoCaption, keyboardCaption;
+    ControlFactory::LabeledCombo *key, *scale;
+    juce::ToggleButton *keyLock, *autoKey;
+    juce::Label notesInfo, chordsWarning;
+    juce::TextButton singBtn{"Sing in notes"}, applyBtn{"Apply"};
+    juce::Label collected, suggestion;
+    juce::TextButton redetect{"Re-detect"};
+    ControlFactory::Labeled* threshold;
+    juce::Label autoStatus;
+    KeyboardStrip keyboard;
+    juce::String applyMessage;
+    int applyMessageTicks = 0, lastApplied = 0;
 };
 
 class ChordsPanel final : public Panel {
@@ -157,12 +197,12 @@ public:
 private:
     VoxCueProcessor& proc;
     ControlFactory f;
-    ControlFactory::LabeledCombo *voicing;
-    ControlFactory::Labeled* inversion;
-    juce::ToggleButton *chordsOn, *rootBass;
+    ControlFactory::LabeledCombo *preset, *voicing;
+    ControlFactory::Labeled *inversion, *octave, *channel;
+    juce::ToggleButton *chordsOn, *rootBass, *follow, *melody;
     ControlFactory::LabeledCombo* degree[7];
-    juce::Label chordCaption, keyInfo, hint;
-    int lastRoot = -1, lastScale = -1;
+    juce::Label chordCaption, keyInfo, warning, hint;
+    int lastRoot = -1, lastScale = -1, lastMask = -1, lastDeg[7] = {-1, -1, -1, -1, -1, -1, -1};
 };
 
 class TriggerPad final : public juce::Component {
@@ -175,10 +215,11 @@ private:
     VoxCueProcessor& proc;
     const int slot;
     ControlFactory f;
-    juce::Label name;
-    ControlFactory::Labeled* note;
-    juce::ToggleButton* enabled;
+    juce::Label name, badge;
+    ControlFactory::Labeled *note, *vel;
+    juce::ToggleButton *enabled, *dynVel;
     juce::TextButton train{"Train"}, clear{"Clear"};
+    BarMeter consistency{colours::accent, false};
     juce::Label info;
     float flash = 0.0f;
     float lastConf = 0.0f;
@@ -193,11 +234,30 @@ public:
 private:
     VoxCueProcessor& proc;
     ControlFactory f;
-    ControlFactory::Labeled *minInterval, *noteLength, *minMatch, *fixedVel;
+    ControlFactory::Labeled *minInterval, *noteLength, *minMatch, *fixedVel, *window, *perPass;
     juce::ToggleButton* dynVel;
-    juce::Label hint;
+    juce::Label hint, progress;
     std::vector<std::unique_ptr<TriggerPad>> pads;
     int lastFireCount = 0;
+};
+
+// One control dial (ENV / AAA / EEE / OOO): meter, on, CC, output range and MAP (F42-F44).
+class DialColumn final : public juce::Component {
+public:
+    DialColumn(VoxCueProcessor&, int dial, const juce::String& name, juce::Colour);
+    void resized() override;
+    void paint(juce::Graphics&) override;
+    void refresh(float value);
+private:
+    VoxCueProcessor& proc;
+    const int dial;
+    ControlFactory f;
+    BarMeter meter;
+    juce::Label caption;
+    juce::ToggleButton* on;
+    ControlFactory::Labeled *cc, *outMin, *outMax;
+    juce::TextButton map{"MAP"};
+    int highlightTicks = 0;
 };
 
 class ExpressionPanel final : public Panel {
@@ -208,11 +268,8 @@ public:
 private:
     VoxCueProcessor& proc;
     ControlFactory f;
-    BarMeter envMeter{colours::accent}, aMeter{juce::Colour(0xffe86fff)}, eMeter{juce::Colour(0xff7aa7ff)},
-        oMeter{juce::Colour(0xffffd166)};
-    juce::Label envL, aL, eL, oL, formants;
-    juce::ToggleButton *envOn, *vowelOn;
-    ControlFactory::Labeled *envCC, *ccA, *ccE, *ccO;
+    std::unique_ptr<DialColumn> dials[vox::kNumDials];
+    juce::Label status;
     ControlFactory::Labeled *attack, *release, *floorDb, *ceilDb, *smoothing;
 };
 
@@ -227,7 +284,7 @@ private:
     ControlFactory f;
     juce::Label midiCaption, bendCaption, hint;
     ControlFactory::Labeled *noteCh, *trigCh, *exprCh, *bendRange;
-    ControlFactory::LabeledCombo* bendMode;
+    ControlFactory::LabeledCombo *bendMode, *bendTarget;
     ExpressionPanel expression;
 };
 
@@ -239,10 +296,10 @@ public:
 private:
     VoxCueProcessor& proc;
     ControlFactory f;
-    juce::Label audioCaption, pitchCaption, trigCaption, latency;
-    ControlFactory::Labeled *noteGate, *minConf, *minNote, *hyst, *noteVel;
+    juce::Label audioCaption, pitchCaption, trigCaption, latency, stickyInfo;
+    ControlFactory::Labeled *noteGate, *minConf, *minNote, *hyst, *onset, *noteVel;
     ControlFactory::Labeled *trigSens, *trigGate, *previewLevel, *gain;
-    juce::ToggleButton *noteDynVel, *reportLatency;
+    juce::ToggleButton *noteDynVel, *reportLatency, *advanced, *latComp;
     ControlFactory::LabeledCombo* monitor;
 };
 
@@ -270,6 +327,29 @@ private:
     juce::Component::SafePointer<ProfileBar> safeThis{this};
 };
 
+// Mic calibration wizard (F45): quiet step, voice step, result with Apply / Retry / Cancel.
+class CalibrationOverlay final : public juce::Component {
+public:
+    explicit CalibrationOverlay(VoxCueProcessor&);
+    void open();
+    void close();
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent&) override {}   // swallow clicks behind the card
+    void refresh();
+private:
+    enum class Page { Intro, Running, Result };
+    void show(Page);
+    juce::Rectangle<int> card() const;
+    VoxCueProcessor& proc;
+    Page page = Page::Intro;
+    juce::Label heading, body, values;
+    BarMeter progress{colours::accent, false}, level{colours::accent2, false};
+    juce::TextButton startBtn{"Start"}, applyBtn{"Apply"}, retryBtn{"Retry"}, cancelBtn{"Cancel"};
+    vox::CalibrationResult result;
+    bool sawRunning = false;
+};
+
 class CapturePanel;
 
 //==============================================================================
@@ -279,6 +359,9 @@ public:
     ~VoxCueEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
+    // Used by the screenshot harness.
+    juce::TabbedComponent& getTabs() { return tabs; }
+    void openCalibration() { calibration.open(); }
 private:
     void timerCallback() override;
 
@@ -290,15 +373,17 @@ private:
     ProfileBar profileBar;
     BarMeter inputMeter{colours::accent, false};
     juce::Label levelLabel;
-    juce::TextButton panic{"Panic"};
+    juce::TextButton calibrate{"Calibrate"}, panic{"Panic"};
 
     juce::TabbedComponent tabs{juce::TabbedButtonBar::TabsAtTop};
     PlayPanel* playPanel;
+    KeyPanel* keyPanel;
     TriggersPanel* triggersPanel;
     ChordsPanel* chordsPanel;
     AssignPanel* assignPanel;
     CapturePanel* capturePanel;
     SettingsPanel* settingsPanel;
+    CalibrationOverlay calibration;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VoxCueEditor)
 };

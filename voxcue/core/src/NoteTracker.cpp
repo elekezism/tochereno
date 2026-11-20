@@ -16,6 +16,14 @@ constexpr float kAssistDeadZone = 0.30f;    // semitones (soft knee)
 constexpr float kAssistSmoothMs = 40.0f;
 constexpr int kBendCentre = 8192;
 constexpr int kBendMinStep = 8;             // half of a 16-unit step
+// Onset guards for notes that start from silence (found with tests/test_realism.cpp):
+//  * Confidence: noise-excited formant ringing (breath, "t"/"s" aspiration before a vowel) gives YIN estimates at
+//    F1-ish frequencies with confidence 0.55..0.7; real voicing passes 0.75 within a few ms. A note from silence
+//    therefore needs at least kOnsetConfidence (or minConfidence if higher). Held notes keep minConfidence.
+//  * Ambiguity: a scooped onset that sits between two allowed notes (e.g. G# in C major, > kAmbiguousSemis from
+//    the snapped note) must be stable for minNoteMs instead of onsetMs, so the transitional neighbour is not sent.
+constexpr float kOnsetConfidence = 0.75f;
+constexpr float kAmbiguousSemis = 0.6f;
 
 float median(const float* v, int n) {
     float t[kMedianLen];
@@ -125,7 +133,8 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
         s.now += s.hopSamples;
         const double hopSec = s.hopSamples / sr;
 
-        const bool voiced = e.hz > 0.0f && e.confidence >= cfg.minConfidence && e.rmsDb >= cfg.gateDb;
+        const float needConf = s.held < 0 ? std::max(cfg.minConfidence, kOnsetConfidence) : cfg.minConfidence;
+        const bool voiced = e.hz > 0.0f && e.confidence >= needConf && e.rmsDb >= cfg.gateDb;
         if (!voiced) {
             s.medN = 0; s.medPos = 0;
             s.cand = -1;
@@ -165,7 +174,8 @@ void NoteTracker::process(const std::vector<PitchTracker::Estimate>& est, MidiOu
 
             // Stability: the first frame of a candidate counts as one hop. A note after silence only
             // needs onsetMs (fast attack); a change between notes needs minNoteMs.
-            const float needMs = s.held < 0 ? onsetMs : minNoteMs;
+            const bool ambiguous = std::fabs(p - float(c)) > kAmbiguousSemis;
+            const float needMs = (s.held < 0 && !ambiguous) ? onsetMs : minNoteMs;
             if (s.now - s.candStart + s.hopSamples >= double(needMs) * 1e-3 * sr) {
                 const int off = e.sampleOffset;
                 releaseAll(off);                                   // legato: off then on, same offset

@@ -1,10 +1,14 @@
 // Headless tests for the plugin-side logic: MIDI capture clean-up, key suggestion, take segmentation,
-// MIDI-file export, profiles and the preview synth. Run: VoxCuePluginTests (exit code 0 = all passed).
+// MIDI-file export, profiles, the preview synth, and the round-3 helpers (state migration, chord presets,
+// chord-channel capture filter, calibration mapping, custom scales, chord names, capture latency compensation). Run: VoxCuePluginTests (exit code 0 = all passed).
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
 #include "MidiCapture.h"
+#include "ParamIDs.h"
+#include "PluginLogic.h"
 #include "PreviewSynth.h"
 #include "Profiles.h"
 
@@ -388,6 +392,208 @@ void testSynth() {
     CHECK(synth.activeVoices() == PreviewSynth::kVoices);
 }
 
+//==============================================================================
+// Round 3: pure helpers behind the processor / editor
+float xmlParam(const juce::XmlElement& x, const char* id) { return logic::stateParam(x, id, -999.0f); }
+bool near(float a, float b) { return std::abs(a - b) < 1.0e-4f; }
+
+void testStateMigration() {
+    std::printf("logic: legacy state migration\n");
+    {
+        auto x = juce::parseXML("<VoxCue><PARAM id=\"vowelOn\" value=\"0\"/><PARAM id=\"envOn\" value=\"1\"/>"
+                                "<PARAM id=\"hysteresis\" value=\"55\"/><PARAM id=\"chordDeg2\" value=\"8\"/></VoxCue>");
+        CHECK(x != nullptr);
+        if (x != nullptr) {
+            const int added = logic::migrateLegacyState(*x);
+            CHECK(added == 5);
+            CHECK(near(xmlParam(*x, pid::aOn), 0.0f));
+            CHECK(near(xmlParam(*x, pid::eOn), 0.0f));
+            CHECK(near(xmlParam(*x, pid::oOn), 0.0f));
+            CHECK(near(xmlParam(*x, pid::envOn), 1.0f));           // untouched
+            CHECK(near(xmlParam(*x, pid::pitchAdvanced), 1.0f));   // hand-tuned hysteresis kept
+            CHECK(near(xmlParam(*x, pid::chordPreset), float(int(vox::ChordPreset::Custom))));
+            CHECK(logic::migrateLegacyState(*x) == 0);         // idempotent
+        }
+    }
+    {
+        auto x = juce::parseXML("<VoxCue><PARAM id=\"vowelOn\" value=\"1\"/><PARAM id=\"hysteresis\" value=\"40\"/>"
+                                "<PARAM id=\"minNoteMs\" value=\"35\"/></VoxCue>");
+        if (x != nullptr) {
+            CHECK(logic::migrateLegacyState(*x) == 3);
+            CHECK(near(xmlParam(*x, pid::aOn), 1.0f) && near(xmlParam(*x, pid::oOn), 1.0f));
+            CHECK(near(xmlParam(*x, pid::pitchAdvanced), -999.0f));   // defaults: Stickiness drives them
+            CHECK(near(xmlParam(*x, pid::chordPreset), -999.0f));     // all Auto: Triads default fits
+        }
+    }
+    {   // a round-3 state is left alone, even with vowelOn present
+        auto x = juce::parseXML("<VoxCue><PARAM id=\"vowelOn\" value=\"0\"/><PARAM id=\"aOn\" value=\"1\"/>"
+                                "<PARAM id=\"stickiness\" value=\"0.3\"/><PARAM id=\"hysteresis\" value=\"70\"/>"
+                                "<PARAM id=\"chordPreset\" value=\"2\"/><PARAM id=\"chordDeg1\" value=\"3\"/></VoxCue>");
+        if (x != nullptr) {
+            CHECK(logic::migrateLegacyState(*x) == 0);
+            CHECK(near(xmlParam(*x, pid::aOn), 1.0f));
+            CHECK(near(xmlParam(*x, pid::eOn), -999.0f));
+        }
+    }
+}
+
+void testChordPresets() {
+    std::printf("logic: chord preset -> degree parameters\n");
+    using Q = vox::ChordQuality;
+    int d[7];
+    logic::presetDegreeValues(int(vox::ChordPreset::PopBasic), vox::Scale::Major, d);
+    const int popMajor[7] = {int(Q::Major), int(Q::Min7), int(Q::Minor), int(Q::Add9), int(Q::Major), int(Q::Min7),
+                             int(Q::Dim)};
+    CHECK(std::equal(d, d + 7, popMajor));
+    logic::presetDegreeValues(int(vox::ChordPreset::Sevenths), vox::Scale::Dorian, d);
+    CHECK(std::all_of(d, d + 7, [](int v) { return v == int(Q::Auto7); }));
+
+    logic::ChordPresetSync sync;
+    int deg[7] = {0, 0, 0, 0, 0, 0, 0};
+    auto a = sync.update(int(vox::ChordPreset::Triads), vox::Scale::Major, deg);
+    CHECK(!a.writeDegrees && !a.setCustom);
+    // choosing Pop Basic fills the degrees
+    a = sync.update(int(vox::ChordPreset::PopBasic), vox::Scale::Major, deg);
+    CHECK(a.writeDegrees && !a.setCustom && std::equal(a.degrees, a.degrees + 7, popMajor));
+    std::copy(a.degrees, a.degrees + 7, deg);
+    a = sync.update(int(vox::ChordPreset::PopBasic), vox::Scale::Major, deg);
+    CHECK(!a.writeDegrees && !a.setCustom);
+    // switching the key to natural minor re-applies the preset for that scale
+    a = sync.update(int(vox::ChordPreset::PopBasic), vox::Scale::NaturalMinor, deg);
+    CHECK(a.writeDegrees && a.degrees[0] == int(Q::Minor) && a.degrees[1] == int(Q::Dim));
+    std::copy(a.degrees, a.degrees + 7, deg);
+    // editing one degree by hand turns the preset into Custom
+    deg[3] = int(Q::Sus4);
+    a = sync.update(int(vox::ChordPreset::PopBasic), vox::Scale::NaturalMinor, deg);
+    CHECK(a.setCustom && !a.writeDegrees);
+    a = sync.update(int(vox::ChordPreset::Custom), vox::Scale::NaturalMinor, deg);
+    CHECK(!a.setCustom && !a.writeDegrees);
+    a = sync.update(int(vox::ChordPreset::Custom), vox::Scale::Major, deg);   // key change keeps a custom table
+    CHECK(!a.setCustom && !a.writeDegrees);
+    // a freshly loaded state whose degrees don't match its preset is never overwritten
+    sync.reset();
+    a = sync.update(int(vox::ChordPreset::Triads), vox::Scale::Major, deg);
+    CHECK(a.setCustom && !a.writeDegrees);
+}
+
+void testChordChannelCapture() {
+    std::printf("logic: chord-channel capture filter\n");
+    Settings s;
+    logic::applyCaptureMode(s, 2, 1, 3, 10, true);   // Chords mode, chords on channel 3
+    CHECK(s.captureChords && !s.capturePitch && !s.captureTriggers);
+    CHECK(s.pitchChannel == 1 && s.chordChannel == 3 && s.triggerChannel == 10);
+    {
+        MidiCapture cap;
+        cap.setSampleRate(48000.0);
+        cap.setSettings(s);
+        feedNote(cap, 0.0, 0.5, 60, 1);   // melody
+        feedNote(cap, 0.0, 0.5, 64, 3);   // chord notes
+        feedNote(cap, 0.0, 0.5, 67, 3);
+        feedNote(cap, 0.1, 0.2, 36, 10);  // trigger
+        cap.update(juce::int64(4.0 * 48000));
+        CHECK(cap.takes().size() == 1);
+        if (!cap.takes().empty()) {
+            const auto& t = cap.takes().front();
+            CHECK(t.raw.size() == 2);
+            bool onlyCh3 = true;
+            for (const auto& n : t.raw) onlyCh3 = onlyCh3 && n.channel == 3;
+            CHECK(onlyCh3);
+        }
+    }
+    logic::applyCaptureMode(s, 1, 1, 3, 10, true);   // Pitch: melody channel only
+    CHECK(s.capturePitch && !s.captureChords);
+    {
+        MidiCapture cap;
+        cap.setSampleRate(48000.0);
+        cap.setSettings(s);
+        feedNote(cap, 0.0, 0.5, 60, 1);
+        feedNote(cap, 0.0, 0.5, 64, 3);
+        cap.update(juce::int64(4.0 * 48000));
+        CHECK(cap.takes().size() == 1 && cap.takes().front().raw.size() == 1
+              && cap.takes().front().raw.front().channel == 1);
+    }
+    logic::applyCaptureMode(s, 2, 2, 0, 10, true);   // chord channel 0 = the note channel
+    CHECK(s.chordChannel == 2 && s.captureChords);
+    logic::applyCaptureMode(s, 2, 1, 3, 10, false);  // chords off: Chords mode records nothing
+    CHECK(!s.captureChords && !s.capturePitch && !s.captureTriggers);
+    logic::applyCaptureMode(s, 0, 1, 0, 10, false);
+    CHECK(s.capturePitch && s.captureTriggers && !s.captureChords);
+}
+
+void testCalibrationMapping() {
+    std::printf("logic: calibration -> parameters\n");
+    vox::CalibrationResult r;
+    r.ok = true;
+    r.suggestedInputGainDb = 9.5f;
+    r.suggestedPitchGateDb = -47.0f;
+    r.suggestedTriggerGateDb = -41.0f;
+    r.suggestedExprFloorDb = -55.0f;
+    r.suggestedExprCeilDb = -9.0f;
+    auto c = logic::calibrationParams(r);
+    CHECK(near(c.inputGainDb, 9.5f) && near(c.noteGateDb, -47.0f) && near(c.trigGateDb, -41.0f));
+    CHECK(near(c.exprFloorDb, -55.0f) && near(c.exprCeilDb, -9.0f));
+    r.suggestedInputGainDb = 40.0f;      // clamped to the parameter ranges
+    r.suggestedPitchGateDb = -120.0f;
+    r.suggestedTriggerGateDb = 5.0f;
+    r.suggestedExprFloorDb = -2.0f;      // floor max -10
+    r.suggestedExprCeilDb = -30.0f;      // below floor + 6 -> raised
+    c = logic::calibrationParams(r);
+    CHECK(near(c.inputGainDb, 24.0f) && near(c.noteGateDb, -90.0f) && near(c.trigGateDb, 0.0f));
+    CHECK(near(c.exprFloorDb, -10.0f) && near(c.exprCeilDb, -4.0f));
+}
+
+void testKeysAndChordNames() {
+    std::printf("logic: custom scales and chord names\n");
+    const int major = int(vox::Scale::Major), custom = int(vox::Scale::Custom);
+    const uint16_t cMajor = vox::scaleMask(vox::Scale::Major, 0);
+    CHECK(logic::activeMask(major, 0, 0) == cMajor);
+    CHECK(logic::toggledCustomMask(major, 0, 0, 6) == uint16_t(cMajor | (1u << 6)));    // add F#
+    CHECK(logic::toggledCustomMask(major, 0, 0, 5) == uint16_t(cMajor & ~(1u << 5)));   // remove F
+    CHECK(logic::toggledCustomMask(custom, 0, 1 << 4, 4) == uint16_t(1u << 4));         // last note stays
+    CHECK(logic::maskNoteNames(cMajor) == "C D E F G A B");
+    CHECK(logic::maskIsMinor(vox::scaleMask(vox::Scale::NaturalMinor, 9), 9));
+    vox::Scale sc;
+    int r = -1;
+    CHECK(logic::chordScale(custom, 9, vox::scaleMask(vox::Scale::NaturalMinor, 9), sc, r));
+    CHECK(!logic::chordScale(custom, 0, 0x0007, sc, r));   // C C# D matches no scale: chords unavailable
+
+    const juce::String dash = juce::String::fromUTF8(" \xe2\x80\x93 ");
+    using Q = vox::ChordQuality;
+    CHECK(logic::chordDegreeLabel(1, 0, vox::Scale::Major, Q::Min7) == "ii7" + dash + "Dm7");
+    CHECK(logic::chordDegreeLabel(0, 0, vox::Scale::Major, Q::Auto) == "I" + dash + "C");
+    CHECK(logic::chordDegreeLabel(4, 0, vox::Scale::Major, Q::Auto7) == "V7" + dash + "G7");
+    CHECK(logic::chordDegreeLabel(6, 0, vox::Scale::Major, Q::Auto) == juce::String::fromUTF8("vii\xc2\xb0") + dash + "Bdim");
+    CHECK(logic::chordDegreeLabel(5, 7, vox::Scale::Major, Q::Auto) == "vi" + dash + "Em");   // G major
+    CHECK(logic::chordDegreeLabel(3, 0, vox::Scale::Major, Q::Add9) == "IVadd9" + dash + "Fadd9");
+}
+
+void testCaptureLatencyCompensation() {
+    std::printf("capture: latency compensation\n");
+    Settings s;
+    s.pitchLatencySamples = 4800;   // 100 ms
+    s.triggerLatencySamples = 960;  // 20 ms
+    MidiCapture cap;
+    cap.setSampleRate(48000.0);
+    cap.setSettings(s);
+    Event on = ev(1.0, 0x90, 60, 100);
+    on.bpm = 120.0;
+    on.ppq = 4.5;
+    on.flags = Event::hostPlaying | Event::hasPpq;
+    cap.handle(on);
+    feedNote(cap, 1.05, 1.06, 36, 10);   // trigger: 30 ms after the (compensated) take start
+    cap.handle(ev(1.5, 0x80, 60, 0));
+    cap.update(juce::int64(5.0 * 48000));
+    CHECK(cap.takes().size() == 1);
+    if (!cap.takes().empty()) {
+        const auto& t = cap.takes().front();
+        CHECK(std::abs(t.startPpq - 4.3) < 1e-6);   // 100 ms earlier at 120 bpm = 0.2 beats
+        bool trigOk = false;
+        for (const auto& n : t.raw)
+            if (n.channel == 10) trigOk = std::abs(n.start - (1.05 - 0.02 - 0.9)) < 0.002;
+        CHECK(trigOk);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -401,6 +607,12 @@ int main() {
     testSegmentationAndExport();
     testProfiles();
     testSynth();
+    testStateMigration();
+    testChordPresets();
+    testChordChannelCapture();
+    testCalibrationMapping();
+    testKeysAndChordNames();
+    testCaptureLatencyCompensation();
     std::printf("\n%d checks passed, %d failed\n", passes, failures);
     return failures == 0 ? 0 : 1;
 }

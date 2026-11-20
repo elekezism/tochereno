@@ -70,6 +70,10 @@ constexpr int kMaxExamplesPerSlot = kMaxTriggerExamples;
 constexpr int kMaxModel = kMaxTriggerSlots * kMaxExamplesPerSlot;
 constexpr int kMaxPending = 64;
 constexpr int kKnn = 3;
+// Release of the slow onset envelope. It rises with 50 ms but falls faster, so that a soft hit shortly after a much
+// louder one (accent -> ghost note, 30+ dB apart) is not masked by the loud hit's slowly decaying envelope
+// (tests/test_realism.cpp, level -18/0/+18 dB: with a symmetric 50 ms follower every -18 dB hit was missed).
+constexpr float kSlowFallMs = 20.0f;
 constexpr float kSimScale = 3.2f;          // d0: RMS distance (in within-slot std units) at which similarity = 0.5
 constexpr float kWindowTolMs = 0.25f;      // examples recorded within this of the current window are compatible
 constexpr double kConfTau = 0.5;           // confusion soft-NN temperature (RMS standardised distance)
@@ -87,7 +91,7 @@ inline float effectiveWindowMs(float ms) {
 inline bool windowCompatible(float trainedMs, float currentMs) { return std::fabs(trainedMs - currentMs) <= kWindowTolMs; }
 
 struct DetParams {
-    float aFast = 0, aSlow = 0, aHp = 0;
+    float aFast = 0, aSlow = 0, aSlowFall = 0, aHp = 0;
     float ratio = 8, gatePow = 1e-5f;
     int minInterval = 0;
 };
@@ -102,6 +106,23 @@ struct DetState {
 
 inline float flushTiny(float v) { return v < 1e-20f ? 0.0f : v; }
 
+// DC blocker (10 Hz one-pole high-pass) in front of the onset detector. A DC offset (cheap interfaces, bad cables)
+// otherwise raises the broadband slow envelope and masks onsets. The state is seeded with the first sample after reset,
+// so an offset that is present from the start does not produce a step transient (= false trigger). The feature window
+// itself is not filtered (examples stay compatible); computeFeatures() removes the pre-onset mean instead.
+struct DcBlock {
+    float r = 0.9987f, x1 = 0.f, y1 = 0.f;
+    bool init = false;
+    void setRate(double sr) { r = float(std::exp(-2.0 * kPi * 10.0 / sr)); }
+    float run(float x) {
+        if (!init) { x1 = x; init = true; }
+        const float y = x - x1 + r * y1;
+        x1 = x;
+        y1 = std::fabs(y) < 1e-20f ? 0.f : y;
+        return y1;
+    }
+};
+
 // Returns true at the onset sample.
 inline bool detStep(const DetParams& p, DetState& s, float x) {
     const float h1 = p.aHp * (s.h1 + x - s.xPrev);
@@ -109,9 +130,9 @@ inline bool detStep(const DetParams& p, DetState& s, float x) {
     s.xPrev = x; s.h1 = h1; s.h2 = h2;
     const float pb = x * x, ph = h2 * h2;
     s.fB = flushTiny(s.fB + p.aFast * (pb - s.fB));
-    s.sB = flushTiny(s.sB + p.aSlow * (pb - s.sB));
+    s.sB = flushTiny(s.sB + (pb > s.sB ? p.aSlow : p.aSlowFall) * (pb - s.sB));
     s.fH = flushTiny(s.fH + p.aFast * (ph - s.fH));
-    s.sH = flushTiny(s.sH + p.aSlow * (ph - s.sH));
+    s.sH = flushTiny(s.sH + (ph > s.sH ? p.aSlow : p.aSlowFall) * (ph - s.sH));
     if (s.sinceOnset < std::numeric_limits<int>::max() / 2) ++s.sinceOnset;
 
     if (!s.armed) {
@@ -216,6 +237,8 @@ struct TriggerEngine::Impl {
     std::vector<float> ring; int64_t ringMask = 0;
     int64_t pos = 0;                        // absolute sample index of next input sample
     DetState det;
+    DcBlock dc;
+    int warm = 0;                 // samples of detector warm-up left after resetState()
     bool capturing = false; int64_t capStart = 0, capEnd = 0;
     std::vector<float> winBuf;
     std::vector<float> feat;
@@ -295,6 +318,9 @@ struct TriggerEngine::Impl {
     }
 
     void resetState() {
+        dc = DcBlock{};
+        dc.setRate(sr);
+        warm = int(0.05 * sr);
         std::fill(ring.begin(), ring.end(), 0.f);
         pos = 0;
         det = DetState{};
@@ -306,6 +332,7 @@ struct TriggerEngine::Impl {
         DetParams p;
         p.aFast = float(1.0 - std::exp(-1.0 / (0.0015 * sr)));
         p.aSlow = float(1.0 - std::exp(-1.0 / (0.050 * sr)));
+        p.aSlowFall = float(1.0 - std::exp(-1.0 / (double(kSlowFallMs) * 0.001 * sr)));
         p.aHp = float(std::exp(-2.0 * kPi * 3000.0 / sr));
         const float sens = std::min(1.f, std::max(0.f, s.sensitivity));
         const float ratioDb = 3.f + 12.f * (1.f - sens);   // 0.5 -> 9 dB power ratio
@@ -339,8 +366,13 @@ struct TriggerEngine::Impl {
     // w: `wn` samples, onset at index `pre`. Writes kFeatDim values.
     void computeFeatures(const float* w, int wn, const FftTab& T, const float* tp, Scratch& sc, float* out) const {
         const int ps = wn - pre;
+        // DC estimate = mean of the 2 ms pre-onset audio (~0 without an offset, so features are unchanged then).
+        // A DC offset would otherwise leak into the low mel bands and flatten the zero-crossing rate.
+        double dcSum = 0;
+        for (int i = 0; i < pre && i < wn; ++i) dcSum += w[i];
+        const float dc = pre > 0 ? float(dcSum / pre) : 0.f;
         float* re = sc.re.data(); float* im = sc.im.data();
-        for (int i = 0; i < T.n; ++i) { re[i] = i < wn ? w[i] * tp[i] : 0.f; im[i] = 0.f; }
+        for (int i = 0; i < T.n; ++i) { re[i] = i < wn ? (w[i] - dc) * tp[i] : 0.f; im[i] = 0.f; }
         fft(T, re, im);
         const int nb = T.n / 2 + 1;
         double ptot = 0, pf = 0;
@@ -367,12 +399,12 @@ struct TriggerEngine::Impl {
         out[kNumMfcc] = float(std::log2(std::max(20.0, cent) / 1000.0));
         // zero-crossing rate over the post-onset part, in kHz
         int zc = 0;
-        for (int i = pre + 1; i < wn; ++i) if ((w[i] >= 0.f) != (w[i - 1] >= 0.f)) ++zc;
+        for (int i = pre + 1; i < wn; ++i) if ((w[i] - dc >= 0.f) != (w[i - 1] - dc >= 0.f)) ++zc;
         out[kNumMfcc + 1] = float(zc / (double(ps) / sr) / 1000.0);
         // energy shape: log10 fraction of post-onset energy in each third
         double e3[3] = {0, 0, 0};
         for (int i = 0; i < ps; ++i) {
-            const double v = w[pre + i];
+            const double v = double(w[pre + i]) - dc;
             e3[std::min(2, i * 3 / ps)] += v * v;
         }
         const double et = e3[0] + e3[1] + e3[2] + 1e-20;
@@ -661,7 +693,15 @@ void TriggerEngine::process(const float* x, int n, MidiOut& out) {
         }
         const float s = std::isfinite(x[i]) ? x[i] : 0.f;
         m.ring[size_t(t & m.ringMask)] = s;
-        if (detStep(dp, m.det, s) && !m.capturing) {
+        bool onset = detStep(dp, m.det, m.dc.run(s));
+        if (m.warm > 0) {
+            // Warm-up after reset(): the 50 ms slow envelope starts at zero, so steady background (hum, room noise)
+            // above the gate would look like an onset. Ignore onsets until the envelope has settled and keep the
+            // detector armed.
+            --m.warm;
+            if (onset) { onset = false; m.det.armed = true; m.det.sinceOnset = std::numeric_limits<int>::max() / 2; }
+        }
+        if (onset && !m.capturing) {
             m.capturing = true;
             m.capStart = t - m.pre;
             m.capEnd = t + m.post;   // exclusive
@@ -729,10 +769,12 @@ std::vector<float> TriggerEngine::featuresFor(const float* x, int n) const {
     // Run the same onset detector (fresh state, as after silence) to find the onset exactly as the live path would.
     const DetParams dp = m.detParams(settings);
     DetState st;
+    DcBlock dcb;
+    dcb.setRate(m.sr);
     int onset = 0;
     for (int i = 0; i < n; ++i) {
         const float s = std::isfinite(x[i]) ? x[i] : 0.f;
-        if (detStep(dp, st, s)) { onset = i; break; }
+        if (detStep(dp, st, dcb.run(s))) { onset = i; break; }
     }
     for (int k = 0; k < wn; ++k) {
         const int idx = onset - m.pre + k;

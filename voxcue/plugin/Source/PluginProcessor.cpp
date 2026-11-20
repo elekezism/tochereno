@@ -64,6 +64,12 @@ std::unique_ptr<API> intParam(const juce::String& id, const juce::String& name, 
     return std::make_unique<API>(juce::ParameterID{id, 1}, name, lo, hi, def);
 }
 
+juce::StringArray presetChoices() {
+    juce::StringArray a;
+    for (int i = 0; i < int(vox::ChordPreset::Count); ++i) a.add(vox::chordPresetName(vox::ChordPreset(i)));
+    return a;
+}
+
 std::unique_ptr<APB> boolParam(const juce::String& id, const juce::String& name, bool def) {
     return std::make_unique<APB>(juce::ParameterID{id, 1}, name, def);
 }
@@ -88,27 +94,39 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
                           boolParam(pid::autoKey, "Auto Key", false),
                           choiceParam(pid::monitor, "Audio Output", {"Silent", "Monitor input", "Preview synth"}, 0),
                           floatParam(pid::previewLevel, "Preview Level", -48.0f, 0.0f, -12.0f, "dB", 0.5f),
-                          boolParam(pid::reportLatency, "Report Latency To Host", false));
+                          boolParam(pid::reportLatency, "Report Latency To Host", false),
+                          floatParam(pid::autoKeyThreshold, "Auto Key Threshold", 0.3f, 0.95f, 0.6f, "", 0.01f));
 
     auto pitchGroup = std::make_unique<juce::AudioProcessorParameterGroup>("pitch", "Pitch", "|");
     pitchGroup->addChild(
         intParam(pid::noteChannel, "Note Channel", 1, 16, ns.channel),
         choiceParam(pid::root, "Key", keyNames(), ns.root),
         choiceParam(pid::scale, "Scale", scaleChoices(), int(ns.scale)),
+        std::make_unique<API>(juce::ParameterID{pid::customMask, 1}, "Custom Scale Notes", 1, 4095, int(ns.customMask),
+                              juce::AudioParameterIntAttributes().withAutomatable(false)),
         boolParam(pid::keyLock, "Key Lock", ns.keyLock),
         intParam(pid::octave, "Octave Shift", -3, 3, ns.octaveShift),
         choiceParam(pid::bendMode, "Bend Mode", {"Off", "Exact", "Assisted"}, int(ns.bend)),
+        choiceParam(pid::bendTarget, "Bend Target", {"Melody", "Chords", "Both"}, int(ns.bendTarget)),
         intParam(pid::bendRange, "Bend Range", 1, 24, ns.bendRangeSemis),
         floatParam(pid::minConfidence, "Min Confidence", 0.0f, 1.0f, ns.minConfidence, "", 0.01f),
         floatParam(pid::noteGate, "Note Gate", -90.0f, 0.0f, ns.gateDb, "dB", 0.5f),
         floatParam(pid::minNoteMs, "Min Note Length", 0.0f, 250.0f, ns.minNoteMs, "ms", 1.0f, 50.0f),
         floatParam(pid::hysteresis, "Hysteresis", 0.0f, 100.0f, ns.hysteresisCents, "cents", 1.0f),
+        floatParam(pid::stickiness, "Stickiness", 0.0f, 1.0f, 0.5f, "", 0.01f),
+        boolParam(pid::pitchAdvanced, "Advanced Note Stability", false),
+        floatParam(pid::onsetMs, "Note Onset Time", 1.0f, 60.0f, ns.onsetMs, "ms", 0.5f, 10.0f),
         boolParam(pid::noteDynVel, "Note Dynamic Velocity", ns.dynamicVelocity),
         intParam(pid::noteFixedVel, "Note Fixed Velocity", 1, 127, ns.fixedVelocity),
         boolParam(pid::chordsOn, "Chords On", ns.chordsOn),
         choiceParam(pid::voicing, "Chord Voicing", voicingChoices(), int(ns.chords.voicing)),
         intParam(pid::inversion, "Chord Inversion", 0, 3, ns.chords.inversion),
-        boolParam(pid::rootBass, "Chord Root Bass", ns.chords.includeRootBass));
+        boolParam(pid::rootBass, "Chord Root Bass", ns.chords.includeRootBass),
+        choiceParam(pid::chordPreset, "Chord Preset", presetChoices(), int(vox::ChordPreset::Triads)),
+        boolParam(pid::chordFollow, "Chord Follow", ns.chords.follow),
+        intParam(pid::chordOctave, "Chord Octave", -1, 9, ns.chords.octave),
+        intParam(pid::chordChannel, "Chord Channel", 0, 16, ns.chords.channel),
+        boolParam(pid::chordMelody, "Chord Plays Melody Note", ns.chords.playMelodyNote));
     static const char* const roman[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     for (int d = 0; d < 7; ++d)
         pitchGroup->addChild(choiceParam(pid::degree(d), juce::String("Chord ") + roman[d], qualityChoices(),
@@ -123,11 +141,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
         floatParam(pid::trigNoteLength, "Trigger Note Length", 10.0f, 1000.0f, ts.noteLengthMs, "ms", 1.0f, 120.0f),
         boolParam(pid::trigDynVel, "Trigger Dynamic Velocity", ts.dynamicVelocity),
         intParam(pid::trigFixedVel, "Trigger Fixed Velocity", 1, 127, ts.fixedVelocity),
-        floatParam(pid::trigMinMatch, "Trigger Min Match", 0.0f, 1.0f, ts.minMatch, "", 0.01f));
+        floatParam(pid::trigMinMatch, "Trigger Min Match", 0.0f, 1.0f, ts.minMatch, "", 0.01f),
+        floatParam(pid::trigWindow, "Trigger Window", vox::kTriggerWindowMinMs, vox::kTriggerWindowMaxMs, ts.windowMs,
+                   "ms", 0.5f),
+        intParam(pid::trigPerPass, "Examples Per Pass", 1, vox::kMaxTriggerExamples, ts.examplesPerPass));
     for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
         trigGroup->addChild(intParam(pid::slotNote(s), "Slot " + juce::String(s + 1) + " Note", 0, 127,
                                      kDefaultSlotNotes[s]),
-                            boolParam(pid::slotOn(s), "Slot " + juce::String(s + 1) + " On", true));
+                            boolParam(pid::slotOn(s), "Slot " + juce::String(s + 1) + " On", true),
+                            boolParam(pid::slotDynVel(s), "Slot " + juce::String(s + 1) + " Dynamic Velocity", true),
+                            intParam(pid::slotVel(s), "Slot " + juce::String(s + 1) + " Velocity", 1, 127, 110));
     }
 
     auto exprGroup = std::make_unique<juce::AudioProcessorParameterGroup>("expression", "Expression", "|");
@@ -135,7 +158,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
         intParam(pid::exprChannel, "Expression Channel", 1, 16, es.channel),
         boolParam(pid::envOn, "Envelope On", es.env.on),
         intParam(pid::envCC, "Envelope CC", 0, 127, es.env.cc),
-        boolParam(pid::vowelOn, "Vowels On", es.a.on),
+        boolParam(pid::vowelOn, "Vowels On (legacy)", es.a.on),
         intParam(pid::ccA, "Vowel A CC", 0, 127, es.a.cc),
         intParam(pid::ccE, "Vowel E CC", 0, 127, es.e.cc),
         intParam(pid::ccO, "Vowel O CC", 0, 127, es.o.cc),
@@ -143,13 +166,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout VoxCueProcessor::createLayou
         floatParam(pid::envRelease, "Envelope Release", 1.0f, 2000.0f, es.envReleaseMs, "ms", 1.0f, 150.0f),
         floatParam(pid::exprFloor, "Level Floor", -90.0f, -10.0f, es.floorDb, "dB", 0.5f),
         floatParam(pid::exprCeil, "Level Ceiling", -40.0f, 0.0f, es.ceilDb, "dB", 0.5f),
-        floatParam(pid::exprSmoothing, "CC Smoothing", 0.0f, 500.0f, es.smoothingMs, "ms", 1.0f, 40.0f));
+        floatParam(pid::exprSmoothing, "CC Smoothing", 0.0f, 500.0f, es.smoothingMs, "ms", 1.0f, 40.0f),
+        intParam(pid::envMin, "ENV Out Min", 0, 127, es.env.outMin),
+        intParam(pid::envMax, "ENV Out Max", 0, 127, es.env.outMax),
+        boolParam(pid::aOn, "AAA On", es.a.on),
+        boolParam(pid::eOn, "EEE On", es.e.on),
+        boolParam(pid::oOn, "OOO On", es.o.on),
+        intParam(pid::aMin, "AAA Out Min", 0, 127, es.a.outMin),
+        intParam(pid::aMax, "AAA Out Max", 0, 127, es.a.outMax),
+        intParam(pid::eMin, "EEE Out Min", 0, 127, es.e.outMin),
+        intParam(pid::eMax, "EEE Out Max", 0, 127, es.e.outMax),
+        intParam(pid::oMin, "OOO Out Min", 0, 127, es.o.outMin),
+        intParam(pid::oMax, "OOO Out Max", 0, 127, es.o.outMax));
 
     auto capGroup = std::make_unique<juce::AudioProcessorParameterGroup>("capture", "Capture", "|");
     capGroup->addChild(boolParam(pid::captureArm, "Capture Armed", true),
                        choiceParam(pid::captureMode, "Capture Mode", {"All", "Pitch", "Chords", "Triggers"}, 0),
                        floatParam(pid::takeGap, "Take Gap", 0.5f, 10.0f, 2.0f, "s", 0.1f, 2.0f),
-                       floatParam(pid::capMinNote, "Clean Min Note", 0.0f, 200.0f, 40.0f, "ms", 1.0f));
+                       floatParam(pid::capMinNote, "Clean Min Note", 0.0f, 200.0f, 40.0f, "ms", 1.0f),
+                       boolParam(pid::capLatencyComp, "Capture Latency Compensation", true));
 
     layout.add(std::move(engineGroup), std::move(pitchGroup), std::move(trigGroup), std::move(exprGroup),
                std::move(capGroup));
@@ -168,7 +203,8 @@ VoxCueProcessor::VoxCueProcessor()
     }
     cacheParameters();
     drainBuffer.resize(1024);
-    captureTimer.fn = [this] { pollCapture(); };
+    captureTimer.fn = [this] { messageTick(); };
+    syncChordPreset();   // first observation of the default preset / degree table
     captureTimer.startTimerHz(20);
 }
 
@@ -189,6 +225,11 @@ void VoxCueProcessor::cacheParameters() {
     pPreviewLevel = get(pid::previewLevel); pReportLatency = get(pid::reportLatency);
     pCaptureArm = get(pid::captureArm); pCaptureMode = get(pid::captureMode); pTakeGap = get(pid::takeGap);
     pCapMinNote = get(pid::capMinNote);
+    pAutoKeyThresh = get(pid::autoKeyThreshold); pCapLatComp = get(pid::capLatencyComp);
+    pCustomMask = get(pid::customMask); pBendTarget = get(pid::bendTarget); pStickiness = get(pid::stickiness);
+    pPitchAdvanced = get(pid::pitchAdvanced); pOnsetMs = get(pid::onsetMs); pChordPreset = get(pid::chordPreset);
+    pChordFollow = get(pid::chordFollow); pChordOctave = get(pid::chordOctave); pChordCh = get(pid::chordChannel);
+    pChordMelody = get(pid::chordMelody); pTrigWindow = get(pid::trigWindow); pTrigPerPass = get(pid::trigPerPass);
 
     pNoteCh = get(pid::noteChannel); pRoot = get(pid::root); pScale = get(pid::scale); pKeyLock = get(pid::keyLock);
     pOctave = get(pid::octave); pBendMode = get(pid::bendMode); pBendRange = get(pid::bendRange);
@@ -204,10 +245,18 @@ void VoxCueProcessor::cacheParameters() {
     for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
         pSlotNote[s] = get(pid::slotNote(s));
         pSlotOn[s] = get(pid::slotOn(s));
+        pSlotDynVel[s] = get(pid::slotDynVel(s));
+        pSlotVel[s] = get(pid::slotVel(s));
     }
 
-    pExprCh = get(pid::exprChannel); pEnvOn = get(pid::envOn); pEnvCC = get(pid::envCC); pVowelOn = get(pid::vowelOn);
-    pCcA = get(pid::ccA); pCcE = get(pid::ccE); pCcO = get(pid::ccO); pEnvAttack = get(pid::envAttack);
+    pExprCh = get(pid::exprChannel);
+    for (int d = 0; d < vox::kNumDials; ++d) {
+        pDialOn[d] = get(pid::dialOn(d));
+        pDialCC[d] = get(pid::dialCC(d));
+        pDialMin[d] = get(pid::dialMin(d));
+        pDialMax[d] = get(pid::dialMax(d));
+    }
+    pEnvAttack = get(pid::envAttack);
     pEnvRelease = get(pid::envRelease); pFloor = get(pid::exprFloor); pCeil = get(pid::exprCeil);
     pSmoothing = get(pid::exprSmoothing);
 }
@@ -218,27 +267,53 @@ void VoxCueProcessor::applyParameters() {
     engine.expressionOn = pExpressionOn.on();
     engine.inputGainDb = pInputGain.get();
     engine.autoKey = pAutoKey.on();
+    engine.autoKeyThreshold = pAutoKeyThresh.get();
 
     auto& n = engine.notes.settings;
     n.channel = juce::jlimit(1, 16, pNoteCh.i());
-    if (!engine.autoKey) {   // with auto key the engine drives root/scale itself
-        n.root = juce::jlimit(0, 11, pRoot.i());
-        n.scale = vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, pScale.i()));
+    const int pr = juce::jlimit(0, 11, pRoot.i());
+    const int ps = juce::jlimit(0, int(vox::Scale::Count) - 1, pScale.i());
+    const int pm = juce::jlimit(0, 4095, pCustomMask.i());
+    if (keyOverride.active) {
+        // A sung-in key is waiting to be copied into the parameters by the message thread.
+        if ((pr == keyOverride.root && ps == keyOverride.scale && pm == keyOverride.mask && !engine.autoKey)
+            || keyOverride.secondsLeft <= 0.0) {
+            keyOverride.active = false;
+        } else {
+            engine.autoKey = false;
+            n.root = keyOverride.root;
+            n.scale = vox::Scale(keyOverride.scale);
+            n.customMask = uint16_t(keyOverride.mask);
+        }
+    }
+    if (!keyOverride.active) {
+        n.customMask = uint16_t(pm);
+        if (!engine.autoKey) {   // with auto key the engine drives root/scale itself
+            n.root = pr;
+            n.scale = vox::Scale(ps);
+        }
     }
     n.keyLock = pKeyLock.on();
     n.octaveShift = juce::jlimit(-3, 3, pOctave.i());
     n.bend = vox::BendMode(juce::jlimit(0, 2, pBendMode.i()));
+    n.bendTarget = vox::BendTarget(juce::jlimit(0, 2, pBendTarget.i()));
     n.bendRangeSemis = juce::jlimit(1, 24, pBendRange.i());
     n.minConfidence = pMinConf.get();
     n.gateDb = pNoteGate.get();
     n.minNoteMs = pMinNoteMs.get();
     n.hysteresisCents = pHyst.get();
+    n.stickiness = pPitchAdvanced.on() ? -1.0f : juce::jlimit(0.0f, 1.0f, pStickiness.get());
+    n.onsetMs = pOnsetMs.get();
     n.dynamicVelocity = pNoteDynVel.on();
     n.fixedVelocity = juce::jlimit(1, 127, pNoteFixVel.i());
     n.chordsOn = pChordsOn.on();
     n.chords.voicing = vox::Voicing(juce::jlimit(0, int(vox::Voicing::Count) - 1, pVoicing.i()));
     n.chords.inversion = juce::jlimit(0, 3, pInversion.i());
     n.chords.includeRootBass = pRootBass.on();
+    n.chords.follow = pChordFollow.on();
+    n.chords.octave = juce::jlimit(-1, 9, pChordOctave.i());
+    n.chords.channel = juce::jlimit(0, 16, pChordCh.i());
+    n.chords.playMelodyNote = pChordMelody.on();
     for (int d = 0; d < 7; ++d)
         n.chords.degree[d] = vox::ChordQuality(juce::jlimit(0, int(vox::ChordQuality::Count) - 1, pDegree[d].i()));
 
@@ -251,20 +326,25 @@ void VoxCueProcessor::applyParameters() {
     t.dynamicVelocity = pTrigDynVel.on();
     t.fixedVelocity = juce::jlimit(1, 127, pTrigFixVel.i());
     t.minMatch = pTrigMinMatch.get();
+    t.windowMs = juce::jlimit(vox::kTriggerWindowMinMs, vox::kTriggerWindowMaxMs, pTrigWindow.get());
+    t.examplesPerPass = juce::jlimit(1, vox::kMaxTriggerExamples, pTrigPerPass.i());
     for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
-        engine.triggers.slots[s].note = juce::jlimit(0, 127, pSlotNote[s].i());
-        engine.triggers.slots[s].enabled = pSlotOn[s].on();
+        auto& slot = engine.triggers.slots[s];
+        slot.note = juce::jlimit(0, 127, pSlotNote[s].i());
+        slot.enabled = pSlotOn[s].on();
+        slot.dynamicVelocity = pSlotDynVel[s].on();
+        slot.fixedVelocity = juce::jlimit(1, 127, pSlotVel[s].i());
     }
 
     auto& e = engine.expression.settings;
     e.channel = juce::jlimit(1, 16, pExprCh.i());
-    e.env.on = pEnvOn.on();
-    e.env.cc = juce::jlimit(0, 127, pEnvCC.i());
-    const bool vowels = pVowelOn.on();   // one switch for the three vowel dials (separate switches: next round)
-    e.a.on = e.e.on = e.o.on = vowels;
-    e.a.cc = juce::jlimit(0, 127, pCcA.i());
-    e.e.cc = juce::jlimit(0, 127, pCcE.i());
-    e.o.cc = juce::jlimit(0, 127, pCcO.i());
+    vox::DialSettings* dials[vox::kNumDials] = {&e.env, &e.a, &e.e, &e.o};
+    for (int d = 0; d < vox::kNumDials; ++d) {
+        dials[d]->on = pDialOn[d].on();
+        dials[d]->cc = juce::jlimit(0, 127, pDialCC[d].i());
+        dials[d]->outMin = juce::jlimit(0, 127, pDialMin[d].i());
+        dials[d]->outMax = juce::jlimit(0, 127, pDialMax[d].i());
+    }
     e.envAttackMs = pEnvAttack.get();
     e.envReleaseMs = pEnvRelease.get();
     e.floorDb = pFloor.get();
@@ -291,6 +371,7 @@ void VoxCueProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     ui.latency.store(lat);
     ui.reportedLatency.store(desiredLatency());
     setLatencySamples(ui.reportedLatency.load());
+    calibrator.prepare(sampleRate);
     synth.prepare(sampleRate);
     synthBuf.assign(size_t(maxBlock), 0.0f);
     lastOutputMode = pMonitor.i();
@@ -345,9 +426,17 @@ void VoxCueProcessor::publishUiState() {
     ui.pitch.store(engine.pitchOn ? engine.uiPitch.load() : 0.0f);
     ui.note.store(engine.pitchOn ? engine.uiNote.load() : -1);
 
-    int r = 0; bool minor = false; float c = 0.0f;
-    engine.keyDetect.best(r, minor, c);
-    ui.keyRoot.store(r); ui.keyMinor.store(minor); ui.keyConfidence.store(c);
+    {
+        const int r = engine.uiKeyRoot.load();
+        const int sc = engine.uiKeyScale.load();
+        ui.keyRoot.store(r);
+        ui.keyScale.store(sc);
+        ui.keyMinor.store(logic::maskIsMinor(vox::scaleMask(vox::Scale(juce::jlimit(0, int(vox::Scale::Count) - 1, sc)), r), r));
+        ui.keyConfidence.store(engine.uiKeyConfidence.load());
+        ui.keyLocked.store(engine.uiKeyLocked.load());
+        ui.keyNotes.store(engine.uiKeyNotes.load());
+        ui.collectedMask.store(engine.uiCollectedMask.load());
+    }
 
     if (engine.expressionOn) {
         const auto v = engine.expression.state();
@@ -359,6 +448,14 @@ void VoxCueProcessor::publishUiState() {
 
     ui.trainingSlot.store(engine.triggers.trainingSlot());
     for (int s = 0; s < vox::kMaxTriggerSlots; ++s) ui.examples[size_t(s)].store(engine.triggers.examplesIn(s));
+    ui.examplesThisPass.store(engine.triggers.examplesThisPass());
+    for (int s = 0; s < vox::kMaxTriggerSlots; ++s) {
+        const int other = engine.triggers.mostConfusedWith(s);
+        ui.confusedWith[size_t(s)].store(other);
+        ui.confusion[size_t(s)].store(other >= 0 ? engine.triggers.confusion(s, other) : 0.0f);
+        ui.consistency[size_t(s)].store(engine.triggers.consistency(s));
+        ui.needsRetrain[size_t(s)].store(engine.triggers.needsRetrain(s));
+    }
     ui.fireSlot.store(engine.triggers.lastFired());
     ui.fireConfidence.store(engine.triggers.lastConfidence());
 }
@@ -486,7 +583,24 @@ void VoxCueProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         const int clr = clearRequest.exchange(-1);
         if (clr >= 0 && clr < vox::kMaxTriggerSlots) engine.triggers.clearSlot(clr);
 
+        // Raw (pre-gain) input for the calibration wizard (idle = immediate return).
+        calibrator.process(mono.data(), n);
+
         applyParameters();
+        if (applyCollectedRequest.exchange(false)) {
+            const bool ok = engine.applyCollectedNotes();
+            if (ok) {
+                const auto& ns = engine.notes.settings;
+                keyOverride = {true, ns.root, int(ns.scale), int(ns.customMask), 2.0};
+                appliedRoot.store(ns.root);
+                appliedScale.store(int(ns.scale));
+                appliedMask.store(int(ns.customMask));
+                engine.autoKey = false;
+            }
+            ui.collectAppliedOk.store(ok);
+            ui.collectApplied.fetch_add(1);
+        }
+        if (keyOverride.active) keyOverride.secondsLeft -= double(n) / ui.sampleRate.load();
         lastNoteCh = engine.notes.settings.channel;
         lastTrigCh = engine.triggers.settings.channel;
         lastExprCh = engine.expression.settings.channel;
@@ -498,6 +612,8 @@ void VoxCueProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         publishUiState();
 
         ui.latency.store(engine.latencySamples());
+        ui.pitchLatency.store(engine.pitch.latencySamples());
+        ui.triggerLatency.store(engine.triggers.latencySamples());
     }
 
     // Latency is only reported when asked for: FL Studio would otherwise delay-compensate the whole
@@ -551,7 +667,7 @@ void VoxCueProcessor::getStateInformation(juce::MemoryBlock& destData) {
 }
 
 void VoxCueProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    if (auto xml = getXmlFromBinary(data, sizeInBytes)) applyStateXml(*xml);
+    if (auto xml = getXmlFromBinary(data, sizeInBytes)) applyStateXml(*xml);   // migrates old states too
 }
 
 std::unique_ptr<juce::XmlElement> VoxCueProcessor::createStateXml() {
@@ -573,7 +689,9 @@ std::unique_ptr<juce::XmlElement> VoxCueProcessor::createStateXml() {
 
 bool VoxCueProcessor::applyStateXml(const juce::XmlElement& xml) {
     if (!xml.hasTagName(apvts.state.getType())) return false;
-    auto state = juce::ValueTree::fromXml(xml);
+    juce::XmlElement migrated(xml);
+    logic::migrateLegacyState(migrated);   // round 1-2 states (vowelOn, no stickiness / chord preset)
+    auto state = juce::ValueTree::fromXml(migrated);
     auto trig = state.getChildWithName("Triggers");
     state.removeChild(trig, nullptr);
     apvts.replaceState(state);
@@ -595,6 +713,8 @@ bool VoxCueProcessor::applyStateXml(const juce::XmlElement& xml) {
             engine.triggers.slots[s].name = slotNames[s].toStdString();
         }
     }
+    chordSyncReset.store(true);
+    if (juce::MessageManager::existsAndIsCurrentThread()) syncChordPreset();   // observe the loaded table now
     panicRequest.store(true);
     return true;
 }
@@ -681,7 +801,7 @@ std::vector<ProfileManager::Factory> VoxCueProcessor::makeFactoryProfiles() cons
     out.push_back(make(juce::String::fromUTF8("Bass \xe2\x80\x93 Octave Down"),
                        {{pid::pitchOn, 1.0f}, {pid::triggersOn, 0.0f}, {pid::octave, -1.0f}, {pid::root, 9.0f},
                         {pid::scale, float(int(vox::Scale::NaturalMinor))}, {pid::keyLock, 1.0f},
-                        {pid::autoKey, 0.0f}, {pid::chordsOn, 0.0f}, {pid::hysteresis, 55.0f},
+                        {pid::autoKey, 0.0f}, {pid::chordsOn, 0.0f}, {pid::stickiness, 0.65f},
                         {pid::captureMode, 1.0f}},
                        {}));
     return out;
@@ -693,20 +813,19 @@ void VoxCueProcessor::pollCapture() {
     capture::Settings s;
     s.armed = pCaptureArm.on();
     const int mode = juce::jlimit(0, 3, pCaptureMode.i());
-    s.capturePitch = mode == 0 || mode == 1;
-    s.captureChords = mode == 0 || mode == 2;
-    s.captureTriggers = mode == 0 || mode == 3;
-    s.pitchChannel = juce::jlimit(1, 16, pNoteCh.i());
-    s.chordChannel = s.pitchChannel;   // chords currently share the note channel
-    s.triggerChannel = juce::jlimit(1, 16, pTrigCh.i());
+    logic::applyCaptureMode(s, mode, pNoteCh.i(), pChordCh.i(), pTrigCh.i(), pChordsOn.on());
+    if (pCapLatComp.on()) {
+        s.pitchLatencySamples = ui.pitchLatency.load();
+        s.triggerLatencySamples = ui.triggerLatency.load();
+    }
     s.takeGapSec = double(pTakeGap.get());
     s.clean.minNoteMs = double(pCapMinNote.get());
-    if (pAutoKey.on() && ui.keyConfidence.load() > 0.0f) {
+    if (pAutoKey.on() && ui.keyLocked.load()) {
         s.userRoot = ui.keyRoot.load();
         s.userMinor = ui.keyMinor.load();
     } else {
         s.userRoot = juce::jlimit(0, 11, pRoot.i());
-        s.userMinor = scaleIsMinor(pScale.i());
+        s.userMinor = logic::maskIsMinor(logic::activeMask(pScale.i(), s.userRoot, pCustomMask.i()), s.userRoot);
     }
     capture.setSampleRate(ui.sampleRate.load());
     capture.setSettings(s);
@@ -718,6 +837,79 @@ void VoxCueProcessor::pollCapture() {
     }
     capture.update(audioClock.load());
     ui.captureDropped.store(captureFifo.dropped());
+}
+
+//==============================================================================
+// Message-thread parameter sync
+void VoxCueProcessor::messageTick() {
+    pollCapture();
+    syncKeyParams();
+    syncChordPreset();
+}
+
+float VoxCueProcessor::param(const juce::String& id) const {
+    if (auto* v = apvts.getRawParameterValue(id)) return v->load();
+    return 0.0f;
+}
+
+void VoxCueProcessor::setParam(const juce::String& id, float value) {
+    auto* p = apvts.getParameter(id);
+    if (p == nullptr) return;
+    const float norm = p->convertTo0to1(value);
+    if (std::abs(norm - p->getValue()) < 1.0e-6f) return;
+    p->beginChangeGesture();
+    p->setValueNotifyingHost(norm);
+    p->endChangeGesture();
+}
+
+void VoxCueProcessor::syncKeyParams() {
+    // Sing in notes result (F19): the audio thread applied it, copy it into the parameters.
+    const int applied = ui.collectApplied.load();
+    if (applied != collectAppliedSeen) {
+        collectAppliedSeen = applied;
+        if (ui.collectAppliedOk.load()) {
+            setParam(pid::autoKey, 0.0f);
+            setParam(pid::customMask, float(juce::jlimit(1, 4095, appliedMask.load())));
+            setParam(pid::scale, float(appliedScale.load()));
+            setParam(pid::root, float(appliedRoot.load()));
+        }
+    }
+    // Auto key locked (F20): show the detected key in the Key / Scale parameters.
+    if (pAutoKey.on() && ui.keyLocked.load()) {
+        const int r = ui.keyRoot.load(), sc = ui.keyScale.load();
+        if (pRoot.i() != r) setParam(pid::root, float(r));
+        if (pScale.i() != sc) setParam(pid::scale, float(sc));
+    }
+}
+
+void VoxCueProcessor::syncChordPreset() {
+    if (chordSyncReset.exchange(false)) chordSync.reset();
+    vox::Scale sc = vox::Scale::Chromatic;
+    int r = 0;
+    // No chords for this custom scale: leave the table alone until a usable key is back.
+    if (!logic::chordScale(pScale.i(), pRoot.i(), pCustomMask.i(), sc, r)) return;
+    int deg[7];
+    for (int d = 0; d < 7; ++d) deg[d] = pDegree[d].i();
+    const auto a = chordSync.update(pChordPreset.i(), sc, deg);
+    if (a.writeDegrees)
+        for (int d = 0; d < 7; ++d) setParam(pid::degree(d), float(a.degrees[d]));
+    if (a.setCustom) setParam(pid::chordPreset, float(int(vox::ChordPreset::Custom)));
+}
+
+void VoxCueProcessor::toggleCustomNote(int pitchClass) {
+    const int mask = logic::toggledCustomMask(pScale.i(), pRoot.i(), pCustomMask.i(), pitchClass);
+    setParam(pid::autoKey, 0.0f);
+    setParam(pid::customMask, float(mask));
+    setParam(pid::scale, float(int(vox::Scale::Custom)));
+}
+
+void VoxCueProcessor::applyCalibration(const vox::CalibrationResult& r) {
+    const auto c = logic::calibrationParams(r);
+    setParam(pid::inputGain, c.inputGainDb);
+    setParam(pid::noteGate, c.noteGateDb);
+    setParam(pid::trigGate, c.trigGateDb);
+    setParam(pid::exprFloor, c.exprFloorDb);
+    setParam(pid::exprCeil, c.exprCeilDb);
 }
 
 juce::AudioProcessorEditor* VoxCueProcessor::createEditor() { return new VoxCueEditor(*this); }

@@ -88,6 +88,8 @@ void Calibrator::restart() {
     std::fill(spec.begin(), spec.end(), 0.0);
     voiceFrames = voicedFrames = clipped = 0;
     peakAbs = 0;
+    dcR = std::exp(-2.0 * 3.14159265358979323846 * 10.0 / sr);
+    dcX1 = dcY1 = 0; dcInit = false;
     noiseDb = -120.f;
     noiseFlat = 0.f;
 }
@@ -195,8 +197,13 @@ void Calibrator::process(const float* x, int n) {
     if (p != CalPhase::NoiseFloor && p != CalPhase::Voice) return;
 
     for (int i = 0; i < n; ++i) {
-        const double v = std::isfinite(x[i]) ? double(x[i]) : 0.0;
-        const double a = std::fabs(v);
+        const double raw = std::isfinite(x[i]) ? double(x[i]) : 0.0;
+        const double a = std::fabs(raw);   // peak / clipping: raw input (a DC offset does use up headroom)
+        // Levels and the noise spectrum are measured after a DC blocker (10 Hz high-pass, seeded with the first sample): a DC
+        // offset is not noise the gates have to clear (the engines remove it too).
+        if (!dcInit) { dcX1 = raw; dcInit = true; }
+        const double v = raw - dcX1 + dcR * dcY1;
+        dcX1 = raw; dcY1 = std::fabs(v) < 1e-30 ? 0.0 : v;
         frameSum += v * v;
         framePeak = std::max(framePeak, a);
         if (p == CalPhase::NoiseFloor) {

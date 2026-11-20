@@ -9,10 +9,11 @@ output* to **Preview synth**, and sing. To get the MIDI into your project, open 
 drag the take into the Playlist or Piano roll (section 7). Routing to a real instrument (sections 5–6)
 is only needed for live playing through your own sounds.
 
-The plugin window has six tabs: **Play** (note display, key, keyboard, pads and dials), **Train**
-(beatbox triggers), **Chords**, **Assign** (MIDI channels, pitch bend, expression CCs), **Capture**
-(recorded takes) and **Settings** (audio output, latency, detection). The header holds the
-PITCH / TRIGGERS / EXPRESSION switches, the **profile** selector, the input meter and **Panic**.
+The plugin window has seven tabs: **Play** (note display, key, Stickiness, keyboard, pads and dials),
+**Key** (scale, custom notes, *Sing in notes*, auto key detect), **Train** (beatbox triggers),
+**Chords**, **Assign** (MIDI channels, pitch bend, control dials), **Capture** (recorded takes) and
+**Settings** (audio output, latency, detection). The header holds the PITCH / TRIGGERS / EXPRESSION
+switches, the **profile** selector, the input meter (click it to calibrate), **Calibrate** and **Panic**.
 
 ## Why VoxCue is an effect, not an instrument
 
@@ -70,8 +71,24 @@ is silent by default. *Settings → Audio output* offers **Monitor input** (hear
    the raw mic before any reverb or compression.
 4. Sing. The **input meter** in VoxCue's header should move. If it barely moves, raise the
    interface gain or VoxCue's *Input gain*. Aim for peaks around -12 dBFS.
-5. To hear the instrument but not the mic, leave VoxCue's audio output **Silent** (the default).
+5. Run the **mic calibration** once (next section).
+6. To hear the instrument but not the mic, leave VoxCue's audio output **Silent** (the default).
    With monitoring off, you don't need to arm the insert for recording.
+
+## Calibrate the microphone
+
+Click **Calibrate** in the header, or click the **input meter**. The wizard has two timed steps,
+measured on the raw mic signal (before VoxCue's *Input gain*):
+
+1. **Stay quiet** (2 s): VoxCue measures the room's noise floor.
+2. **Sing or speak normally** (4 s), at the volume and distance you perform with.
+
+The result page shows the noise floor, your typical and loud voice level, the peak, how much of the
+step was voiced and any clipping, plus a message (for example *Input is clipping* or *Too noisy*).
+**Apply** sets *Input gain*, the pitch *Gate*, the trigger *Gate* and the control dials' level
+*Floor* / *Ceiling* to the suggested values. **Retry** runs it again; **Cancel** changes nothing.
+Recalibrate whenever you change mic, interface gain or room. Dynamic mics close to the mouth work
+best; condensers pick up more room noise.
 
 ## Preview synth (no routing needed)
 
@@ -101,14 +118,18 @@ and train. Switch it back to **Silent** once a real instrument plays the MIDI, o
 3. Sing a note. The instrument should play. Each VoxCue section uses its own MIDI channel, set in
    *Assign → MIDI channels*:
    - **Pitch notes** on channel 1 (default)
+   - **Chords** on the note channel, or their own channel (*Chords → Chord channel*)
    - **Beatbox triggers** on channel 10 (default, GM drums)
-   - **Expression CCs** on channel 1 (default)
+   - **Control dial CCs** on channel 1 (default)
 
    For drums, point a second instrument (for example FPC or a drum sampler) at the same port. If
    the instruments should ignore each other's channels, filter by channel in their settings. You
    can also give each section its own channel and instrument.
-4. **Pitch bend:** if *Pitch bend* is set to Exact or Assisted, set VoxCue's *Bend range* to the
-   instrument's pitch-bend range. Most synths default to ±2 semitones.
+4. **Pitch bend** (*Assign*): *Exact* follows your voice closely; *Assisted* switches the bend off
+   while you sit near a note centre (anchored, strength follows *Stickiness*) but keeps slides
+   between notes. Set VoxCue's *Bend range* to the instrument's pitch-bend range (most synths
+   default to ±2 semitones). With chords on their own channel, *Bend applies to* chooses Melody,
+   Chords or Both.
 
 ## 7. Record the performance
 
@@ -121,8 +142,12 @@ in the *Capture* tab's clip history (the last 20 are kept, newest at the top):
 - A take starts with the first note after a pause, or when you press Play in FL. It ends after
   *Take gap* seconds of silence (default 2 s) or when you stop FL.
 - *Record* chooses what to keep: **All**, **Pitch**, **Chords** or **Triggers** (filtered by the
-  channels on the *Assign* tab). Chords currently share the note channel, so *Pitch* and *Chords*
-  capture the same channel.
+  channels on the *Assign* and *Chords* tabs). Give chords their own *Chord channel* to record them
+  separately: *Pitch* then records only the melody channel and *Chords* only the chord channel. On a
+  shared channel both record that channel. *Chords* records nothing while chords are off.
+- **Latency compensation** (*Settings → Capture: compensate delay*, on by default): VoxCue's MIDI
+  lags your voice by its analysis window (pitch about 30 ms, triggers about 12 ms). Captured notes
+  are moved earlier by that amount, so clips line up with FL's bar grid where you performed them.
 - Each take shows its time, length, note count and a **suggested key** (from a duration-weighted
   pitch histogram compared with major/minor key profiles).
 - **Clean / Raw**: *Clean* (default) removes ghost notes shorter than *Clean: min note* (default
@@ -176,16 +201,23 @@ After recording, use **Piano roll → Tools → Quantize** (Ctrl+Q) to tighten t
 2. Open the **Train** tab. There are 8 pads: Kick, Snare, Hat, Open Hat, Tom, Clap, Rim and Perc.
    Double-click a name to rename it, and use the note box to choose the MIDI note it sends. The
    defaults are GM drum notes: Kick C3 (36), Snare D3 (38), and so on. FL names MIDI 60 as C5.
-3. Click **Train** on a pad. It turns orange and the button reads *Stop (n)*. Make that sound
-   **5–10 times** with short pauses, varying it a little as you would when performing. The counter
-   goes up once per detected hit.
-4. Click **Stop** and repeat for the other pads. Train only the sounds you use. Untrained pads
-   never fire.
+3. Click **Train** on a pad. It turns orange and the button reads *Stop n/12*. Make that sound
+   until the pass is full (12 examples by default, *Per pass*), with short pauses, varying it a
+   little as you would when performing. The pass stops by itself; you can also click **Stop**.
+   Train again to add another pass.
+4. Repeat for the other pads. Train only the sounds you use. Untrained pads never fire.
+   Each pad shows a **consistency** bar (how alike its examples are) and warns
+   *confused with <pad>* when two sounds are too similar: make them more distinct or retrain both.
+   A **RETRAIN** badge means the pad was trained with another *Window* setting.
 5. Beatbox your pattern. Each pad **flashes** when it fires and shows the match confidence.
    - If wrong pads fire, add more examples to both pads, or raise **Min match** so that unclear
      sounds fire nothing.
    - If quiet hits are missed, raise **Sensitivity** or lower the trigger **Gate** (*Settings*).
    - If a pad double-fires, raise **Retrigger** (the minimum interval).
+   - **Dyn** (per pad) makes velocity follow how hard you make the sound; switch it off to send the
+     pad's fixed velocity. *Dynamic velocity* above the pads is the master switch.
+   - **Window** is the trigger analysis time (8–25 ms, default 12): longer is more accurate but
+     later. Changing it needs retraining. With *Report latency to host* on, FL is told the new delay.
    - **Clear** forgets a pad's examples.
 6. Training data is saved with the FL project, with FL presets (the plugin state) and in VoxCue
    **profiles**. Re-train if you change microphone or room.
@@ -208,19 +240,35 @@ The header's profile menu lists them; choosing one loads it.
 
 ## 9. Pitch and expression tips
 
-- **Key / Scale + Key lock** (Play tab) snap your singing to the scale. The keyboard highlights the
-  in-scale keys, marks the root and lights the note being sent. **Auto-detect
-  key** listens to a phrase and sets major/minor by itself. The detected key appears under the
-  note display.
-- **Chords:** turn on *Chords* (Play or Chords tab) to play a chord on every sung note. Each scale degree (I–VII) can
-  use *Auto* (the diatonic triad) or a fixed quality. *Voicing*, *Inversion* and *Add root bass*
-  shape the chord.
+- **Key / Scale + Key lock** (Play or Key tab) snap your singing to the scale: 15 scales including
+  Phrygian Dominant, plus **Custom**. The keyboard highlights the in-key notes, marks the root and
+  lights the note being sent. **Click a key** on the keyboard to add or remove that note: the scale
+  becomes *Custom* (starting from the current scale's notes).
+- **Sing in notes** (Key tab): click it, sing your melody, and the notes you use appear (red rings on
+  the keyboard) with a suggested key. **Apply** makes them the Custom scale (root = suggested key).
+- **Auto-detect key** listens while you sing (sing the melody a couple of times) and locks to the
+  closest scale once its confidence passes *Lock threshold*. The locked key is written into the
+  Key / Scale settings. **Re-detect** forgets it and listens again.
+- **Chords:** turn on *Chords* (Play or Chords tab) to play a chord on every sung note. Pick a
+  **Preset** (Triads, Sevenths, Pop Basic, Pop Advanced) or set each degree yourself (the preset
+  then shows *Custom*); each degree label shows the chord it plays, e.g. *ii7 – Dm7*. *Voicing*
+  (Block, Cluster, Spread), *Inversion* and *Root bass* shape the chord. *Follow voice* off keeps
+  chords in a fixed *Octave*. A *Chord channel* sends chords to a second instrument, with
+  *Melody note too* also playing the sung note on the note channel. A custom scale that matches no
+  built-in scale can't make chords (the Chords tab says so).
 - **Octave** moves everything up or down. Use it to sing bass lines in a comfortable range.
-- If notes **flicker** between neighbours, raise *Hysteresis* or *Min note*. If notes **drop out**,
-  lower *Gate* and *Confidence* in *Settings*. (*Stickiness* is the hysteresis control.)
-- **Expression:** enable **EXPRESSION**, then (on the *Assign* tab) map the *Level* CC (default CC 11) and the vowel CCs
-  (A/E/O = CC 20/21/22) in your synth or with FL's **Link to controller**. Turn on *Omni* or
-  choose VoxCue's expression channel and port.
+- **Stickiness** (Play tab): if notes **flicker** between neighbours, raise it; if notes feel slow
+  to change, lower it. It sets the hysteresis and minimum note length together. *Settings →
+  Advanced* lets you set *Hysteresis* and *Min note* directly instead; *Onset* is how long a note
+  must be steady before it starts from silence. If notes **drop out**, lower *Gate* and
+  *Confidence* in *Settings* (or recalibrate).
+- **Control dials** (*Assign* tab, enable **EXPRESSION**): ENV (voice level) and AAA / EEE / OOO
+  (vowel likeness), each with its own on switch, CC number (defaults 11, 20, 21, 22) and output
+  range (*Out min* / *Out max*; min above max inverts the dial).
+  **Mapping in FL Studio:** open the synth or mixer knob you want to control, right-click it and
+  choose **Link to controller...**, then click VoxCue's **MAP** button for that dial. For one second
+  VoxCue sends only that dial's CC (a full sweep), so FL's *Auto detect* grabs the right controller.
+  Set the link's *Port* to VoxCue's MIDI output port and the channel to the dials' channel.
 - **Panic** (header) sends All Notes Off on every VoxCue channel if a note gets stuck.
   Bypassing or removing VoxCue does the same.
 
@@ -236,3 +284,6 @@ The header's profile menu lists them; choosing one loads it.
 | Hear a synth and your instrument at once | *Settings → Audio output* is on **Preview synth**; set it to **Silent**. |
 | The whole project feels delayed | Turn off *Settings → Report latency to host*. |
 | No takes appear in Capture | Check **ARMED**, the *Record* filter, and the MIDI channels on *Assign*. |
+| Notes start late or drop out with a new mic | Run **Calibrate** (header) and *Apply*. |
+| *Chords* has no effect after editing the scale | The custom scale matches no built-in scale; add or remove notes on the Key tab. |
+| FL's Link to controller grabs the wrong CC | Click the dial's **MAP** while FL waits; other dials are muted for that second. |

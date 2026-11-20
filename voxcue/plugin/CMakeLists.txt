@@ -50,6 +50,7 @@ juce_add_plugin(VoxCue
 
 set(VOX_PLUGIN_LOGIC_SOURCES
   Source/MidiCapture.cpp
+  Source/PluginLogic.cpp
   Source/Profiles.cpp
   Source/PreviewSynth.cpp)
 
@@ -79,7 +80,7 @@ target_link_libraries(VoxCue
     juce::juce_recommended_warning_flags)
 
 # Headless tests for the plugin-side logic (capture clean-up / key suggestion / MIDI export,
-# profiles, preview synth). Only needs juce_core + juce_audio_basics, no GUI or audio device.
+# profiles, preview synth, parameter migration / key / chord / calibration helpers). Only needs juce_core + juce_audio_basics, no GUI or audio device.
 option(VOX_BUILD_PLUGIN_TESTS "Build the plugin-logic test executable" ON)
 if(VOX_BUILD_PLUGIN_TESTS)
   juce_add_console_app(VoxCuePluginTests PRODUCT_NAME "VoxCuePluginTests")
@@ -89,6 +90,7 @@ if(VOX_BUILD_PLUGIN_TESTS)
                              JUCE_STANDALONE_APPLICATION=1)
   target_link_libraries(VoxCuePluginTests
     PRIVATE
+      voxcore
       juce::juce_core
       juce::juce_audio_basics
     PUBLIC
