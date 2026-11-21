@@ -67,7 +67,7 @@ export function AreaChart({ labels, series, height = 200, format = (n: number) =
             </g>
           );
         })}
-        {labels.map((l, i) => (i % Math.ceil(n / 7) === 0 || i === n - 1 ? <text key={i} x={x(i)} y={height - 6} textAnchor="middle" fontSize="10" fill="var(--muted)">{l}</text> : null))}
+        {labels.map((l, i) => (i % Math.ceil(n / 7) === 0 || i === n - 1 ? <text key={i} x={x(i)} y={height - 6} textAnchor={i === n - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="10" fill="var(--muted)">{l}</text> : null))}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={padT} y2={height - padB} stroke="var(--ink)" strokeOpacity={0.3} vectorEffect="non-scaling-stroke" />}
       </svg>
       {hover !== null && (
