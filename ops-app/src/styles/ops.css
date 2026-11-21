@@ -214,7 +214,7 @@
 .o-toolbar .o-search-box input { border: 0; background: transparent; outline: 0; width: 100%; }
 @media (max-width: 720px) { .o-toolbar .o-search-box { width: 100%; } .o-toolbar .o-pills { flex-basis: 100%; } }
 .o-board-scroll { overflow-x: auto; padding-bottom: 6px; }
-.o-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 12px; min-width: min-content; align-items: start; }
+.o-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); gap: 12px; min-width: min-content; align-items: start; }
 .o-board.o-cols-3b { grid-auto-columns: minmax(260px, 1fr); }
 .o-col { background: var(--surface); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; transition: background .15s, box-shadow .15s; }
 :root[data-theme='dark'] .o-col { background: var(--surface); }
@@ -282,3 +282,4 @@
 .o-result:last-child { border-bottom: 0; }
 .o-result:hover .o-r-title { text-decoration: underline; text-underline-offset: 2px; }
 .o-result .o-chev { color: var(--muted); flex: none; }
+.ops .row > .progress { flex: 1; min-width: 40px; }

@@ -67,3 +67,14 @@ test('line item totals include tax', () => {
   const t = lineItemsTotal([{ id: 'a', description: 'x', qty: 2, unit: 'ea', unitPrice: 50 }], 8);
   expect(t).toEqual({ subtotal: 100, tax: 8, total: 108 });
 });
+
+test('saveFailed turns on when the browser refuses to store data', () => {
+  const { result } = renderHook(() => useStore(), { wrapper: wrap });
+  expect(result.current.saveFailed).toBe(false);
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+  act(() => { result.current.updateSettings({ companyName: 'Full' }); });
+  expect(result.current.saveFailed).toBe(true);
+  spy.mockRestore();
+  act(() => { result.current.updateSettings({ companyName: 'OK again' }); });
+  expect(result.current.saveFailed).toBe(false);
+});

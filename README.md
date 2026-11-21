@@ -7,3 +7,4 @@ Website for TOCHE Reno (tochereno.com), deployed as static assets on Cloudflare 
 - `media/` – web-optimized photos and videos used by the site
 - `Tochereno/` – full-resolution originals (not deployed)
 - `google-sheets-script.js` – Google Apps Script backend for reviews and bookings (paste into Apps Script; not deployed)
+- `ops-app/` – TOCHE Ops business-management web app (not deployed; see `ops-app/README.md`)

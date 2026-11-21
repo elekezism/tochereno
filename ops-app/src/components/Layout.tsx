@@ -45,7 +45,7 @@ export function useTheme(): ['light' | 'dark', (next: 'light' | 'dark', origin?:
 }
 
 export default function Layout() {
-  const { db } = useStore();
+  const { db, saveFailed } = useStore();
   const [theme, setTheme] = useTheme();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -113,6 +113,11 @@ export default function Layout() {
           </button>
         </div>
       </header>
+      {saveFailed && (
+        <div className="card" role="alert" style={{ marginBottom: 14, background: 'var(--bad-bg)', color: 'var(--bad)', boxShadow: 'none' }}>
+          <b>Changes aren’t being saved.</b> This browser’s storage is full or blocked. Remove large uploaded documents, or export a backup from Settings before closing the page.
+        </div>
+      )}
       <main>
         <Outlet />
       </main>

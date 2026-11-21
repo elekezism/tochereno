@@ -45,7 +45,7 @@ export default function Projects() {
   }, [params]);
 
   const searched = db.projects.filter((p) => !q.trim() || matches(q, p.name, p.address, p.type, client(p.clientId)?.name, client(p.clientId)?.company));
-  const visible = searched.filter((p) => stage === 'All' || p.stage === stage).sort((a, b) => (a.endDate < b.endDate ? -1 : 1));
+  const visible = searched.filter((p) => stage === 'All' || p.stage === stage).sort((a, b) => ((a.stage === 'Complete') !== (b.stage === 'Complete') ? (a.stage === 'Complete' ? 1 : -1) : a.endDate < b.endDate ? -1 : 1));
   const counts = new Map<string, number>();
   for (const p of searched) counts.set(p.stage, (counts.get(p.stage) ?? 0) + 1);
 

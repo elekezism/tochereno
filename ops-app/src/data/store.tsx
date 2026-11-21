@@ -23,16 +23,19 @@ function safeLoad(): DB | null {
   return null;
 }
 
-function safeSave(db: DB) {
+// Returns false when the browser refuses the write (storage full or blocked).
+function safeSave(db: DB): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    return true;
   } catch {
-    /* storage full or blocked: app keeps working in memory */
+    return false; // app keeps working in memory; Layout shows a warning
   }
 }
 
 export interface Store {
   db: DB;
+  saveFailed: boolean; // true when the last change could not be saved to this browser
   create<C extends Collection>(collection: C, item: Omit<ItemOf<C>, 'id'> & { id?: ID }): ItemOf<C>;
   update<C extends Collection>(collection: C, id: ID, patch: Partial<ItemOf<C>>): void;
   remove<C extends Collection>(collection: C, id: ID): void;
@@ -80,14 +83,15 @@ function cascade(db: DB, collection: Collection, id: ID): DB {
 export function StoreProvider({ children, initial }: { children: ReactNode; initial?: DB }) {
   const [db, setDb] = useState<DB>(() => initial ?? safeLoad() ?? createSeed());
   const first = useRef(true);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     if (first.current) {
       first.current = false;
-      if (!initial) safeSave(db);
+      if (!initial) setSaveFailed(!safeSave(db));
       return;
     }
-    safeSave(db);
+    setSaveFailed(!safeSave(db));
   }, [db, initial]);
 
   const create = useCallback(<C extends Collection>(collection: C, item: Omit<ItemOf<C>, 'id'> & { id?: ID }) => {
@@ -113,6 +117,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
   const store = useMemo<Store>(
     () => ({
       db,
+      saveFailed,
       create,
       update,
       remove,
@@ -142,7 +147,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         setDb(parsed);
       },
     }),
-    [db, create, update, remove],
+    [db, saveFailed, create, update, remove],
   );
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
