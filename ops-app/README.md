@@ -16,7 +16,8 @@ node scripts/smoke.mjs   # after a build: opens every page desktop/phone, light/
 between devices or people yet. Use Settings → Export backup / Import backup to move
 or keep data. Settings → Reset to sample data restores the demo content.
 
-`ops-app/` is excluded from the tochereno.com deploy (see `.assetsignore`).
+Published at tochereno.com/manage: run `npm run build:site`, which writes the build to
+`../manage/`, then commit `manage/`. The `ops-app/` source itself is not deployed.
 
 Layout: `src/data` (types, store, sample data), `src/components` (shell, UI kit,
 charts), `src/pages` (one file per route; `pages/ops` and `pages/biz` hold page
