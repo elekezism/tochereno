@@ -1,0 +1,30 @@
+{"message": "SPENT $250 ON MATERIALS AT LOWES FOR bELINDA'S GATE", "output": {"actions": [{"type": "add_expense", "project": "Belinda's gate", "amount": 250.0, "category": "Materials", "vendor": "Lowe's", "date": "today"}]}}
+{"message": "MINH WORKED FULL DAY TODAY", "output": {"actions": [{"type": "log_time", "worker": "Minh", "date": "today", "hours": 8.0}]}}
+{"message": "NEW PROJECT BELINDA'S GATE, ESTIMATE $15000", "output": {"actions": [{"type": "create_project", "name": "Belinda's gate", "client": "Belinda", "value": 15000.0}]}}
+{"message": "minh and ravi worked full day on belindas gate", "output": {"actions": [{"type": "log_time", "worker": "Minh", "project": "Belinda's gate", "date": "today", "hours": 8.0}, {"type": "log_time", "worker": "Ravi", "project": "Belinda's gate", "date": "today", "hours": 8.0}]}}
+{"message": "paid 85 for gas yesterday", "output": {"actions": [{"type": "add_expense", "amount": 85.0, "category": "Fuel", "date": "yesterday"}]}}
+{"message": "home depot $412.37 lumber for mill lane kitchen", "output": {"actions": [{"type": "add_expense", "project": "Mill Lane kitchen", "amount": 412.37, "category": "Materials", "vendor": "Home Depot", "date": "today"}]}}
+{"message": "Lucia did 6 hrs at Wren street cafe yesterday", "output": {"actions": [{"type": "log_time", "worker": "Lucia", "project": "Wren Street cafe", "date": "yesterday", "hours": 6.0}]}}
+{"message": "Theo worked 7am to 3:30pm on the larkhill roof", "output": {"actions": [{"type": "log_time", "worker": "Theo", "project": "Larkhill roof", "date": "today", "hours": 8.5, "start": "07:00", "end": "15:30"}]}}
+{"message": "book sade on wren street cafe tomorrow 8-12", "output": {"actions": [{"type": "add_booking", "worker": "Sade", "project": "Wren Street cafe", "date": "tomorrow", "start": "08:00", "end": "12:00"}]}}
+{"message": "new client Belinda Tran 555-201-3344", "output": {"actions": [{"type": "create_client", "name": "Belinda Tran", "phone": "555-201-3344"}]}}
+{"message": "invoice belinda's gate $7500 deposit", "output": {"actions": [{"type": "create_invoice", "project": "Belinda's gate", "amount": 7500.0, "note": "deposit"}]}}
+{"message": "Belinda paid 7500 today", "output": {"actions": [{"type": "payment_received", "client": "Belinda", "amount": 7500.0, "date": "today"}]}}
+{"message": "mark belindas gate complete", "output": {"actions": [{"type": "set_stage", "project": "Belinda's gate", "stage": "Complete"}]}}
+{"message": "belinda's gate is 60% done", "output": {"actions": [{"type": "set_progress", "project": "Belinda's gate", "percent": 60}]}}
+{"message": "how much did we spend on belinda's gate", "output": {"actions": [{"type": "query", "topic": "spent", "project": "Belinda's gate"}]}}
+{"message": "how many hours did minh work this week", "output": {"actions": [{"type": "query", "topic": "hours", "worker": "Minh", "period": "this_week"}]}}
+{"message": "who owes us money?", "output": {"actions": [{"type": "query", "topic": "unpaid"}]}}
+{"message": "remind me to order hinges for belinda's gate by friday", "output": {"actions": [{"type": "create_task", "title": "order hinges", "project": "Belinda's gate", "due": "next_fri"}]}}
+{"message": "rented a mini excavator $380 sunbelt for Oak Ave driveway", "output": {"actions": [{"type": "add_expense", "project": "Oak Ave driveway", "amount": 380.0, "category": "Equipment", "vendor": "Sunbelt Rentals", "date": "today"}]}}
+{"message": "permit fee 240 for jorge's deck", "output": {"actions": [{"type": "add_expense", "project": "Jorge's deck", "amount": 240.0, "category": "Permits", "date": "today"}]}}
+{"message": "Kofi half day yesterday on avonvale paint job", "output": {"actions": [{"type": "log_time", "worker": "Kofi", "project": "Avonvale paint job", "date": "yesterday", "hours": 4.0}]}}
+{"message": "new job Harbourside sunroom for Priya 97k", "output": {"actions": [{"type": "create_project", "name": "Harbourside sunroom", "client": "Priya", "value": 97000.0}]}}
+{"message": "estimate for Jorge: deck and pergola $32,800", "output": {"actions": [{"type": "create_estimate", "client": "Jorge", "title": "deck and pergola", "amount": 32800.0}]}}
+{"message": "paid the electrician 1800 for wren street cafe", "output": {"actions": [{"type": "add_expense", "project": "Wren Street cafe", "amount": 1800.0, "category": "Subcontractor", "date": "today"}]}}
+{"message": "dump fee $65 mill lane kitchen", "output": {"actions": [{"type": "add_expense", "project": "Mill Lane kitchen", "amount": 65.0, "category": "Other", "date": "today"}]}}
+{"message": "Minh worked 10 hours on monday at belinda's gate", "output": {"actions": [{"type": "log_time", "worker": "Minh", "project": "Belinda's gate", "date": "last_mon", "hours": 10.0}]}}
+{"message": "who's working today", "output": {"actions": [{"type": "query", "topic": "schedule", "period": "today"}]}}
+{"message": "hello", "output": {"actions": [{"type": "unknown"}]}}
+{"message": "whats the weather", "output": {"actions": [{"type": "unknown"}]}}
+{"message": "spent $250 on materials at lowes for belinda's gate and minh worked full day", "output": {"actions": [{"type": "add_expense", "project": "Belinda's gate", "amount": 250.0, "category": "Materials", "vendor": "Lowe's", "date": "today"}, {"type": "log_time", "worker": "Minh", "date": "today", "hours": 8.0}]}}

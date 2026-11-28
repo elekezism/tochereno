@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+data/train.jsonl
+data/test.jsonl
+train/out/
+train/.venv/
+train/llama.cpp/
+*.gguf

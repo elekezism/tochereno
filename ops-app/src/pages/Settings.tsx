@@ -4,6 +4,7 @@ import { useStore } from '../data/store';
 import { Card, ConfirmDialog, PageHeader, SelectField, TextField, useToast } from '../components/ui';
 import { fmtMoney, today } from '../lib/format';
 import { NumInput } from './biz/shared';
+import AssistantSettings from '../assistant/AssistantSettings';
 import { CURRENCIES, downloadFile } from './biz/util';
 
 export default function Settings() {
@@ -93,6 +94,7 @@ export default function Settings() {
         </Card>
 
         <div className="stack" style={{ gap: 14 }}>
+          <AssistantSettings />
           <Card title="Your data" subtitle={counts.map(([k, n]) => `${n} ${k}`).join(' · ')}>
             <div className="note" style={{ marginBottom: 14 }}>
               <Info size={14} />

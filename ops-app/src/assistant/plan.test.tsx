@@ -1,0 +1,160 @@
+import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { StoreProvider, useStore } from '../data/store';
+import { createSeed } from '../data/seed';
+import { buildSteps, findMember, findProject, resolveDate, similarity, answerQuery } from './plan';
+
+const BASE = '2026-11-28'; // a Saturday
+const wrap = ({ children }: { children: ReactNode }) => <StoreProvider>{children}</StoreProvider>;
+beforeEach(() => localStorage.clear());
+
+function setup() {
+  const { result } = renderHook(() => useStore(), { wrapper: wrap });
+  const confirm = (actions: { type: string; [k: string]: unknown }[], override: Record<string, string> = {}) => {
+    const steps = buildSteps(result.current.db, actions, BASE);
+    const out: string[] = [];
+    for (const s of steps) {
+      if (s.answer) { out.push(s.answer); continue; }
+      expect(s.error).toBeUndefined();
+      const values = { ...Object.fromEntries(s.choices.map((c) => [c.key, c.value])), ...override };
+      act(() => { out.push(s.apply!(result.current, values).text); });
+    }
+    return { steps, out };
+  };
+  return { result, confirm };
+}
+
+test('dates resolve relative to today', () => {
+  expect(resolveDate('today', BASE)).toBe(BASE);
+  expect(resolveDate('yesterday', BASE)).toBe('2026-11-27');
+  expect(resolveDate('last_mon', BASE)).toBe('2026-11-23');
+  expect(resolveDate('last_sat', BASE)).toBe('2026-11-21'); // a week ago, not today
+  expect(resolveDate('next_fri', BASE)).toBe('2026-12-04');
+  expect(resolveDate('11-20', BASE)).toBe('2026-11-20');
+  expect(resolveDate('12-20', BASE)).toBe('2026-12-20');
+  expect(resolveDate('03-02', BASE)).toBe('2026-03-02');
+  expect(resolveDate('nonsense', BASE)).toBe(BASE);
+});
+
+test('fuzzy matching tolerates case, apostrophes and typos', () => {
+  const db = createSeed();
+  expect(similarity("bELINDA'S GATE", 'Belindas gate')).toBeGreaterThan(0.95);
+  expect(findProject(db, 'mill lane kitchen')?.id).toBe('pr_mill');
+  expect(findProject(db, 'wren st cafe')?.id).toBe('pr_wren');
+  expect(findProject(db, "Belinda's gate")).toBeUndefined(); // not in the sample data
+  expect(findMember(db, 'ravi')?.id).toBe('tm_ravi');
+  expect(findMember(db, 'Lucia Ramos')?.id).toBe('tm_lucia');
+  expect(findMember(db, 'Minh')).toBeUndefined();
+  expect(findMember(db, 'Al')).toBeUndefined(); // no prefix guessing for people
+  expect(findProject(db, 'fence')).toBeUndefined(); // a word that is in no project name
+});
+
+test('example 1: new project Belinda\'s gate, estimate $15000 creates client + project', () => {
+  const { result, confirm } = setup();
+  const { steps } = confirm([{ type: 'create_project', name: "Belinda's gate", client: 'Belinda', value: 15000 }]);
+  expect(steps[0]!.choices[0]!.value).toBe('new:Belinda');
+  const p = result.current.db.projects.find((x) => x.name === "Belinda's gate")!;
+  expect(p.contractValue).toBe(15000);
+  expect(p.type).toBe('Deck & outdoor');
+  expect(result.current.db.clients.find((c) => c.id === p.clientId)?.name).toBe('Belinda');
+});
+
+test('example 2: expense goes to the matching project, even with odd casing', () => {
+  const { result, confirm } = setup();
+  confirm([{ type: 'create_project', name: "Belinda's gate", client: 'Belinda', value: 15000 }]);
+  const { steps, out } = confirm([{ type: 'add_expense', project: "bELINDA'S GATE", amount: 250, category: 'Materials', vendor: "Lowe's", date: 'today' }]);
+  const projectId = result.current.db.projects.find((x) => x.name === "Belinda's gate")!.id;
+  expect(steps[0]!.choices[0]!.value).toBe(projectId); // matched, not "new:"
+  const e = result.current.db.expenses.at(-1)!;
+  expect(e).toMatchObject({ projectId, amount: 250, category: 'Materials', vendor: "Lowe's" });
+  expect(out[0]).toContain('Belinda');
+});
+
+test('expense for an unknown project offers to create it (with client from the name)', () => {
+  const { result, confirm } = setup();
+  const before = result.current.db.projects.length;
+  const { out } = confirm([{ type: 'add_expense', project: "Belinda's gate", amount: 250, category: 'Materials', vendor: "Lowe's" }]);
+  expect(out[0]).toContain("to Belinda's gate");
+  expect(result.current.db.projects).toHaveLength(before + 1);
+  expect(result.current.db.bookings.length).toBeGreaterThan(0);
+  const p = result.current.db.projects.at(-1)!;
+  expect(result.current.db.clients.find((c) => c.id === p.clientId)?.name).toBe('Belinda');
+  expect(result.current.db.expenses.at(-1)!.projectId).toBe(p.id);
+});
+
+test('example 3: "Minh worked full day today" adds Minh, a timesheet entry and a planner booking', () => {
+  const { result, confirm } = setup();
+  const { steps, out } = confirm([{ type: 'log_time', worker: 'Minh', date: 'today', hours: 8 }], { project: 'pr_mill' });
+  expect(steps[0]!.choices[0]!.value).toBe('new:Minh');
+  expect(out[0]).toMatch(/^Logged 8h for Minh on /); // name of a just-created member is shown
+  const minh = result.current.db.team.find((m) => m.name === 'Minh')!;
+  expect(minh.initials).toBe('M');
+  expect(result.current.db.timeEntries.at(-1)).toMatchObject({ memberId: minh.id, projectId: 'pr_mill', date: BASE, hours: 8 });
+  expect(result.current.db.bookings.at(-1)).toMatchObject({ memberId: minh.id, date: BASE, start: '07:00', end: '15:00' });
+});
+
+test('log time without a project defaults to what that worker is booked on that day', () => {
+  const { result } = setup();
+  const day = result.current.db.bookings.find((b) => b.memberId === 'tm_ravi')!.date;
+  const steps = buildSteps(result.current.db, [{ type: 'log_time', worker: 'ravi', date: day === BASE ? 'today' : day.slice(5), hours: 8 }], BASE);
+  const expected = result.current.db.bookings.find((b) => b.memberId === 'tm_ravi' && b.date === day)!.projectId;
+  expect(steps[0]!.choices[1]!.value).toBe(expected);
+});
+
+test('explicit start/end times are used and duplicate bookings are not created', () => {
+  const { result, confirm } = setup();
+  const before = result.current.db.bookings.length;
+  // Yesterday Theo had nothing on the planner, so the first log adds a block and the repeat does not.
+  confirm([{ type: 'log_time', worker: 'Theo', project: 'larkhill library', date: 'yesterday', hours: 8.5, start: '07:00', end: '15:30' }]);
+  confirm([{ type: 'log_time', worker: 'Theo', project: 'larkhill library', date: 'yesterday', hours: 8.5, start: '07:00', end: '15:30' }]);
+  expect(result.current.db.bookings.length).toBe(before + 1);
+  expect(result.current.db.bookings.at(-1)).toMatchObject({ memberId: 'tm_theo', projectId: 'pr_lark', date: '2026-11-27', start: '07:00', end: '15:30' });
+  expect(result.current.db.timeEntries.filter((t) => t.memberId === 'tm_theo' && t.date === '2026-11-27' && t.hours === 8.5)).toHaveLength(2);
+});
+
+test('logging time where the worker is already booked does not add a duplicate block', () => {
+  const { result, confirm } = setup();
+  const before = result.current.db.bookings.length;
+  const lark = result.current.db.bookings.find((b) => b.memberId === 'tm_theo' && b.projectId === 'pr_lark')!;
+  confirm([{ type: 'log_time', worker: 'Theo', project: 'larkhill', date: lark.date === BASE ? 'today' : lark.date.slice(5), hours: 8 }]);
+  expect(result.current.db.bookings.length).toBe(before);
+});
+
+test('missing amount blocks confirmation', () => {
+  const { result } = setup();
+  const [s] = buildSteps(result.current.db, [{ type: 'add_expense', project: 'mill lane', category: 'Materials' }], BASE);
+  expect(s!.error).toMatch(/amount/i);
+});
+
+test('invoice, payment and stage changes', () => {
+  const { result, confirm } = setup();
+  confirm([{ type: 'create_invoice', project: 'avonvale unit 4', amount: 9200, note: 'final payment' }]);
+  const inv = result.current.db.invoices.at(-1)!;
+  expect(inv).toMatchObject({ projectId: 'pr_avon', status: 'Draft', number: 'INV-2034' });
+  // A payment that matches the open INV-2032 (9,200) marks that one paid.
+  confirm([{ type: 'payment_received', project: 'Avonvale unit 4 turnover', amount: 9200, date: 'today' }]);
+  expect(result.current.db.invoices.find((i) => i.number === 'INV-2032')?.status).toBe('Paid');
+  confirm([{ type: 'set_stage', project: 'mill lane', stage: 'Punch list' }]);
+  expect(result.current.db.projects.find((p) => p.id === 'pr_mill')?.stage).toBe('Punch list');
+  confirm([{ type: 'set_progress', project: 'wren street', percent: 55 }]);
+  expect(result.current.db.projects.find((p) => p.id === 'pr_wren')?.progress).toBe(55);
+});
+
+test('estimate and task', () => {
+  const { result, confirm } = setup();
+  confirm([{ type: 'create_estimate', client: 'Jorge', title: 'deck and pergola', amount: 32800 }]);
+  const est = result.current.db.estimates.at(-1)!;
+  expect(est).toMatchObject({ clientId: 'cl_rios', status: 'Draft', number: 'EST-1043' });
+  confirm([{ type: 'create_task', title: 'order hinges', project: 'cobblers yard', due: 'next_fri' }]);
+  expect(result.current.db.tasks.at(-1)).toMatchObject({ projectId: 'pr_cobb', title: 'Order hinges', dueDate: '2026-12-04' });
+});
+
+test('questions are answered from the data without changing it', () => {
+  const { result } = setup();
+  const db = result.current.db;
+  expect(answerQuery(db, { type: 'query', topic: 'spent', project: 'mill lane' }, BASE)).toMatch(/Mill Lane kitchen & bath: \$[\d,]+ spent/);
+  expect(answerQuery(db, { type: 'query', topic: 'unpaid' }, BASE)).toMatch(/outstanding/);
+  expect(answerQuery(db, { type: 'query', topic: 'hours', worker: 'nobody here' }, BASE)).toMatch(/couldn’t find/);
+  const steps = buildSteps(db, [{ type: 'unknown' }], BASE);
+  expect(steps[0]!.answer).toMatch(/I can log things/);
+});

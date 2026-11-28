@@ -160,6 +160,7 @@ export interface Settings {
   defaultTaxRate: number;
   workdayStart: string; // "07:00"
   workdayEnd: string; // "18:00"
+  assistantUrl?: string; // chat assistant API, e.g. https://you-toche-assistant.hf.space
 }
 
 export interface DB {

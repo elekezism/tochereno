@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { LayoutGrid, CalendarRange, HardHat, ListChecks, FileText, Receipt, Users, UserRound, BarChart3, Wallet, Settings, Moon, Sun, Plus, Search } from 'lucide-react';
 import { useStore } from '../data/store';
 import { today } from '../lib/format';
+import AssistantPanel from '../assistant/AssistantPanel';
 
 const THEME_KEY = 'toche-ops.theme';
 
@@ -121,6 +122,7 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
+      <AssistantPanel />
     </div>
   );
 }

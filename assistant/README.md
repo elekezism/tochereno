@@ -1,0 +1,74 @@
+# TOCHE Ops assistant
+
+A small language model that reads a chat message and fills in the web app:
+
+- “spent $250 on materials at Lowe’s for Belinda’s gate” → expense on that project
+- “Minh worked full day today” → 8 h on Minh’s timesheet and a block on the planner
+- “new project Belinda’s gate, estimate $15000” → client Belinda + project worth $15,000
+
+How it fits together:
+
+```
+web app (tochereno.com/manage)  --message-->  free Hugging Face Space (this server)
+        ^                                         runs the fine-tuned model on CPU
+        |  actions JSON  <------------------------'
+        '-- app matches names to your records, shows a card, saves only when you confirm
+```
+
+Only the message text leaves the browser. The model never sees your business data.
+
+| Folder | What it is |
+|---|---|
+| `SCHEMA.md` | every action the model can output |
+| `data/` | `generate.py` makes 8,000 practice messages; `real_eval.jsonl` = 30 hand-written test messages |
+| `train/` | fine-tuning (`train.py`), scoring (`eval.py`), one-click Windows script (`run_all.ps1`) |
+| `server/` | the API for the free Hugging Face Space |
+
+Base model: [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) (Apache-2.0, free for
+commercial use). The trained file is about 530 MB and answers in roughly 1–3 seconds on a free CPU Space.
+
+## 1. Train on your PC (Windows + NVIDIA GPU)
+
+Needs: an NVIDIA GPU with 6 GB+ memory, a current NVIDIA driver, [Python 3.11](https://www.python.org/downloads/)
+and [Git](https://git-scm.com/download/win).
+
+```powershell
+git clone https://github.com/elekezism/tochereno
+cd tochereno\assistant\train
+powershell -ExecutionPolicy Bypass -File run_all.ps1
+```
+
+This installs everything, generates the data, trains, prints a score, and writes `model.gguf`.
+GPU with less than 8 GB? Use `run_all.ps1 --batch 8`. Linux/WSL: run the same commands as in the script.
+
+**Read the score.** `eval.py` prints exact-match accuracy on the 30 hand-written messages and on
+600 generated ones, plus the messages it got wrong. Aim for 85 %+ on the real set. If a kind of
+message keeps failing, add phrasings for it in `data/generate.py` and re-run.
+
+## 2. Create the free Space
+
+1. Sign up at huggingface.co → **New Space** → name `toche-assistant`, SDK **Docker**, hardware
+   **CPU basic (free)**, visibility Public (the API has to be reachable from the browser).
+2. Upload every file in `assistant/server/` (Files → Add file → Upload files).
+
+## 3. Upload the model
+
+Upload `assistant/train/model.gguf` to the same Space (Files → Upload; large files are fine).
+The Space builds for a few minutes, then shows **Running**. Open
+`https://<your-name>-toche-assistant.hf.space/` – it should say `{"ok":true,...}`.
+
+## 4. Connect the app
+
+In TOCHE Ops: **Settings → Assistant**, paste `https://<your-name>-toche-assistant.hf.space`,
+**Save**, **Test connection**. The **Assistant** button (bottom right) now works.
+
+## Good to know
+
+- Free Spaces go to sleep after about 48 h without use; the first message after that takes up to a
+  minute while it wakes. The app tells you when that happens.
+- Every action is shown as a card; nothing is saved until you press **Confirm**. Names it can’t
+  match (e.g. a new worker “Minh”) appear as “New team member: Minh” in a dropdown you can change.
+- To improve it later: add phrasings to `data/generate.py` or real messages to `data/real_eval.jsonl`,
+  re-run `run_all.ps1`, upload the new `model.gguf`.
+- Local test of the server without a model: `cd server && MOCK_MODEL=1 uvicorn app:app`,
+  tests: `pytest server/test_app.py`.
