@@ -6,3 +6,5 @@ train/out/
 train/.venv/
 train/llama.cpp/
 *.gguf
+server/.venv/
+server/cloudflared.exe

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, MessageSquare, Send, Sparkles, X } from 'lucide-react';
 import { useStore } from '../data/store';
-import { askAssistant } from './client';
+import { askAssistant, assistantUrlOf } from './client';
 import { buildSteps, HELP, type Step } from './plan';
 import '../styles/assistant.css';
 
@@ -27,7 +27,7 @@ function loadHistory(): Msg[] {
 export default function AssistantPanel() {
   const store = useStore();
   const { db } = store;
-  const url = db.settings.assistantUrl?.trim();
+  const url = assistantUrlOf(db.settings.assistantUrl);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -144,7 +144,7 @@ export default function AssistantPanel() {
                 )}
               </div>
             ))}
-            {busy && <div className="asst-bubble bot muted">{slow ? 'Waking up the assistant — the free server sleeps when idle, this can take up to a minute…' : 'Thinking…'}</div>}
+            {busy && <div className="asst-bubble bot muted">{slow ? 'Still working — the assistant can take a little longer right after the PC starts…' : 'Thinking…'}</div>}
           </div>
 
           <form className="asst-input" onSubmit={(e) => { e.preventDefault(); void send(); }}>

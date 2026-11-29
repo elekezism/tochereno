@@ -52,27 +52,46 @@ checkpoint every 250 steps and carries on from the last one.
 messages it got wrong. Aim for 85 %+ on the real set. If a kind of message keeps failing, add
 phrasings for it in `data/generate.py` and re-run.
 
-## 2. Create the free Space
+## 2. Run it on the office PC (current setup)
 
-1. Sign up at huggingface.co → **New Space** → name `toche-assistant`, SDK **Docker**, hardware
-   **CPU basic (free)**, visibility Public (the API has to be reachable from the browser).
-2. Upload every file in `assistant/server/` (Files → Add file → Upload files).
+Hugging Face now needs a paid PRO plan for Docker Spaces, so the model runs on the office PC and a
+free Cloudflare Tunnel publishes it at **https://assistant.tochereno.com** (the app's default
+address – nothing to paste in Settings).
 
-## 3. Upload the model
+What is already set up on the PC:
 
-Upload `assistant/train/model.gguf` to the same Space (Files → Upload; large files are fine).
-The Space builds for a few minutes, then shows **Running**. Open
-`https://<your-name>-toche-assistant.hf.space/` – it should say `{"ok":true,...}`.
+- `server/.venv` – Python with `llama-cpp-python==0.3.2` (newer prebuilt wheels crash on the
+  i7-7700K: they use CPU instructions it doesn't have).
+- `server/cloudflared.exe` and `C:\Users\<you>\.cloudflared\` (`cert.pem`, the tunnel's `.json`
+  key, `config.yml`) – tunnel `toche-assistant` → `http://127.0.0.1:7860`. Keep those files private.
 
-## 4. Connect the app
+Start it (after a restart, or if the app says the PC is off):
 
-In TOCHE Ops: **Settings → Assistant**, paste `https://<your-name>-toche-assistant.hf.space`,
-**Save**, **Test connection**. The **Assistant** button (bottom right) now works.
+```powershell
+cd assistant\server
+powershell -ExecutionPolicy Bypass -File start_pc.ps1
+```
+
+Make it start by itself when you sign in to Windows (one time):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File start_pc.ps1 -Install
+```
+
+Check: https://assistant.tochereno.com/ should say `{"ok":true,...}`. Logs: `server/*.log`.
+After retraining, run `start_pc.ps1` again so it loads the new `model.gguf`.
+
+## 3. Alternative: Hugging Face Space (PRO plan)
+
+With a PRO account: `..\train\.venv\Scripts\huggingface-cli login`, then
+`..\train\.venv\Scripts\python deploy_space.py` (in `server/`) creates the Space and uploads the
+server and model. Paste its `https://<name>-toche-assistant.hf.space` address into
+**Settings → Assistant**.
 
 ## Good to know
 
-- Free Spaces go to sleep after about 48 h without use; the first message after that takes up to a
-  minute while it wakes. The app tells you when that happens.
+- The assistant only works while the office PC is on and signed in. The app says so if it can't
+  reach it.
 - Every action is shown as a card; nothing is saved until you press **Confirm**. Names it can’t
   match (e.g. a new worker “Minh”) appear as “New team member: Minh” in a dropdown you can change.
 - To improve it later: add phrasings to `data/generate.py` or real messages to `data/real_eval.jsonl`,
