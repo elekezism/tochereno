@@ -5,6 +5,8 @@ A small language model that reads a chat message and fills in the web app:
 - “spent $250 on materials at Lowe’s for Belinda’s gate” → expense on that project
 - “Minh worked full day today” → 8 h on Minh’s timesheet and a block on the planner
 - “new project Belinda’s gate, estimate $15000” → client Belinda + project worth $15,000
+- “tra luong a Minh 7 ngay 1400” / “ứng a Hai 500” → wages or an advance on the Team page,
+  which shows what each day-rate worker has earned, been paid and is still owed
 
 How it fits together:
 
@@ -20,7 +22,7 @@ Only the message text leaves the browser. The model never sees your business dat
 | Folder | What it is |
 |---|---|
 | `SCHEMA.md` | every action the model can output |
-| `data/` | `generate.py` makes 8,000 practice messages; `real_eval.jsonl` = 30 hand-written test messages |
+| `data/` | `generate.py` makes 12,000 practice messages (English + Vietnamese); `real_eval.jsonl` = 47 hand-written test messages |
 | `train/` | fine-tuning (`train.py`), scoring (`eval.py`), one-click Windows script (`run_all.ps1`) |
 | `server/` | the API for the free Hugging Face Space |
 
@@ -38,12 +40,17 @@ cd tochereno\assistant\train
 powershell -ExecutionPolicy Bypass -File run_all.ps1
 ```
 
-This installs everything, generates the data, trains, prints a score, and writes `model.gguf`.
-GPU with less than 8 GB? Use `run_all.ps1 --batch 8`. Linux/WSL: run the same commands as in the script.
+This installs everything, generates the data, trains (about 15 minutes on an RTX 4060 Ti), prints a
+score, and writes `model.gguf`. GPU with less than 8 GB? Use `run_all.ps1 --batch 4`.
+Linux/WSL: run the same commands as in the script.
 
-**Read the score.** `eval.py` prints exact-match accuracy on the 30 hand-written messages and on
-600 generated ones, plus the messages it got wrong. Aim for 85 %+ on the real set. If a kind of
-message keeps failing, add phrasings for it in `data/generate.py` and re-run.
+If the PC loses power or the run is stopped, just run `run_all.ps1` again: training saves a
+checkpoint every 250 steps and carries on from the last one.
+
+**Read the score.** `eval.py` prints exact-match accuracy on the 47 hand-written messages (the last
+17 are real TOCHE entries: day pay, advances, Vietnamese) and on 600 generated ones, plus the
+messages it got wrong. Aim for 85 %+ on the real set. If a kind of message keeps failing, add
+phrasings for it in `data/generate.py` and re-run.
 
 ## 2. Create the free Space
 

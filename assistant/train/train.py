@@ -2,7 +2,8 @@
 messages into TOCHE Ops actions, then merge the LoRA into a standalone model.
 
     python train.py                      # uses ../data/train.jsonl, writes ./out/
-    python train.py --epochs 3 --batch 8 # smaller batch for GPUs with < 8 GB
+    python train.py --epochs 3 --batch 4 # smaller batch for GPUs with < 8 GB
+    Re-running after a crash or power cut resumes from out/checkpoint.pt (--fresh starts over).
 
 Output: out/adapter (LoRA weights) and out/merged (full model, used by eval.py and
 the GGUF export).
@@ -69,7 +70,7 @@ def main():
     ap.add_argument("--valid", default=str(HERE.parent / "data" / "test.jsonl"))
     ap.add_argument("--out", default=str(HERE / "out"))
     ap.add_argument("--epochs", type=float, default=2)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--max-len", type=int, default=256)
@@ -77,6 +78,8 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="use only N training rows (quick test)")
     ap.add_argument("--fresh", action="store_true", help="ignore out/checkpoint.pt and start over")
     ap.add_argument("--ckpt-every", type=int, default=250)
+    ap.add_argument("--no-grad-ckpt", action="store_true", help="faster but needs much more GPU memory")
+    ap.add_argument("--gpu-mem", type=float, default=0.8, help="share of GPU memory PyTorch may use")
     ap.add_argument("--stop-at", type=int, default=0, help="(testing) exit after this step, as if the power went off")
     args = ap.parse_args()
 
@@ -87,6 +90,10 @@ def main():
         print("WARNING: no CUDA GPU found - training on CPU will be very slow. Check your PyTorch install (see README).")
     else:
         print(f"GPU: {torch.cuda.get_device_name(0)}")
+        # Training needs ~5-9 GB, but PyTorch's cache grows until the card is full; on Windows the
+        # driver then spills into system RAM instead of failing, and steps get ~10x slower. A cap
+        # makes PyTorch reuse its cache instead.
+        torch.cuda.set_per_process_memory_fraction(args.gpu_mem, 0)
     use_bf16 = device == "cuda" and torch.cuda.is_bf16_supported()
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
 
@@ -97,6 +104,11 @@ def main():
     model = get_peft_model(model, LoraConfig(
         r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM",
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
+    if not args.no_grad_ckpt:
+        # Recompute activations in the backward pass instead of storing them: far less GPU
+        # memory (a 16 GB card otherwise fills, spills into system RAM and runs ~10x slower).
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        model.enable_input_require_grads()
     model.print_trainable_parameters()
     model.to(device)
 
@@ -166,7 +178,8 @@ def main():
             step += 1
             running = 0.9 * running + 0.1 * loss.item() if step > 1 else loss.item()
             if step % 25 == 0 or step == total:
-                print(f"step {step}/{total}  loss {running:.4f}  {time.time() - t0:.0f}s", flush=True)
+                mem = f"  gpu {torch.cuda.max_memory_allocated() / 2**30:.1f}/{torch.cuda.memory_reserved() / 2**30:.1f} GB" if device == "cuda" else ""
+                print(f"step {step}/{total}  loss {running:.4f}  {time.time() - t0:.0f}s{mem}", flush=True)
             if step % max(1, steps_per_epoch // 2) == 0:
                 print(f"  validation loss {evaluate():.4f}", flush=True)
             if step % args.ckpt_every == 0 and step < total:
