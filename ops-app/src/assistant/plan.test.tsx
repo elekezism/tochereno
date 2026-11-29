@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StoreProvider, useStore } from '../data/store';
 import { createSeed } from '../data/seed';
 import { buildSteps, findMember, findProject, resolveDate, similarity, answerQuery } from './plan';
+import { calmCaps } from './client';
 
 const BASE = '2026-11-28'; // a Saturday
 const wrap = ({ children }: { children: ReactNode }) => <StoreProvider>{children}</StoreProvider>;
@@ -192,8 +193,36 @@ test('questions are answered from the data without changing it', () => {
   const { result } = setup();
   const db = result.current.db;
   expect(answerQuery(db, { type: 'query', topic: 'spent', project: 'mill lane' }, BASE)).toMatch(/Mill Lane kitchen & bath: (\$|USD\s?)[\d,]+ spent/); // currency style depends on the machine's locale
-  expect(answerQuery(db, { type: 'query', topic: 'unpaid' }, BASE)).toMatch(/outstanding/);
+  expect(answerQuery(db, { type: 'query', topic: 'unpaid' }, BASE)).toMatch(/open invoices|still to collect/i);
   expect(answerQuery(db, { type: 'query', topic: 'hours', worker: 'nobody here' }, BASE)).toMatch(/couldn’t find/);
   const steps = buildSteps(db, [{ type: 'unknown' }], BASE);
   expect(steps[0]!.answer).toMatch(/I can log things/);
+});
+
+test('a client named where a worker was expected still gets the client balance', () => {
+  const db = setup().result.current.db;
+  // The model put the client in `worker` for "how much Jorge owe me".
+  for (const a of [{ topic: 'owed', worker: 'Jorge' }, { topic: 'balance', client: 'jorge' }]) {
+    expect(answerQuery(db, { type: 'query', ...a }, BASE)).toMatch(/^Jorge Rios still owes .*Cobbler’s Yard deck & pergola: paid/);
+  }
+  expect(answerQuery(db, { type: 'query', topic: 'owed', worker: 'Ravi' }, BASE)).toMatch(/^Ravi Patel: (owed|advanced)/);
+});
+
+test('"report current project" gives an overview instead of looking for a project called "current"', () => {
+  const db = setup().result.current.db;
+  for (const project of ['current', 'current projects', 'all jobs', undefined]) {
+    const text = answerQuery(db, { type: 'query', topic: 'summary', project }, BASE);
+    expect(text).toMatch(/^\d+ active projects?:\n• /);
+    expect(text).toMatch(/Mill Lane kitchen & bath/);
+  }
+  expect(answerQuery(db, { type: 'query', topic: 'projects' }, BASE)).toMatch(/Still to collect/);
+  expect(answerQuery(db, { type: 'query', topic: 'profit', project: 'mill lane' }, BASE)).toMatch(/profit so far/);
+  expect(answerQuery(db, { type: 'query', topic: 'contact', client: 'Jorge' }, BASE)).toMatch(/Jorge Rios: \(555\) 300-1006/);
+  expect(answerQuery(db, { type: 'query', topic: 'tasks' }, BASE)).toMatch(/open tasks?|No open tasks/);
+});
+
+test('shouted messages are lowered before they go to the model', () => {
+  expect(calmCaps('HOW MUCH BELINDA OWE ME?')).toBe('how much belinda owe me?');
+  expect(calmCaps('Paid Minh $400')).toBe('Paid Minh $400');
+  expect(calmCaps('ỨNG A HAI 500')).toBe('ứng a hai 500');
 });

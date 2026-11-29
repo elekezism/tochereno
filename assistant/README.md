@@ -22,7 +22,7 @@ Only the message text leaves the browser. The model never sees your business dat
 | Folder | What it is |
 |---|---|
 | `SCHEMA.md` | every action the model can output |
-| `data/` | `generate.py` makes 12,000 practice messages (English + Vietnamese); `real_eval.jsonl` = 47 hand-written test messages |
+| `data/` | `generate.py` makes 12,000 practice messages (English + Vietnamese); `real_eval.jsonl` = 55 hand-written test messages |
 | `train/` | fine-tuning (`train.py`), scoring (`eval.py`), one-click Windows script (`run_all.ps1`) |
 | `server/` | the API for the free Hugging Face Space |
 
@@ -47,8 +47,8 @@ Linux/WSL: run the same commands as in the script.
 If the PC loses power or the run is stopped, just run `run_all.ps1` again: training saves a
 checkpoint every 250 steps and carries on from the last one.
 
-**Read the score.** `eval.py` prints exact-match accuracy on the 47 hand-written messages (the last
-17 are real TOCHE entries: day pay, advances, Vietnamese) and on 600 generated ones, plus the
+**Read the score.** `eval.py` prints exact-match accuracy on the 55 hand-written messages (from message 31 on,
+they are real TOCHE entries and questions: day pay, advances, Vietnamese, client balances) and on 600 generated ones, plus the
 messages it got wrong. Aim for 85 %+ on the real set. If a kind of message keeps failing, add
 phrasings for it in `data/generate.py` and re-run.
 

@@ -45,3 +45,11 @@
 {"message": "homedepot materials 1684.34 vy auburn", "output": {"actions": [{"type": "add_expense", "project": "Vy Auburn", "amount": 1684.34, "category": "Materials", "vendor": "Home Depot", "date": "today"}]}}
 {"message": "Belinda paid 3500 for shed", "output": {"actions": [{"type": "payment_received", "client": "Belinda", "amount": 3500.0, "date": "today"}]}}
 {"message": "advance Hai 500 today", "output": {"actions": [{"type": "pay_worker", "worker": "Hai", "amount": 500.0, "kind": "advance", "date": "today"}]}}
+{"message": "how much belinda owe me?", "output": {"actions": [{"type": "query", "topic": "balance", "client": "belinda"}]}}
+{"message": "report current project", "output": {"actions": [{"type": "query", "topic": "projects"}]}}
+{"message": "Vy còn nợ bao nhiêu", "output": {"actions": [{"type": "query", "topic": "balance", "client": "Vy"}]}}
+{"message": "how much do I owe Hai", "output": {"actions": [{"type": "query", "topic": "owed", "worker": "Hai"}]}}
+{"message": "what jobs are we working on", "output": {"actions": [{"type": "query", "topic": "projects"}]}}
+{"message": "profit on Belinda shed", "output": {"actions": [{"type": "query", "topic": "profit", "project": "Belinda shed"}]}}
+{"message": "how much did we spend this month", "output": {"actions": [{"type": "query", "topic": "spent", "period": "this_month"}]}}
+{"message": "Ashley phone number", "output": {"actions": [{"type": "query", "topic": "contact", "client": "Ashley"}]}}

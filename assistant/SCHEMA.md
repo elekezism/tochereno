@@ -26,7 +26,7 @@ matches them to real records. Dates are words the app resolves:
 | `set_stage` | `project`, `stage` (Lead, Estimating, Scheduled, In progress, Punch list, Complete) |
 | `set_progress` | `project`, `percent` |
 | `pay_worker` | `worker`, `amount`, `days` (days the pay covers, 0.5 = half day), `kind` (`advance` for an advance / "ứng"; left out for wages), `date` |
-| `query` | `topic` (spent, hours, unpaid, schedule, summary, owed), `project`, `worker`, `period` (today, this_week, last_week, this_month). `owed` = crew pay still owed (all crew when no worker) |
+| `query` | `topic`, plus `project` / `client` / `worker` / `period` (today, tomorrow, this_week, last_week, this_month, last_month, this_year). Topics: `projects` (report on all current jobs), `summary` (one project), `spent` (one project, or a period), `profit`, `balance` (what a **client** still owes me), `owed` (what **I** owe a worker; all crew when no worker), `unpaid` (open invoices), `income` (money in for a period), `hours`, `schedule`, `tasks`, `contact` (phone/email/address). The app resolves a name to a project, client or worker whichever field it arrives in |
 | `unknown` | — (message is not something the app can do) |
 
 A message can produce several actions ("Minh and Ravi worked full day on the gate"
@@ -43,6 +43,8 @@ dropped from names ("a Minh", "anh Hai" → `Minh`, `Hai`). Examples:
 | `mua gỗ 941 home depot cho Vy Auburn` | `add_expense` Vy Auburn, 941, Materials, Home Depot |
 | `Vy trả nốt 4500` | `payment_received` client Vy, 4500 |
 | `còn nợ a Minh bao nhiêu` | `query` owed, Minh |
+| `how much belinda owe me` / `Vy còn nợ bao nhiêu` | `query` balance, client Belinda / Vy |
+| `report current project` / `báo cáo công trình` | `query` projects |
 
 A worker's day rate lives in the app (Team page); the model only copies numbers that are
 in the message.

@@ -640,8 +640,73 @@ def g_owed():
     return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "owed", "worker": w}]
 
 
-GENERATORS = [(g_expense, 22), (g_log_time, 18), (g_booking, 7), (g_create_project, 8), (g_create_client, 4),
-              (g_task, 5), (g_estimate, 4), (g_invoice, 3), (g_payment, 4), (g_stage, 4), (g_query, 5),
+PERIODS = [("today", "today", "hôm nay"), ("this_week", "this week", "tuần này"), ("last_week", "last week", "tuần trước"),
+           ("this_month", "this month", "tháng này"), ("last_month", "last month", "tháng trước"), ("this_year", "this year", "năm nay")]
+
+
+def any_client():
+    return pick(BUSINESS_CLIENTS) if maybe(0.5) else client_name().split()[0]
+
+
+def g_questions():
+    """Questions the office asks. The direction of "owe" decides the topic:
+    a client owes ME → balance (client); I owe a worker → owed (worker)."""
+    t = R.random()
+    if t < 0.22:  # client still owes us
+        c = any_client()
+        msg = pick([f"how much does {c} owe me", f"how much {c} owe me", f"how much {c} owe us", f"what does {c} still owe",
+                    f"how much is {c} still owing", f"{c} balance owing", f"has {c} paid everything", f"is {c} paid up",
+                    f"how much left for {c} to pay", f"{c} còn nợ bao nhiêu", f"{c} còn thiếu bao nhiêu", f"{c} trả hết chưa",
+                    f"{c} còn bao nhiêu chưa trả", f"{c} owe me how much", f"what's {c}'s balance"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "balance", "client": c}]
+    if t < 0.38:  # overview of current jobs
+        msg = pick(["report current projects", "report current project", "current projects", "project report",
+                    "what jobs are we working on", "what projects are going on", "how are the jobs going", "active jobs",
+                    "status of all projects", "list projects", "give me a report", "business report", "how's business",
+                    "overview", "báo cáo công trình", "công trình đang làm", "các công trình hiện tại", "bao cao du an",
+                    "what are we working on right now", "job list", "show me all the jobs", "report"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "projects"}]
+    if t < 0.5:  # profit
+        project, _ = project_ref()
+        msg = pick([f"how much did we make on {project}", f"profit on {project}", f"margin {project}", f"are we making money on {project}",
+                    f"{project} profit", f"lời bao nhiêu {project}", f"{project} lãi bao nhiêu", f"what's the profit for {project}"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "profit", "project": project}]
+    if t < 0.6:  # spending for a period, no project
+        period, en, vn = pick(PERIODS)
+        msg = pick([f"how much did we spend {en}", f"total expenses {en}", f"spending {en}", f"what did we spend {en}",
+                    f"{vn} chi bao nhiêu", f"tổng chi phí {vn}", f"{vn} tiêu hết bao nhiêu"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "spent", "period": period}]
+    if t < 0.7:  # money in
+        period, en, vn = pick(PERIODS)
+        msg = pick([f"how much came in {en}", f"income {en}", f"how much did we get paid {en}", f"payments received {en}",
+                    f"{vn} thu được bao nhiêu", f"{vn} nhận bao nhiêu tiền"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "income", "period": period}]
+    if t < 0.8:  # tasks
+        if maybe(0.5):
+            return vi(pick(["open tasks", "what's on the to do list", "what do we need to do", "tasks left", "to-do",
+                            "việc cần làm", "còn việc gì", "what's left to do"])), [{"type": "query", "topic": "tasks"}]
+        project, _ = project_ref()
+        return pick([f"what's left on {project}", f"tasks for {project}", f"to do list {project}", f"còn việc gì ở {project}"]), \
+            [{"type": "query", "topic": "tasks", "project": project}]
+    if t < 0.88:  # contact details
+        c = any_client()
+        msg = pick([f"{c}'s phone", f"{c} phone number", f"what's {c}'s number", f"{c} email", f"{c} address",
+                    f"how do I reach {c}", f"số điện thoại {c}", f"địa chỉ {c}"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "contact", "client": c}]
+    if t < 0.94:  # report on one project / client
+        project, _ = project_ref()
+        msg = pick([f"report {project}", f"{project} report", f"how's {project} going", f"update on {project}",
+                    f"where are we on {project}", f"báo cáo {project}", f"{project} tới đâu rồi"])
+        return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "summary", "project": project}]
+    # schedule for one worker
+    w = crew_member() if maybe(0.5) else person()
+    period, phr = pick([("today", "today"), ("tomorrow", "tomorrow"), ("this_week", "this week")])
+    return pick([f"where is {w} {phr}", f"what's {w} doing {phr}", f"{w} schedule {phr}"]), \
+        [{"type": "query", "topic": "schedule", "worker": w, "period": period}]
+
+
+GENERATORS = [(g_questions, 12),(g_expense, 22), (g_log_time, 18), (g_booking, 7), (g_create_project, 8), (g_create_client, 4),
+              (g_task, 5), (g_estimate, 4), (g_invoice, 3), (g_payment, 4), (g_stage, 4), (g_query, 6),
               (g_unknown, 5), (g_combo, 4),
               (g_pay, 9), (g_vi_time, 7), (g_vi_expense, 7), (g_vi_payment, 3), (g_owed, 3)]
 

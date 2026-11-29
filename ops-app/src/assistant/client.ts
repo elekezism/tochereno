@@ -8,6 +8,14 @@ export const DEFAULT_ASSISTANT_URL = 'https://assistant.tochereno.com';
 /** The address the app should use: the one saved in Settings, else the default. */
 export const assistantUrlOf = (saved?: string) => saved?.trim() || DEFAULT_ASSISTANT_URL;
 
+/** "HOW MUCH BELINDA OWE ME" → "how much belinda owe me": the model reads normal case better,
+ *  and the app matches names without caring about case. */
+export function calmCaps(message: string): string {
+  const letters = message.replace(/[^\p{L}]/gu, '');
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  return letters.length >= 4 && upper / letters.length > 0.7 ? message.toLowerCase() : message;
+}
+
 /** Sends one message to the assistant API (assistant/server/app.py). Free hosting
  *  sleeps when idle, so the first call can take up to a minute while it wakes. */
 export async function askAssistant(baseUrl: string, message: string, timeoutMs = 90000): Promise<Action[]> {
@@ -18,7 +26,7 @@ export async function askAssistant(baseUrl: string, message: string, timeoutMs =
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: message.slice(0, 600) }),
+      body: JSON.stringify({ message: calmCaps(message).slice(0, 600) }),
       signal: ctrl.signal,
     });
     if (!res.ok) {

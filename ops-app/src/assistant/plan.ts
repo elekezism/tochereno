@@ -247,7 +247,8 @@ const sid = () => `step${++seq}`;
 export const HELP =
   'I can log things for you. Try: “spent $250 on materials at Lowe’s for Belinda’s gate”, “Minh worked a full day today”, ' +
   '“new project Belinda’s gate, estimate $15,000”, “book Ravi on Mill Lane tomorrow 8–12”, “invoice Belinda’s gate $7,500 deposit”, ' +
-  '“paid Minh 1400 for 7 days”, “ứng a Hai 500”, or ask “how much did we spend on Belinda’s gate?” / “how much do I owe Minh?”';
+  '“paid Minh 1400 for 7 days”, “ứng a Hai 500”, or ask: “report current projects”, “how much does Belinda owe me?”, “how much do I owe Minh?”, ' +
+  '“profit on Belinda’s gate”, “how much did we spend this month?”, “what came in this week?”, “open tasks”, “who’s working tomorrow?”, “Belinda’s phone”.';
 
 export function buildSteps(db: DB, actions: Action[], base = today()): Step[] {
   const cur = db.settings.currency;
@@ -517,65 +518,204 @@ function periodRange(period: unknown, base: string): [string, string, string] {
   switch (period) {
     case 'today':
       return [base, base, 'today'];
+    case 'tomorrow':
+      return [addDays(base, 1), addDays(base, 1), 'tomorrow'];
     case 'last_week': {
       const s = addDays(startOfWeek(base), -7);
       return [s, addDays(s, 6), 'last week'];
     }
     case 'this_month':
       return [base.slice(0, 8) + '01', base, 'this month'];
+    case 'last_month': {
+      const first = parseISODate(base.slice(0, 8) + '01');
+      first.setMonth(first.getMonth() - 1);
+      const s = toISODate(first);
+      return [s, addDays(base.slice(0, 8) + '01', -1), 'last month'];
+    }
+    case 'this_year':
+      return [base.slice(0, 5) + '01-01', base, 'this year'];
     default:
       return [startOfWeek(base), addDays(startOfWeek(base), 6), 'this week'];
   }
 }
 
+/** Words that mean "all / the current jobs" rather than a project name. */
+const GENERIC = /^(the |all |my |our |every |current |active |ongoing |open )*(current|active|ongoing|open|all|every|projects?|jobs?|cong trinh|công trình|du an|dự án|hien tai|hiện tại|everything|business|company)?( projects?| jobs?| now| hien tai| hiện tại)*$/i;
+const isGeneric = (name?: string) => !name || GENERIC.test(name.trim());
+
+type Found = { kind: 'project'; p: Project } | { kind: 'client'; c: Client } | { kind: 'member'; m: TeamMember };
+
+/** Finds whatever a name refers to – a project, client or crew member – trying `prefer` first.
+ *  The model sometimes puts a client's name in `worker` (or the reverse), so every field is tried. */
+function resolveName(db: DB, name: string | undefined, prefer: Found['kind'][]): Found | undefined {
+  if (!name) return undefined;
+  for (const kind of prefer) {
+    if (kind === 'project') { const p = findProject(db, name); if (p) return { kind, p }; }
+    if (kind === 'client') { const c = findClient(db, name); if (c) return { kind, c }; }
+    if (kind === 'member') { const m = findMember(db, name); if (m) return { kind, m }; }
+  }
+  return undefined;
+}
+const nameIn = (a: Action) => str(a.client) ?? str(a.project) ?? str(a.worker) ?? str(a.name);
+
+const isActive = (p: Project) => p.stage !== 'Complete' && p.stage !== 'Lead';
+const paidOn = (db: DB, projectId: ID) => db.invoices.filter((i) => i.projectId === projectId && i.status === 'Paid').reduce((s, i) => s + invoiceTotal(i), 0);
+
+function projectNumbers(db: DB, p: Project) {
+  const exp = db.expenses.filter((e) => e.projectId === p.id).reduce((s, e) => s + e.amount, 0);
+  const entries = db.timeEntries.filter((t) => t.projectId === p.id);
+  const hours = entries.reduce((s, t) => s + t.hours, 0);
+  const labour = labourCost(db, entries);
+  const paid = paidOn(db, p.id);
+  return { exp, labour, hours, cost: exp + labour, paid, due: Math.max(0, p.contractValue - paid), profit: p.contractValue - exp - labour };
+}
+
+function projectReport(db: DB, p: Project, money: (n: number) => string): string {
+  const n = projectNumbers(db, p);
+  const tasks = db.tasks.filter((t) => t.projectId === p.id && t.status !== 'done').length;
+  return `${p.name} – ${p.stage}, ${p.progress}% done. Spent ${money(n.cost)} (${money(n.exp)} expenses + ${money(n.labour)} labour, ${n.hours}h)` +
+    `${p.budget ? ` of ${money(p.budget)} budget` : ''}. Contract ${money(p.contractValue)}, client paid ${money(n.paid)}, still to collect ${money(n.due)}. ` +
+    `Profit so far ${money(n.profit)}.${tasks ? ` ${tasks} open task${tasks === 1 ? '' : 's'}.` : ''}`;
+}
+
+function projectsOverview(db: DB, money: (n: number) => string, list = db.projects.filter(isActive)): string {
+  if (!list.length) return 'No active projects right now.';
+  const rows = list.map((p) => {
+    const n = projectNumbers(db, p);
+    return `• ${p.name} – ${p.stage} ${p.progress}%, spent ${money(n.cost)}, collected ${money(n.paid)} of ${money(p.contractValue)}`;
+  });
+  const due = list.reduce((s, p) => s + projectNumbers(db, p).due, 0);
+  return `${list.length} active project${list.length === 1 ? '' : 's'}:\n${rows.join('\n')}\nStill to collect: ${money(due)}.`;
+}
+
+function clientBalance(db: DB, c: Client, money: (n: number) => string): string {
+  const projects = db.projects.filter((p) => p.clientId === c.id && p.stage !== 'Lead');
+  if (!projects.length) return `${c.name} has no projects yet, so nothing is owed.`;
+  const parts = projects.map((p) => {
+    const n = projectNumbers(db, p);
+    return `${p.name}: paid ${money(n.paid)} of ${money(p.contractValue)}, ${money(n.due)} left`;
+  });
+  const due = projects.reduce((s, p) => s + projectNumbers(db, p).due, 0);
+  const open = db.invoices.filter((i) => i.clientId === c.id && i.status !== 'Paid' && i.status !== 'Draft');
+  const inv = open.length ? ` Open invoices: ${open.map((i) => `${i.number} ${money(invoiceTotal(i))}`).join(', ')}.` : '';
+  return `${c.name} still owes ${money(due)}. ${parts.join('; ')}.${inv}`;
+}
+
+function workerOwed(db: DB, m: TeamMember, money: (n: number) => string): string {
+  const b = workerBalance(db, m.id);
+  return `${m.name}: ${b.owed >= 0 ? `owed ${money(b.owed)}` : `advanced ${money(-b.owed)}`} (${b.days} days worked, earned ${money(b.earned)}, paid ${money(b.paid)}).`;
+}
+
+const notFound = (name: string) => `I couldn’t find “${name}” in your projects, clients or team. Check the spelling, or ask “report current projects” for everything.`;
+
 export function answerQuery(db: DB, a: Action, base = today()): string {
   const money = (n: number) => fmtMoney(n, db.settings.currency);
   const topic = String(a.topic ?? '');
-  if (topic === 'spent' || topic === 'summary') {
-    const p = findProject(db, str(a.project));
-    if (!p) return `I couldn’t find a project called “${str(a.project) ?? ''}”.`;
-    const exp = db.expenses.filter((e) => e.projectId === p.id).reduce((s, e) => s + e.amount, 0);
-    const entries = db.timeEntries.filter((t) => t.projectId === p.id);
-    const hours = entries.reduce((s, t) => s + t.hours, 0);
-    const labour = labourCost(db, entries);
-    const spent = `${p.name}: ${money(exp + labour)} spent so far (${money(exp)} expenses + ${money(labour)} labour over ${hours}h).`;
-    if (topic === 'spent') return spent;
-    const invoiced = db.invoices.filter((i) => i.projectId === p.id && i.status !== 'Draft').reduce((s, i) => s + invoiceTotal(i), 0);
-    return `${spent} Stage: ${p.stage}, ${p.progress}% done. Contract ${money(p.contractValue)}, invoiced ${money(invoiced)}, margin so far ${money(p.contractValue - exp - labour)}.`;
+  const name = nameIn(a);
+  const [from, to, label] = periodRange(a.period, base);
+  const inPeriod = (d?: string) => !!d && d >= from && d <= to;
+
+  if (topic === 'projects') return projectsOverview(db, money);
+
+  if (topic === 'spent' || topic === 'summary' || topic === 'profit') {
+    if (isGeneric(name)) {
+      if (topic === 'spent' && a.period) {
+        const exp = db.expenses.filter((e) => inPeriod(e.date)).reduce((s, e) => s + e.amount, 0);
+        const labour = labourCost(db, db.timeEntries.filter((t) => inPeriod(t.date)));
+        return `Spent ${money(exp + labour)} ${label} (${money(exp)} expenses + ${money(labour)} labour).`;
+      }
+      return projectsOverview(db, money);
+    }
+    const f = resolveName(db, name, ['project', 'client', 'member']);
+    if (!f) return notFound(name!);
+    if (f.kind === 'client') {
+      const list = db.projects.filter((p) => p.clientId === f.c.id);
+      return list.length ? list.map((p) => projectReport(db, p, money)).join('\n') : `${f.c.name} has no projects yet.`;
+    }
+    if (f.kind === 'member') return workerOwed(db, f.m, money);
+    const n = projectNumbers(db, f.p);
+    if (topic === 'spent') return `${f.p.name}: ${money(n.cost)} spent so far (${money(n.exp)} expenses + ${money(n.labour)} labour over ${n.hours}h).`;
+    if (topic === 'profit') return `${f.p.name}: contract ${money(f.p.contractValue)} − costs ${money(n.cost)} = ${money(n.profit)} profit so far.`;
+    return projectReport(db, f.p, money);
   }
+
+  if (topic === 'balance' || topic === 'owed') {
+    // "how much does Belinda owe me" (client) or "how much do I owe Minh" (crew) – decided by who the name is.
+    if (!name) {
+      if (topic === 'balance') return answerQuery(db, { ...a, topic: 'unpaid' }, base);
+      const rows = db.team.filter((m) => m.active && workerBalance(db, m.id).owed !== 0).map((m) => workerOwed(db, m, money));
+      return rows.length ? rows.join('\n') : 'Nobody is owed anything — pay is up to date.';
+    }
+    const f = resolveName(db, name, topic === 'owed' ? ['member', 'client', 'project'] : ['client', 'project', 'member']);
+    if (!f) return notFound(name);
+    if (f.kind === 'member') return workerOwed(db, f.m, money);
+    if (f.kind === 'client') return clientBalance(db, f.c, money);
+    const n = projectNumbers(db, f.p);
+    return `${f.p.name}: client paid ${money(n.paid)} of ${money(f.p.contractValue)}, ${money(n.due)} still to collect.`;
+  }
+
   if (topic === 'hours') {
-    const m = findMember(db, str(a.worker));
-    if (!m) return `I couldn’t find “${str(a.worker) ?? ''}” on the team.`;
-    const [from, to, label] = periodRange(a.period, base);
-    const hours = db.timeEntries.filter((t) => t.memberId === m.id && t.date >= from && t.date <= to).reduce((s, t) => s + t.hours, 0);
-    return `${m.name} logged ${hours}h ${label}.`;
+    const f = resolveName(db, name, ['member', 'project']);
+    if (!f && name) return notFound(name);
+    const entries = db.timeEntries.filter((t) => inPeriod(t.date));
+    if (!f) {
+      const total = entries.reduce((s, t) => s + t.hours, 0);
+      return `The crew logged ${total}h ${label}.`;
+    }
+    if (f.kind === 'project') return `${f.p.name}: ${entries.filter((t) => t.projectId === f.p.id).reduce((s, t) => s + t.hours, 0)}h logged ${label}.`;
+    if (f.kind === 'client') return notFound(name!);
+    const mine = entries.filter((t) => t.memberId === f.m.id);
+    const hours = mine.reduce((s, t) => s + t.hours, 0);
+    return `${f.m.name} logged ${hours}h ${label}${f.m.dayRate ? ` (${Math.round((hours / 8) * 10) / 10} days)` : ''}.`;
   }
-  if (topic === 'owed') {
-    // "how much do I owe Minh" (one worker) or "what do I owe the crew" (everyone).
-    const one = str(a.worker) ? findMember(db, str(a.worker)) : undefined;
-    if (str(a.worker) && !one) return `I couldn’t find “${str(a.worker)}” on the team.`;
-    const who = one ? [one] : db.team.filter((m) => m.active);
-    const parts = who
-      .map((m) => ({ m, b: workerBalance(db, m.id) }))
-      .filter(({ b }) => one || b.owed !== 0)
-      .map(({ m, b }) => `${m.name}: ${b.owed >= 0 ? `owed ${money(b.owed)}` : `advanced ${money(-b.owed)}`} (${b.days} days worked, paid ${money(b.paid)})`);
-    return parts.length ? `${parts.join('; ')}.` : 'Nobody is owed anything — pay is up to date.';
+
+  if (topic === 'income') {
+    const paid = db.invoices.filter((i) => i.status === 'Paid' && inPeriod(i.paidDate));
+    const total = paid.reduce((s, i) => s + invoiceTotal(i), 0);
+    return paid.length ? `${money(total)} came in ${label} from ${paid.length} payment${paid.length === 1 ? '' : 's'}.` : `No payments recorded ${label}.`;
   }
+
+  if (topic === 'tasks') {
+    const f = resolveName(db, name, ['project', 'member', 'client']);
+    let open = db.tasks.filter((t) => t.status !== 'done');
+    if (f?.kind === 'project') open = open.filter((t) => t.projectId === f.p.id);
+    if (f?.kind === 'member') open = open.filter((t) => t.assigneeId === f.m.id);
+    if (f?.kind === 'client') open = open.filter((t) => db.projects.find((p) => p.id === t.projectId)?.clientId === f.c.id);
+    if (!open.length) return 'No open tasks.';
+    open.sort((x, y) => x.dueDate.localeCompare(y.dueDate));
+    const rows = open.slice(0, 10).map((t) => `• ${t.title} – ${db.projects.find((p) => p.id === t.projectId)?.name ?? ''}, due ${fmtDate(t.dueDate, { day: 'numeric', month: 'short' })}`);
+    return `${open.length} open task${open.length === 1 ? '' : 's'}:\n${rows.join('\n')}${open.length > 10 ? '\n…' : ''}`;
+  }
+
+  if (topic === 'contact') {
+    const f = resolveName(db, name, ['client', 'member', 'project']);
+    if (!f) return name ? notFound(name) : HELP;
+    if (f.kind === 'member') return `${f.m.name}: ${[f.m.phone, f.m.email].filter(Boolean).join(' · ') || 'no phone or email saved'}.`;
+    const c = f.kind === 'client' ? f.c : db.clients.find((x) => x.id === f.p.clientId);
+    if (!c) return notFound(name!);
+    return `${c.name}: ${[c.phone, c.email, c.address].filter(Boolean).join(' · ') || 'no contact details saved'}.`;
+  }
+
   if (topic === 'unpaid') {
     const open = db.invoices.filter((i) => isOpenInvoice(i) || invoiceStatus(i, base) === 'Overdue');
-    if (!open.length) return 'Nothing outstanding — every sent invoice is paid.';
+    const due = db.projects.filter(isActive).reduce((s, p) => s + projectNumbers(db, p).due, 0);
+    const tail = due ? ` Across active projects ${money(due)} of contract value is still to collect.` : '';
+    if (!open.length) return `No open invoices.${tail}`;
     const total = open.reduce((s, i) => s + invoiceTotal(i), 0);
     const lines = open.map((i) => `${i.number} ${db.clients.find((c) => c.id === i.clientId)?.name ?? ''} ${money(invoiceTotal(i))}${invoiceStatus(i, base) === 'Overdue' ? ' (overdue)' : ''}`);
-    return `${money(total)} outstanding: ${lines.join('; ')}.`;
+    return `${money(total)} in open invoices: ${lines.join('; ')}.${tail}`;
   }
+
   if (topic === 'schedule') {
-    const [from, to, label] = periodRange(a.period ?? 'today', base);
-    const list = db.bookings.filter((b) => b.date >= from && b.date <= to);
-    if (!list.length) return `Nobody is booked ${label}.`;
-    const byWho = new Map<string, number>();
-    for (const b of list) byWho.set(b.memberId, (byWho.get(b.memberId) ?? 0) + 1);
-    const names = [...byWho.keys()].map((id) => db.team.find((m) => m.id === id)?.name.split(' ')[0]).filter(Boolean);
-    return `${list.length} bookings ${label}: ${names.join(', ')}.`;
+    const [sFrom, sTo, sLabel] = periodRange(a.period ?? 'today', base);
+    const f = resolveName(db, name, ['member', 'project']);
+    let list = db.bookings.filter((b) => b.date >= sFrom && b.date <= sTo);
+    if (f?.kind === 'member') list = list.filter((b) => b.memberId === f.m.id);
+    if (f?.kind === 'project') list = list.filter((b) => b.projectId === f.p.id);
+    if (!list.length) return `Nothing booked ${sLabel}.`;
+    list.sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start));
+    const rows = list.slice(0, 12).map((b) => `• ${fmtDate(b.date, { weekday: 'short' })} ${b.start}–${b.end} ${db.team.find((m) => m.id === b.memberId)?.name.split(' ')[0] ?? ''} @ ${db.projects.find((p) => p.id === b.projectId)?.name ?? b.title}`);
+    return `${list.length} booking${list.length === 1 ? '' : 's'} ${sLabel}:\n${rows.join('\n')}`;
   }
   return HELP;
 }
