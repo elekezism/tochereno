@@ -182,6 +182,7 @@ export function createSeed(): DB {
     invoices,
     expenses,
     timeEntries,
+    workerPayments: [],
     documents,
   };
 }

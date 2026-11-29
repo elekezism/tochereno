@@ -6,7 +6,7 @@ import type { Store } from '../data/store';
 import type { Booking, Client, DB, ExpenseCategory, ID, Project, ProjectStage, ProjectType, TeamMember } from '../data/types';
 import { EXPENSE_CATEGORIES, PROJECT_STAGES } from '../data/types';
 import { addDays, fmtDate, fmtMoney, initialsOf, minutesToTime, parseISODate, startOfWeek, timeToMinutes, today, toISODate } from '../lib/format';
-import { invoiceStatus, invoiceTotal, isOpenInvoice, labourCost, nextNumber } from '../pages/biz/util';
+import { invoiceStatus, invoiceTotal, isOpenInvoice, labourCost, nextNumber, workerBalance } from '../pages/biz/util';
 
 export type Action = { type: string; [key: string]: unknown };
 
@@ -247,7 +247,7 @@ const sid = () => `step${++seq}`;
 export const HELP =
   'I can log things for you. Try: “spent $250 on materials at Lowe’s for Belinda’s gate”, “Minh worked a full day today”, ' +
   '“new project Belinda’s gate, estimate $15,000”, “book Ravi on Mill Lane tomorrow 8–12”, “invoice Belinda’s gate $7,500 deposit”, ' +
-  'or ask “how much did we spend on Belinda’s gate?”';
+  '“paid Minh 1400 for 7 days”, “ứng a Hai 500”, or ask “how much did we spend on Belinda’s gate?” / “how much do I owe Minh?”';
 
 export function buildSteps(db: DB, actions: Action[], base = today()): Step[] {
   const cur = db.settings.currency;
@@ -475,6 +475,32 @@ export function buildSteps(db: DB, actions: Action[], base = today()): Step[] {
         });
         break;
       }
+      case 'pay_worker': {
+        const worker = memberChoice(db, str(a.worker), 'worker', true);
+        const member = db.team.find((m) => m.id === worker.value);
+        const days = num(a.days);
+        // "paid Minh for 3 days" with no amount: use his day rate.
+        const amount = num(a.amount) ?? (days && member?.dayRate ? days * member.dayRate : undefined);
+        const kind = String(a.kind ?? '').toLowerCase() === 'advance' ? 'Advance' : 'Wage';
+        const date = resolveDate(a.date, base);
+        const bal = member ? workerBalance(db, member.id) : undefined;
+        steps.push({
+          id: sid(),
+          title: `${kind === 'Advance' ? 'Advance' : 'Pay'} ${str(a.worker) ? titleCase(str(a.worker)!) : 'worker'} ${amount !== undefined ? money(amount) : ''}`.trim(),
+          lines: [
+            `${kind === 'Advance' ? 'Advance against future pay' : 'Wages'}${days ? ` · ${days} day${days === 1 ? '' : 's'}` : ''} · ${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}`,
+            ...(bal && amount !== undefined ? [`Owed before: ${money(bal.owed)} → after: ${money(bal.owed - amount)}`] : []),
+          ],
+          choices: [worker],
+          error: amount === undefined || amount <= 0 ? 'No amount found in the message.' : undefined,
+          apply: (store, v) => {
+            const memberId = ensureMember(store, v.worker!);
+            store.create('workerPayments', { memberId, date, amount: amount!, kind, days, note: str(a.note) });
+            return { text: `Recorded ${money(amount!)} ${kind === 'Advance' ? 'advance' : 'pay'} for ${nameOf(store.db, 'team', v.worker!)}.`, link: '/team' };
+          },
+        });
+        break;
+      }
       case 'query':
         steps.push({ id: sid(), title: '', lines: [], choices: [], answer: answerQuery(db, a, base) });
         break;
@@ -523,6 +549,17 @@ export function answerQuery(db: DB, a: Action, base = today()): string {
     const [from, to, label] = periodRange(a.period, base);
     const hours = db.timeEntries.filter((t) => t.memberId === m.id && t.date >= from && t.date <= to).reduce((s, t) => s + t.hours, 0);
     return `${m.name} logged ${hours}h ${label}.`;
+  }
+  if (topic === 'owed') {
+    // "how much do I owe Minh" (one worker) or "what do I owe the crew" (everyone).
+    const one = str(a.worker) ? findMember(db, str(a.worker)) : undefined;
+    if (str(a.worker) && !one) return `I couldn’t find “${str(a.worker)}” on the team.`;
+    const who = one ? [one] : db.team.filter((m) => m.active);
+    const parts = who
+      .map((m) => ({ m, b: workerBalance(db, m.id) }))
+      .filter(({ b }) => one || b.owed !== 0)
+      .map(({ m, b }) => `${m.name}: ${b.owed >= 0 ? `owed ${money(b.owed)}` : `advanced ${money(-b.owed)}`} (${b.days} days worked, paid ${money(b.paid)})`);
+    return parts.length ? `${parts.join('; ')}.` : 'Nobody is owed anything — pay is up to date.';
   }
   if (topic === 'unpaid') {
     const open = db.invoices.filter((i) => isOpenInvoice(i) || invoiceStatus(i, base) === 'Overdue');

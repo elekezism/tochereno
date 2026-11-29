@@ -1,6 +1,7 @@
 import { Hammer, ClipboardCheck, Truck, MessagesSquare, Ruler, type LucideIcon } from 'lucide-react';
 import type { Booking, DB, ID, TaskStatus } from '../../data/types';
 import { addDays, hoursBetween, lineItemsTotal, startOfWeek, timeToMinutes } from '../../lib/format';
+import { rateMap } from '../biz/util';
 
 // Shared calculations and small helpers for the pages owned by ops-a.
 
@@ -21,7 +22,7 @@ export const TASK_COLUMNS: { status: TaskStatus; label: string }[] = [
 ];
 
 export function projectCosts(db: DB, projectId: ID) {
-  const rate = new Map(db.team.map((m) => [m.id, m.hourlyRate]));
+  const rate = rateMap(db);
   const expenses = db.expenses.filter((e) => e.projectId === projectId).reduce((s, e) => s + e.amount, 0);
   const entries = db.timeEntries.filter((t) => t.projectId === projectId);
   const hours = entries.reduce((s, t) => s + t.hours, 0);

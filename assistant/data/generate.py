@@ -13,6 +13,7 @@ import argparse
 import json
 import random
 import re
+import unicodedata
 from pathlib import Path
 
 SYSTEM_PROMPT = "You turn a contractor's chat message into TOCHE Ops actions. Reply with JSON only."
@@ -33,9 +34,18 @@ SYLLABLES = ["ka", "lo", "mi", "ren", "tor", "vee", "san", "da", "bel", "qui", "
 THINGS = ["gate", "fence", "deck", "kitchen", "bathroom", "bath remodel", "roof", "basement", "shed", "patio",
           "driveway", "porch", "garage", "addition", "attic", "pergola", "siding", "windows", "floors", "stairs",
           "retaining wall", "laundry room", "master bath", "kitchen remodel", "deck repair", "roof repair",
-          "fence repair", "paint job", "drywall", "adu", "sunroom", "carport", "walkway", "gutters", "remodel"]
+          "fence repair", "paint job", "drywall", "adu", "sunroom", "carport", "walkway", "gutters", "remodel",
+          # jobs from the TOCHE work reports
+          "siding", "shower", "closet", "carpet", "upper deck", "front door", "window trims", "landscaping",
+          "painting", "tv mount", "laundry floor", "accent wall", "bathtub", "shower reno", "upstairs painting"]
 STREETS = ["Mill Lane", "Wren Street", "Oak Ave", "Harbourside", "Cobbler's Yard", "Elm St", "Pine Rd",
            "Maple Court", "Larkhill", "Avonvale", "5th Street", "Lakeview", "Sunset Blvd", "Hillcrest"]
+# Real TOCHE clients and the "<client> <city>" way jobs are named in the books ("Vy Auburn").
+BUSINESS_CLIENTS = ["Belinda", "Vy", "Vick", "Sheettal", "Ashley", "Belinda Parcells"]
+CITIES = ["Auburn", "Des Moines", "Kent", "Renton", "Federal Way", "Tacoma", "Burien", "Seattle", "Tukwila"]
+# Crew paid by the day; Vietnamese names written the way the team texts them.
+CREW = ["Minh", "Hai", "Minh", "Hai", "Tuan", "Hoang", "Duc", "Bao", "Huy", "Quang", "Thanh", "Long", "Phuc", "Nam", "Vinh"]
+HONORIFIC = ["", "", "a ", "a ", "anh ", "chú ", "em "]  # dropped from the name in the output
 # message spelling(s) -> canonical vendor
 VENDORS = {
     "Lowe's": ["lowes", "lowe's", "Lowes", "LOWES", "lowe’s"],
@@ -52,6 +62,7 @@ VENDORS = {
     "United Rentals": ["united rentals"],
     "City Building Dept.": ["the city", "city permit office", "building dept"],
     "Amazon": ["amazon"],
+    "IKEA": ["ikea", "IKEA"],
 }
 # words in the message -> category
 CATEGORY_WORDS = {
@@ -103,11 +114,15 @@ def made_up_name() -> str:
 
 
 def person() -> str:
+    if maybe(0.25):
+        return pick(CREW)
     first = made_up_name() if maybe(0.3) else pick(FIRST_NAMES)
     return f"{first} {pick(LAST_NAMES)}" if maybe(0.15) else first
 
 
 def client_name() -> str:
+    if maybe(0.15):
+        return pick(BUSINESS_CLIENTS)
     first = made_up_name() if maybe(0.3) else pick(FIRST_NAMES)
     return f"{first} {pick(LAST_NAMES)}" if maybe(0.25) else first
 
@@ -115,10 +130,12 @@ def client_name() -> str:
 def project_ref():
     """Returns (canonical project name, client or None)."""
     r = R.random()
-    if r < 0.6:
+    if r < 0.5:
         c = client_name()
         owner = c.split()[0] if maybe(0.7) else c
         return f"{owner}'s {pick(THINGS)}", None  # client comes from the possessive
+    if r < 0.62:
+        return f"{pick(BUSINESS_CLIENTS + [client_name()]).split()[0]} {pick(CITIES)}", None  # "Vy Auburn"
     if r < 0.85:
         return f"{pick(STREETS)} {pick(THINGS)}", None
     return f"{made_up_name()} {pick(THINGS)}", None
@@ -188,6 +205,7 @@ def rand_time_range():
     length = pick([2, 3, 4, 4, 6, 8, 8, 9])
     end_h = min(19, start_h + length)
     sm = pick([0, 0, 0, 30])
+    em = pick([0, 0, 0, 30])  # start and end minutes differ: 7am to 3:30pm = 8.5 h
 
     def say(h, m):
         ampm = "am" if h < 12 else "pm"
@@ -195,9 +213,10 @@ def rand_time_range():
         base = f"{hh}" if m == 0 else f"{hh}:{m:02d}"
         return pick([f"{base}{ampm}", f"{base} {ampm}", f"{base}"]) if maybe(0.8) else f"{h:02d}:{m:02d}"
 
-    phrase = pick([f"from {say(start_h, sm)} to {say(end_h, sm)}", f"{say(start_h, sm)}-{say(end_h, sm)}",
-                   f"{say(start_h, sm)} to {say(end_h, sm)}"])
-    return f"{start_h:02d}:{sm:02d}", f"{end_h:02d}:{sm:02d}", phrase, end_h - start_h
+    phrase = pick([f"from {say(start_h, sm)} to {say(end_h, em)}", f"{say(start_h, sm)}-{say(end_h, em)}",
+                   f"{say(start_h, sm)} to {say(end_h, em)}"])
+    hours = (end_h * 60 + em - start_h * 60 - sm) / 60
+    return f"{start_h:02d}:{sm:02d}", f"{end_h:02d}:{em:02d}", phrase, hours
 
 
 # ------------------------------------------------------------- noise
@@ -259,8 +278,16 @@ def g_expense():
         f"just dropped {a} at {vword} on {word} for {p}" if vendor else f"just paid {a} for {word} on {p}",
         f"receipt: {a}{at}, {word}, {p} job",
     ]
+    if vendor:  # vendor named without "at": "$380 sunbelt for Oak Ave driveway"
+        templates += [f"{word} {a} {vword} for {p}", f"{a} {vword} {word} for {p} {dphr}", f"{word} {a} {vword} {p}"]
     if cat == "Subcontractor":
         templates += [f"paid {word} {a} for {p}", f"{word} invoice {a} for {p} paid {dphr}"]
+    if maybe(0.18):  # no project in the message: "paid 85 for gas yesterday"
+        project = None
+        templates = [f"paid {a} for {word}{at} {dphr}", f"spent {a} on {word}{at} {dphr}", f"{a} {word}{at}",
+                     f"{word} {a} {dphr}", f"bought {word}{at} {a} {dphr}"]
+        if vendor:
+            templates += [f"{vword} {a} {word}", f"{a} {vword} {word} {dphr}"]
     msg = pick(templates)
     date = dtok if dphr in msg and dphr else "today"
     return msg, [clean({"type": "add_expense", "project": project, "amount": amt, "category": cat,
@@ -452,9 +479,171 @@ def g_combo():
     return f"{m1}{pick(['. ', ' and ', ', also ', '; '])}{m2}", a1 + a2
 
 
-GENERATORS = [(g_expense, 26), (g_log_time, 22), (g_booking, 8), (g_create_project, 10), (g_create_client, 5),
-              (g_task, 6), (g_estimate, 4), (g_invoice, 4), (g_payment, 4), (g_stage, 5), (g_query, 6),
-              (g_unknown, 6), (g_combo, 4)]
+# ------------------------------------------------------------- crew pay + Vietnamese
+def no_accents(s: str) -> str:
+    """How many people type Vietnamese on a US keyboard: 'trả lương' -> 'tra luong'."""
+    s = s.replace("đ", "d").replace("Đ", "D")
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+def vi(msg: str) -> str:
+    return no_accents(msg) if maybe(0.45) else msg
+
+
+VI_WEEKDAYS = {"mon": ["thứ 2", "thứ hai", "t2"], "tue": ["thứ 3", "thứ ba", "t3"], "wed": ["thứ 4", "thứ tư", "t4"],
+               "thu": ["thứ 5", "thứ năm", "t5"], "fri": ["thứ 6", "thứ sáu", "t6"], "sat": ["thứ 7", "thứ bảy", "t7"],
+               "sun": ["chủ nhật", "cn"]}
+
+
+def vi_date():
+    r = R.random()
+    if r < 0.45:
+        return "today", pick(["hôm nay", "nay", "", "", "sáng nay"])
+    if r < 0.75:
+        return "yesterday", pick(["hôm qua", "qua", "tối qua"])
+    if r < 0.92:
+        d = pick(WEEKDAYS)
+        return f"last_{d}", pick([f"hôm {w}" for w in VI_WEEKDAYS[d]] + VI_WEEKDAYS[d])
+    m, day = R.randint(1, 12), R.randint(1, 28)
+    return f"{m:02d}-{day:02d}", pick([f"ngày {day}/{m}", f"{day}/{m}"])
+
+
+def crew_member() -> str:
+    return pick(CREW) if maybe(0.8) else person().split()[0]
+
+
+def day_amount(days: float) -> float:
+    rate = pick([200, 200, 200, 180, 220, 250, 150])
+    return float(days * rate)
+
+
+def g_pay():
+    """Paying crew wages by the day, half days, and advances ("ứng")."""
+    n_workers = pick([1, 1, 1, 1, 2])
+    workers = list(dict.fromkeys(crew_member() for _ in range(n_workers)))
+    parts, acts = [], []
+    dtok, dphr = (rand_date() if maybe(0.3) else ("today", ""))
+    for w in workers:
+        h = pick(HONORIFIC)
+        advance = maybe(0.25)
+        days = None if advance or maybe(0.45) else pick([1, 2, 3, 4, 5, 6, 7, 10, 0.5, 1.5])
+        amt = rand_amount(100, 3000) if advance else (day_amount(days) if days and maybe(0.85) else (None if days else rand_amount(100, 3000)))
+        a = fmt_amount(amt) if amt else ""
+        d = f"{days:g}" if days else ""
+        english = maybe(0.45)
+        if advance:
+            t = ([f"advance {w} {a}", f"{w} advance {a}", f"gave {w} an advance of {a}", f"{w} borrowed {a}",
+                  f"advanced {w} {a}"] if english else
+                 [f"ứng {h}{w} {a}", f"{h}{w} ứng {a}", f"cho {h}{w} ứng {a}", f"ứng trước cho {h}{w} {a}",
+                  f"{h}{w} mượn {a}"])
+        elif days == 0.5:
+            t = ([f"paid {w} half day {a}", f"paid {w} {a} for half a day", f"pay {w} half day"] if english else
+                 [f"trả {h}{w} nửa ngày {a}", f"lương nửa ngày {h}{w} {a}", f"trả {h}{w} nửa ngày"])
+        elif days:
+            t = ([f"paid {w} {a} for {d} days", f"paid {w} for {d} days {a}", f"pay {w} {d} days {a}",
+                  f"paid {w} {d} days", f"{w} wages {d} days {a}", f"gave {w} {a} for {d} days work"] if english else
+                 [f"trả lương {h}{w} {d} ngày {a}", f"trả tiền lương {h}{w} {d} ngày {a}", f"lương {h}{w} {d} ngày {a}",
+                  f"trả thêm lương {d} ngày {a} {h}{w}", f"trả {h}{w} {d} ngày", f"trả lương {h}{w} {d} ngày"])
+        else:
+            t = ([f"paid {w} {a}", f"pay {w} {a}", f"gave {w} {a} wages", f"{w} wages {a}", f"paid {w} {a} wages"] if english else
+                 [f"trả lương {h}{w} {a}", f"lương {h}{w} {a}", f"trả {h}{w} {a}", f"trả tiền {h}{w} {a}", f"luong a {w} {a}"])
+        msg = re.sub(r"\s+", " ", pick(t)).strip()
+        parts.append(msg if english else vi(msg))
+        has_days = days is not None and bool(re.search(rf"(^|\s){re.escape(d)} (days?|ngày)|half|nửa", msg))
+        acts.append(clean({"type": "pay_worker", "worker": w, "amount": amt if a and a in msg else None,
+                           "days": days if has_days else None, "kind": "advance" if advance else None, "date": None}))
+    msg = pick([" and ", ", ", " và ", "; "]).join(parts)
+    if dphr and maybe(0.7):
+        msg = f"{msg} {dphr}" if maybe() else f"{dphr} {msg}"
+        date = dtok
+    else:
+        date = "today"
+    for x in acts:
+        x["date"] = date
+    if any("amount" not in x and "days" not in x for x in acts):
+        return g_pay()  # nothing to record
+    return msg, acts
+
+
+def g_vi_time():
+    workers = list(dict.fromkeys(crew_member() for _ in range(pick([1, 1, 1, 2, 2, 3]))))
+    hons = [pick(HONORIFIC) for _ in workers]
+    who = pick([" với ", " và ", " + ", ", "]).join(f"{h}{w}" for h, w in zip(hons, workers))
+    project, _ = project_ref() if maybe(0.6) else (None, None)
+    p = f" {pick(['ở', 'cho', 'bên', 'job', 'tại'])} {say_project(project)}" if project else ""
+    dtok, dphr = vi_date()
+    k = R.random()
+    if k < 0.45:
+        hours, ph = 8.0, pick(["làm cả ngày", "làm full ngày", "làm 1 ngày", "đi làm cả ngày", "làm full day", "làm nguyên ngày"])
+    elif k < 0.75:
+        hours, ph = 4.0, pick(["làm nửa ngày", "làm half day", "làm 1 buổi", "làm nửa buổi", "làm buổi sáng"])
+    else:
+        hours = float(pick([2, 3, 5, 6, 7, 9, 10]))
+        ph = pick([f"làm {hours:g} tiếng", f"làm {hours:g} giờ", f"làm {hours:g}h"])
+    msg = pick([f"{dphr} {who} {ph}{p}", f"{who} {ph}{p} {dphr}", f"{who} {dphr} {ph}{p}"])
+    msg = re.sub(r"\s+", " ", msg).strip()
+    date = dtok if dphr else "today"
+    return vi(msg), [clean({"type": "log_time", "worker": w, "project": project, "date": date, "hours": hours}) for w in workers]
+
+
+VI_EXPENSE = {
+    "Materials": ["mua gỗ", "mua đồ", "mua tape", "mua gutter", "mua soffit", "mua sơn", "mua xi măng", "mua ốc vít",
+                  "mua bidet", "mua gạch", "mua đinh", "mua vật liệu", "mua siding", "mua thảm", "mua keo"],
+    "Equipment": ["thuê dumpster", "thuê máy", "mua máy khoan", "thuê máy xúc", "mua lưỡi cưa"],
+    "Fuel": ["đổ xăng", "tiền xăng", "xăng xe"],
+    "Other": ["đổ rác", "tiền đổ rác", "ăn trưa cho thợ", "gửi xe"],
+    "Permits": ["tiền giấy phép", "phí permit", "phí inspection"],
+    "Subcontractor": ["trả thợ điện", "trả thợ ống nước", "trả thợ sơn", "thuê thợ ngoài"],
+}
+
+
+def g_vi_expense():
+    cat = pick(list(VI_EXPENSE))
+    item = pick(VI_EXPENSE[cat])
+    vendor = pick(["Home Depot", "Lowe's", "IKEA", "Menards", "Costco"]) if maybe(0.55) and cat in ("Materials", "Equipment") else None
+    vword = pick(VENDORS[vendor]) if vendor else ""
+    v = f" {pick(['', 'ở ', 'tại '])}{vword}" if vendor else ""
+    lo, hi = {"Materials": (15, 3000), "Equipment": (60, 900), "Fuel": (25, 160), "Permits": (75, 1500),
+              "Subcontractor": (300, 6000), "Other": (15, 500)}[cat]
+    amt = rand_amount(lo, hi)
+    a = fmt_amount(amt)
+    project, _ = project_ref() if maybe(0.7) else (None, None)
+    p = f" {pick(['cho', 'job', 'ở', 'bên'])} {say_project(project)}" if project else ""
+    dtok, dphr = vi_date()
+    msg = pick([f"{item}{v} {a}{p} {dphr}", f"{dphr} {item} {a}{v}{p}", f"{item} {a}{v}{p}",
+                f"{project}: {item} {a}{v}" if project else f"{item} hết {a}{v}", f"chi {a} {item.replace('mua ', '')}{v}{p}"])
+    msg = re.sub(r"\s+", " ", msg).strip()
+    date = dtok if dphr and dphr in msg else "today"
+    return vi(msg), [clean({"type": "add_expense", "project": project, "amount": amt, "category": cat, "vendor": vendor, "date": date})]
+
+
+def g_vi_payment():
+    c = pick(BUSINESS_CLIENTS + [client_name(), client_name()]).split()[0]
+    amt = rand_amount(500, 15000)
+    a = fmt_amount(amt)
+    dtok, dphr = vi_date()
+    msg = pick([f"{c} trả {a}", f"{c} trả nốt {a}", f"{c} trả lần 2 {a}", f"{c} đặt cọc {a}", f"{c} deposit {a}",
+                f"nhận {a} từ {c}", f"{c} chuyển {a}", f"{c} pay {a}", f"{c} gửi {a}"])
+    msg = re.sub(r"\s+", " ", f"{msg} {dphr}").strip()
+    date = dtok if dphr else "today"
+    return vi(msg), [{"type": "payment_received", "client": c, "amount": amt, "date": date}]
+
+
+def g_owed():
+    if maybe(0.2):
+        return vi(pick(["what do I owe the crew", "who do I still need to pay", "còn nợ lương ai", "crew pay owed",
+                        "con no luong ai", "ai chưa được trả lương"])), [{"type": "query", "topic": "owed"}]
+    w, h = crew_member(), pick(HONORIFIC)
+    msg = pick([f"how much do I owe {w}", f"what do we owe {w}", f"{w} balance", f"how much is {w} owed",
+                f"còn nợ {h}{w} bao nhiêu", f"{h}{w} còn bao nhiêu tiền lương", f"tính lương {h}{w}",
+                f"nợ {h}{w} bao nhiêu"])
+    return (msg if msg.isascii() else vi(msg)), [{"type": "query", "topic": "owed", "worker": w}]
+
+
+GENERATORS = [(g_expense, 22), (g_log_time, 18), (g_booking, 7), (g_create_project, 8), (g_create_client, 4),
+              (g_task, 5), (g_estimate, 4), (g_invoice, 3), (g_payment, 4), (g_stage, 4), (g_query, 5),
+              (g_unknown, 5), (g_combo, 4),
+              (g_pay, 9), (g_vi_time, 7), (g_vi_expense, 7), (g_vi_payment, 3), (g_owed, 3)]
 
 
 # Fields whose value must be visible in the message (others are canonical labels).
@@ -486,7 +675,7 @@ def example():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path(__file__).parent))
-    ap.add_argument("--train", type=int, default=8000)
+    ap.add_argument("--train", type=int, default=12000)
     ap.add_argument("--test", type=int, default=600)
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()

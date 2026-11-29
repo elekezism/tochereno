@@ -149,10 +149,49 @@ test('estimate and task', () => {
   expect(result.current.db.tasks.at(-1)).toMatchObject({ projectId: 'pr_cobb', title: 'Order hinges', dueDate: '2026-12-04' });
 });
 
+test('day-rate crew: a full day costs the day rate, half a day half, and pay/advances reduce what is owed', () => {
+  const { result, confirm } = setup();
+  // Minh is new: log 2 full days + 1 half day, then set his day rate to $200.
+  confirm([{ type: 'log_time', worker: 'Minh', date: 'today', hours: 8 }], { project: 'pr_mill' });
+  const minh = result.current.db.team.find((m) => m.name === 'Minh')!;
+  act(() => result.current.update('team', minh.id, { dayRate: 200 }));
+  confirm([{ type: 'log_time', worker: 'Minh', date: 'yesterday', hours: 8 }, { type: 'log_time', worker: 'Minh', date: 'last_wed', hours: 4 }], { project: 'pr_mill' });
+  expect(answerQuery(result.current.db, { type: 'query', topic: 'owed', worker: 'minh' }, BASE)).toMatch(/Minh: owed (\$|USD\s?)500(\.00)? \(2\.5 days worked/);
+
+  // "paid minh for 2 days" with no amount uses the day rate; "ứng a Minh 300" is an advance.
+  const [pay] = buildSteps(result.current.db, [{ type: 'pay_worker', worker: 'minh', days: 2, date: 'today' }], BASE);
+  expect(pay!.choices[0]!.value).toBe(minh.id);
+  expect(pay!.title).toMatch(/Pay Minh (\$|USD\s?)400(\.00)?$/);
+  confirm([{ type: 'pay_worker', worker: 'minh', days: 2, date: 'today' }, { type: 'pay_worker', worker: 'Minh', amount: 300, kind: 'advance' }]);
+  expect(result.current.db.workerPayments).toEqual([
+    expect.objectContaining({ memberId: minh.id, amount: 400, kind: 'Wage', days: 2, date: BASE }),
+    expect.objectContaining({ memberId: minh.id, amount: 300, kind: 'Advance' }),
+  ]);
+  expect(answerQuery(result.current.db, { type: 'query', topic: 'owed', worker: 'Minh' }, BASE)).toMatch(/Minh: advanced (\$|USD\s?)200(\.00)? /);
+
+  // Deleting the member removes their pay records too.
+  act(() => result.current.remove('team', minh.id));
+  expect(result.current.db.workerPayments).toHaveLength(0);
+});
+
+test('pay without an amount (and no day rate) blocks confirmation', () => {
+  const { result } = setup();
+  const [s] = buildSteps(result.current.db, [{ type: 'pay_worker', worker: 'Ravi', days: 3 }], BASE);
+  expect(s!.error).toMatch(/amount/i);
+});
+
+test('a saved database from before pay tracking still loads', () => {
+  const old = createSeed() as Partial<ReturnType<typeof createSeed>>;
+  delete old.workerPayments;
+  localStorage.setItem('toche-ops.db.v1', JSON.stringify(old));
+  const { result } = renderHook(() => useStore(), { wrapper: wrap });
+  expect(result.current.db.workerPayments).toEqual([]);
+});
+
 test('questions are answered from the data without changing it', () => {
   const { result } = setup();
   const db = result.current.db;
-  expect(answerQuery(db, { type: 'query', topic: 'spent', project: 'mill lane' }, BASE)).toMatch(/Mill Lane kitchen & bath: \$[\d,]+ spent/);
+  expect(answerQuery(db, { type: 'query', topic: 'spent', project: 'mill lane' }, BASE)).toMatch(/Mill Lane kitchen & bath: (\$|USD\s?)[\d,]+ spent/); // currency style depends on the machine's locale
   expect(answerQuery(db, { type: 'query', topic: 'unpaid' }, BASE)).toMatch(/outstanding/);
   expect(answerQuery(db, { type: 'query', topic: 'hours', worker: 'nobody here' }, BASE)).toMatch(/couldn’t find/);
   const steps = buildSteps(db, [{ type: 'unknown' }], BASE);

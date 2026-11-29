@@ -6,6 +6,7 @@ import { EXPENSE_CATEGORIES, PROJECT_STAGES, type Booking, type Expense, type Ex
 import { Badge, Card, ConfirmDialog, EmptyState, MemberAvatar, Modal, Progress, SelectField, TextField, stageTone, useToast } from '../components/ui';
 import { HBar } from '../components/charts';
 import { fmtDate, fmtMoney, lineItemsTotal, today } from '../lib/format';
+import { costPerHour } from './biz/util';
 import ProjectModal from './ops/ProjectModal';
 import TaskModal from './ops/TaskModal';
 import BookingModal from './ops/BookingModal';
@@ -247,7 +248,7 @@ export default function ProjectDetail() {
                             <td className="num" style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.date)}</td>
                             <td><div className="row"><MemberAvatar id={e.memberId} /><span className="ellipsis">{m?.name ?? 'Unknown'}</span></div>{e.note && <div className="tiny muted">{e.note}</div>}</td>
                             <td className="right num">{e.hours}</td>
-                            <td className="right num">{fmtMoney(e.hours * (m?.hourlyRate ?? 0), cur)}</td>
+                            <td className="right num">{fmtMoney(e.hours * costPerHour(m), cur)}</td>
                             <td className="right"><button className="btn ghost icon" aria-label="Delete time entry" onClick={() => setConfirm({ title: 'Delete time entry?', message: `${m?.name ?? 'Unknown'} · ${e.hours}h on ${fmtDate(e.date)}`, run: () => { remove('timeEntries', e.id); toast('Time entry deleted'); } })}><Trash2 size={14} /></button></td>
                           </tr>
                         );
@@ -419,7 +420,7 @@ function TimeModal({ projectId, onClose }: { projectId: string; onClose: () => v
         <div>
           <SelectField label="Team member *" name="memberId" value={f.memberId} onChange={(e) => setF({ ...f, memberId: e.target.value })}>
             {!db.team.length && <option value="">No team members</option>}
-            {db.team.map((m) => <option key={m.id} value={m.id}>{m.name} · {fmtMoney(m.hourlyRate, db.settings.currency)}/h</option>)}
+            {db.team.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.dayRate ? `${fmtMoney(m.dayRate, db.settings.currency)}/day` : `${fmtMoney(m.hourlyRate, db.settings.currency)}/h`}</option>)}
           </SelectField>
           {errors.memberId && <div className="o-field-error">{errors.memberId}</div>}
         </div>

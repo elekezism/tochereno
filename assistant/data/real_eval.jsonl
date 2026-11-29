@@ -28,3 +28,20 @@
 {"message": "hello", "output": {"actions": [{"type": "unknown"}]}}
 {"message": "whats the weather", "output": {"actions": [{"type": "unknown"}]}}
 {"message": "spent $250 on materials at lowes for belinda's gate and minh worked full day", "output": {"actions": [{"type": "add_expense", "project": "Belinda's gate", "amount": 250.0, "category": "Materials", "vendor": "Lowe's", "date": "today"}, {"type": "log_time", "worker": "Minh", "date": "today", "hours": 8.0}]}}
+{"message": "a Minh và a Hai làm cả ngày ở Vy Auburn", "output": {"actions": [{"type": "log_time", "worker": "Minh", "project": "Vy Auburn", "date": "today", "hours": 8.0}, {"type": "log_time", "worker": "Hai", "project": "Vy Auburn", "date": "today", "hours": 8.0}]}}
+{"message": "tra tien luong a minh 7 ngay 1400", "output": {"actions": [{"type": "pay_worker", "worker": "Minh", "amount": 1400.0, "days": 7, "date": "today"}]}}
+{"message": "Ứng a Minh 2k", "output": {"actions": [{"type": "pay_worker", "worker": "Minh", "amount": 2000.0, "kind": "advance", "date": "today"}]}}
+{"message": "luong a hai 1000", "output": {"actions": [{"type": "pay_worker", "worker": "Hai", "amount": 1000.0, "date": "today"}]}}
+{"message": "mua gỗ 941 home depot cho Vy Auburn", "output": {"actions": [{"type": "add_expense", "project": "Vy Auburn", "amount": 941.0, "category": "Materials", "vendor": "Home Depot", "date": "today"}]}}
+{"message": "Vy trả nốt 4500", "output": {"actions": [{"type": "payment_received", "client": "Vy", "amount": 4500.0, "date": "today"}]}}
+{"message": "Đổ rác 354.73", "output": {"actions": [{"type": "add_expense", "amount": 354.73, "category": "Other", "date": "today"}]}}
+{"message": "thuê dumpster 385.70", "output": {"actions": [{"type": "add_expense", "amount": 385.7, "category": "Equipment", "date": "today"}]}}
+{"message": "a Hai làm nửa ngày hôm qua", "output": {"actions": [{"type": "log_time", "worker": "Hai", "date": "yesterday", "hours": 4.0}]}}
+{"message": "paid Hai for half a day 100", "output": {"actions": [{"type": "pay_worker", "worker": "Hai", "amount": 100.0, "days": 0.5, "date": "today"}]}}
+{"message": "how much do I owe Minh", "output": {"actions": [{"type": "query", "topic": "owed", "worker": "Minh"}]}}
+{"message": "còn nợ a Hai bao nhiêu", "output": {"actions": [{"type": "query", "topic": "owed", "worker": "Hai"}]}}
+{"message": "mua bidet 264.48 home depot", "output": {"actions": [{"type": "add_expense", "amount": 264.48, "category": "Materials", "vendor": "Home Depot", "date": "today"}]}}
+{"message": "Minh worked half day at Belinda's shed", "output": {"actions": [{"type": "log_time", "worker": "Minh", "project": "Belinda's shed", "date": "today", "hours": 4.0}]}}
+{"message": "homedepot materials 1684.34 vy auburn", "output": {"actions": [{"type": "add_expense", "project": "Vy Auburn", "amount": 1684.34, "category": "Materials", "vendor": "Home Depot", "date": "today"}]}}
+{"message": "Belinda paid 3500 for shed", "output": {"actions": [{"type": "payment_received", "client": "Belinda", "amount": 3500.0, "date": "today"}]}}
+{"message": "advance Hai 500 today", "output": {"actions": [{"type": "pay_worker", "worker": "Hai", "amount": 500.0, "kind": "advance", "date": "today"}]}}

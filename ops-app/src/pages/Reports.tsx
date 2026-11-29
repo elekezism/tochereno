@@ -7,7 +7,7 @@ import { AreaChart, HBar } from '../components/charts';
 import { addDays, fmtDate, fmtMoney, fmtNumber, lineItemsSubtotal, startOfWeek, today } from '../lib/format';
 import { Kpi, deltaPct } from './biz/shared';
 import { Bars } from './biz/Bars';
-import { downloadFile, invoiceTotal, isOpenInvoice, toCsv } from './biz/util';
+import { downloadFile, invoiceTotal, isOpenInvoice, rateMap, toCsv } from './biz/util';
 
 type Tab = 'hours' | 'revenue' | 'costs' | 'profit';
 type Range = '4w' | '12w';
@@ -40,7 +40,7 @@ export default function Reports() {
       if (!x) map.set(d, (x = { ...EMPTY }));
       return x;
     };
-    const rate = new Map(db.team.map((m) => [m.id, m.hourlyRate]));
+    const rate = rateMap(db);
     for (const e of db.timeEntries) {
       const x = get(e.date);
       x.hours += e.hours;
@@ -156,7 +156,7 @@ export default function Reports() {
 
   // ---- By project ----
   const projRows = useMemo(() => {
-    const rate = new Map(db.team.map((m) => [m.id, m.hourlyRate]));
+    const rate = rateMap(db);
     return db.projects
       .map((p) => {
         const te = db.timeEntries.filter((e) => e.projectId === p.id && inCur(e.date));

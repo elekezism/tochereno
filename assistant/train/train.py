@@ -75,6 +75,9 @@ def main():
     ap.add_argument("--max-len", type=int, default=256)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, default=0, help="use only N training rows (quick test)")
+    ap.add_argument("--fresh", action="store_true", help="ignore out/checkpoint.pt and start over")
+    ap.add_argument("--ckpt-every", type=int, default=250)
+    ap.add_argument("--stop-at", type=int, default=0, help="(testing) exit after this step, as if the power went off")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -119,11 +122,37 @@ def main():
         model.eval()
         losses = [run(*b).item() for b in batches(valid, args.batch, pad_id, shuffle=False)]
         model.train()
+        if device == "cuda":
+            # Give cached blocks back: on Windows a full GPU spills into shared system memory and
+            # training slows ~10x (seen after the first validation pass at batch 16 on 16 GB).
+            torch.cuda.empty_cache()
         return sum(losses) / max(1, len(losses))
+
+    # Checkpoint every --ckpt-every steps so a crash or power cut resumes instead of starting over.
+    ckpt = Path(args.out) / "checkpoint.pt"
+    step, t0, running = 0, time.time(), 0.0
+    if ckpt.exists() and not args.fresh:
+        state = torch.load(ckpt, map_location="cpu", weights_only=False)
+        if state.get("total") == total:
+            model.load_state_dict(state["lora"], strict=False)
+            opt.load_state_dict(state["opt"])
+            sched.load_state_dict(state["sched"])
+            step, running = state["step"], state["running"]
+            random.seed(args.seed + step)
+            print(f"resuming from step {step}/{total} ({ckpt})")
+        else:
+            print("checkpoint is for a different run length; starting over")
+
+    def save_checkpoint():
+        ckpt.parent.mkdir(parents=True, exist_ok=True)
+        lora = {k: v.detach().cpu() for k, v in model.state_dict().items() if "lora_" in k}
+        tmp = ckpt.with_suffix(".tmp")
+        torch.save({"lora": lora, "opt": opt.state_dict(), "sched": sched.state_dict(), "step": step,
+                    "running": running, "total": total}, tmp)
+        tmp.replace(ckpt)  # never leave a half-written checkpoint
 
     print(f"training {total} steps ({args.epochs} epochs, batch {args.batch}) on {device}")
     model.train()
-    step, t0, running = 0, time.time(), 0.0
     while step < total:
         for b in batches(train, args.batch, pad_id, shuffle=True):
             loss = run(*b)
@@ -140,6 +169,12 @@ def main():
                 print(f"step {step}/{total}  loss {running:.4f}  {time.time() - t0:.0f}s", flush=True)
             if step % max(1, steps_per_epoch // 2) == 0:
                 print(f"  validation loss {evaluate():.4f}", flush=True)
+            if step % args.ckpt_every == 0 and step < total:
+                save_checkpoint()
+                if device == "cuda":
+                    torch.cuda.empty_cache()  # keeps the GPU from slowly filling and spilling
+            if args.stop_at and step == args.stop_at:
+                raise SystemExit(f"stopped at step {step} (--stop-at)")
             if step >= total:
                 break
 
@@ -150,6 +185,7 @@ def main():
     merged.config.use_cache = True
     merged.save_pretrained(out / "merged", safe_serialization=True)
     tok.save_pretrained(out / "merged")
+    ckpt.unlink(missing_ok=True)  # finished: the next run starts fresh
     print(f"done in {time.time() - t0:.0f}s. Merged model: {out / 'merged'}")
 
 

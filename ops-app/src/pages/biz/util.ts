@@ -1,4 +1,4 @@
-import type { DB, Invoice, InvoiceStatus, LineItem } from '../../data/types';
+import type { DB, Invoice, InvoiceStatus, LineItem, TeamMember } from '../../data/types';
 import { lineItemsSubtotal, today } from '../../lib/format';
 
 // Business helpers shared by the money pages (estimates, invoices, costs, reports).
@@ -27,10 +27,30 @@ export function isOpenInvoice(inv: Invoice): boolean {
   return inv.status === 'Sent' || inv.status === 'Overdue';
 }
 
-/** Labour cost of a set of time entries using each member's hourly rate. */
+/** Cost per hour of a crew member: day rate / 8 for crew paid by the day, else the hourly rate. */
+export function costPerHour(m: Pick<TeamMember, 'hourlyRate' | 'dayRate'> | undefined): number {
+  if (!m) return 0;
+  return m.dayRate && m.dayRate > 0 ? m.dayRate / 8 : m.hourlyRate;
+}
+
+/** member id -> cost per hour, for pages that cost many time entries. */
+export function rateMap(db: DB): Map<string, number> {
+  return new Map(db.team.map((m) => [m.id, costPerHour(m)]));
+}
+
+/** Labour cost of a set of time entries using each member's cost per hour. */
 export function labourCost(db: DB, entries: DB['timeEntries']): number {
-  const rate = new Map(db.team.map((m) => [m.id, m.hourlyRate]));
+  const rate = rateMap(db);
   return entries.reduce((s, e) => s + e.hours * (rate.get(e.memberId) ?? 0), 0);
+}
+
+/** What a crew member has earned (time logged x rate), been paid, and is still owed. */
+export function workerBalance(db: DB, memberId: string): { earned: number; paid: number; owed: number; days: number } {
+  const entries = db.timeEntries.filter((e) => e.memberId === memberId);
+  const earned = labourCost(db, entries);
+  const paid = db.workerPayments.filter((p) => p.memberId === memberId).reduce((s, p) => s + p.amount, 0);
+  const days = entries.reduce((s, e) => s + e.hours, 0) / 8;
+  return { earned, paid, owed: Math.round((earned - paid) * 100) / 100, days };
 }
 
 export function downloadFile(filename: string, content: string, mime = 'text/plain') {

@@ -24,7 +24,9 @@ export interface TeamMember {
   initials: string;
   phone: string;
   email: string;
-  hourlyRate: number; // cost to the business per hour
+  hourlyRate: number; // cost to the business per hour (used when there is no day rate)
+  /** Set for crew paid by the day (e.g. $200/day). A full day is 8 h, so cost per hour = dayRate / 8. */
+  dayRate?: number;
   weeklyCapacityHours: number;
   active: boolean;
 }
@@ -144,6 +146,18 @@ export interface TimeEntry {
   note?: string;
 }
 
+/** Money paid to a crew member: wages for days worked, or an advance against future wages. */
+export type WorkerPaymentKind = 'Wage' | 'Advance';
+export interface WorkerPayment {
+  id: ID;
+  memberId: ID;
+  date: string;
+  amount: number;
+  kind: WorkerPaymentKind;
+  days?: number; // days covered by a wage payment, when the message says so
+  note?: string;
+}
+
 export interface ProjectDocument {
   id: ID;
   projectId: ID;
@@ -175,6 +189,7 @@ export interface DB {
   invoices: Invoice[];
   expenses: Expense[];
   timeEntries: TimeEntry[];
+  workerPayments: WorkerPayment[];
   documents: ProjectDocument[];
 }
 

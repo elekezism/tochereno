@@ -11,12 +11,17 @@ export function uid(prefix = 'id'): ID {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-3)}`;
 }
 
+/** Fills collections added after a backup or saved DB was written (e.g. workerPayments). */
+export function withDefaults(db: DB): DB {
+  return { ...db, workerPayments: Array.isArray(db.workerPayments) ? db.workerPayments : [] };
+}
+
 function safeLoad(): DB | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as DB;
-    if (parsed && parsed.version === 1 && Array.isArray(parsed.projects)) return parsed;
+    if (parsed && parsed.version === 1 && Array.isArray(parsed.projects)) return withDefaults(parsed);
   } catch {
     /* fall through to seed */
   }
@@ -72,6 +77,7 @@ function cascade(db: DB, collection: Collection, id: ID): DB {
   if (collection === 'team') {
     next.bookings = db.bookings.filter((b) => b.memberId !== id);
     next.timeEntries = db.timeEntries.filter((t) => t.memberId !== id);
+    next.workerPayments = db.workerPayments.filter((p) => p.memberId !== id);
     next.tasks = db.tasks.map((t) => (t.assigneeId === id ? { ...t, assigneeId: undefined } : t));
   }
   if (collection === 'bookings') {
@@ -81,7 +87,7 @@ function cascade(db: DB, collection: Collection, id: ID): DB {
 }
 
 export function StoreProvider({ children, initial }: { children: ReactNode; initial?: DB }) {
-  const [db, setDb] = useState<DB>(() => initial ?? safeLoad() ?? createSeed());
+  const [db, setDb] = useState<DB>(() => (initial ? withDefaults(initial) : null) ?? safeLoad() ?? createSeed());
   const first = useRef(true);
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -136,6 +142,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
           invoices: [],
           expenses: [],
           timeEntries: [],
+          workerPayments: [],
           documents: [],
         })),
       exportJson: () => JSON.stringify(db, null, 2),
@@ -144,7 +151,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.projects) || !parsed.settings) {
           throw new Error('This file is not a TOCHE Ops backup.');
         }
-        setDb(parsed);
+        setDb(withDefaults(parsed));
       },
     }),
     [db, saveFailed, create, update, remove],

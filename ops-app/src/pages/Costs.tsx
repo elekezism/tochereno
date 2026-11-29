@@ -6,7 +6,7 @@ import { Avatar, Card, ConfirmDialog, EmptyState, Modal, PageHeader, SelectField
 import { HBar } from '../components/charts';
 import { addDays, fmtDate, fmtMoney, fmtNumber, startOfWeek, today } from '../lib/format';
 import { Kpi, NumInput } from './biz/shared';
-import { labourCost } from './biz/util';
+import { costPerHour, labourCost } from './biz/util';
 
 type Tab = 'expenses' | 'time';
 
@@ -226,7 +226,7 @@ export default function Costs() {
                           <td className="nowrap"><div className="row"><Avatar initials={m?.initials ?? '?'} /><span>{m?.name ?? 'Unknown'}</span></div></td>
                           <td className="small" style={{ minWidth: 140 }}>{projectOf(e.projectId)?.name ?? '—'}{e.note && <span className="sub">{e.note}</span>}</td>
                           <td className="right num strong">{fmtNumber(e.hours, 1)}</td>
-                          <td className="right num">{money(e.hours * (m?.hourlyRate ?? 0))}</td>
+                          <td className="right num">{money(e.hours * costPerHour(m))}</td>
                           <td>
                             <div className="row-actions">
                               <button className="btn ghost icon" aria-label="Edit time entry" onClick={() => setEditingTime(e)}><Pencil size={14} /></button>
