@@ -9,7 +9,7 @@ import { googleApi, hasToken, loadGis, signIn, signOut, type SheetRef } from './
 
 const CLIENT_KEY = 'toche-ops.google-client-id';
 /** The Google OAuth client for tochereno.com (public, not a secret). Settings can override it. */
-const BUILT_IN_CLIENT_ID = '';
+const BUILT_IN_CLIENT_ID = '146006199198-sop561prc6eon49uivmgjpeqd3lvon2e.apps.googleusercontent.com';
 export const BACKUP_KEY = 'toche-ops.backup.before-sync';
 
 function deviceName(): string {
