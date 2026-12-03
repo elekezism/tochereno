@@ -49,6 +49,7 @@ export interface Store {
   clearAll(): void;
   exportJson(): string;
   importJson(json: string): void; // throws on invalid data
+  replaceAll(db: DB): void; // used by Google Sheets sync to bring in another device's changes
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -153,6 +154,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         }
         setDb(withDefaults(parsed));
       },
+      replaceAll: (next) => setDb(withDefaults(next)),
     }),
     [db, saveFailed, create, update, remove],
   );

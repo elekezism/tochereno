@@ -1,6 +1,7 @@
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { StoreProvider } from './data/store';
 import { ToastProvider } from './components/ui';
+import { SyncProvider } from './sync/SyncProvider';
 import Layout from './components/Layout';
 import Studio from './pages/Studio';
 import Planner from './pages/Planner';
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <StoreProvider>
       <ToastProvider>
+        <SyncProvider>
         <HashRouter>
           <Routes>
             <Route element={<Layout />}>
@@ -48,6 +50,7 @@ export default function App() {
             </Route>
           </Routes>
         </HashRouter>
+        </SyncProvider>
       </ToastProvider>
     </StoreProvider>
   );

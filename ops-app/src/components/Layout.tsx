@@ -4,6 +4,7 @@ import { LayoutGrid, CalendarRange, HardHat, ListChecks, FileText, Receipt, User
 import { useStore } from '../data/store';
 import { today } from '../lib/format';
 import AssistantPanel from '../assistant/AssistantPanel';
+import { useSync } from '../sync/SyncProvider';
 
 const THEME_KEY = 'toche-ops.theme';
 
@@ -47,6 +48,7 @@ export function useTheme(): ['light' | 'dark', (next: 'light' | 'dark', origin?:
 
 export default function Layout() {
   const { db, saveFailed } = useStore();
+  const sync = useSync();
   const [theme, setTheme] = useTheme();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -114,6 +116,12 @@ export default function Layout() {
           </button>
         </div>
       </header>
+      {sync.sheet && (sync.status === 'signin' || sync.status === 'error') && (
+        <div className="card row wrap" role="alert" style={{ marginBottom: 14, background: 'var(--warn-bg, var(--bad-bg))', boxShadow: 'none', justifyContent: 'space-between', gap: 10 }}>
+          <span><b>Google Sheets sync is paused.</b> {sync.status === 'signin' ? 'Sign in to Google to send and receive changes – your edits are kept here meanwhile.' : sync.detail}</span>
+          <button className="btn primary" onClick={() => void sync.reconnect()}>Sign in to Google</button>
+        </div>
+      )}
       {saveFailed && (
         <div className="card" role="alert" style={{ marginBottom: 14, background: 'var(--bad-bg)', color: 'var(--bad)', boxShadow: 'none' }}>
           <b>Changes aren’t being saved.</b> This browser’s storage is full or blocked. Remove large uploaded documents, or export a backup from Settings before closing the page.

@@ -5,11 +5,14 @@ import { Card, ConfirmDialog, PageHeader, SelectField, TextField, useToast } fro
 import { fmtMoney, today } from '../lib/format';
 import { NumInput } from './biz/shared';
 import AssistantSettings from '../assistant/AssistantSettings';
+import SyncSettings from '../sync/SyncSettings';
+import { useSync } from '../sync/SyncProvider';
 import { CURRENCIES, downloadFile } from './biz/util';
 
 export default function Settings() {
   const { db, updateSettings, exportJson, importJson, resetToSample, clearAll } = useStore();
   const toast = useToast();
+  const { sheet } = useSync();
   const s = db.settings;
   const [f, setF] = useState({ ...s });
   const [tried, setTried] = useState(false);
@@ -94,11 +97,14 @@ export default function Settings() {
         </Card>
 
         <div className="stack" style={{ gap: 14 }}>
+          <SyncSettings />
           <AssistantSettings />
           <Card title="Your data" subtitle={counts.map(([k, n]) => `${n} ${k}`).join(' · ')}>
             <div className="note" style={{ marginBottom: 14 }}>
               <Info size={14} />
-              <span>Everything is stored in this browser only (local storage). Clearing site data or switching device loses it — export a backup regularly.</span>
+              <span>{sheet
+                ? 'Kept in this browser and synced to your Google Sheet. A backup file is still a good idea now and then.'
+                : 'Stored in this browser only. Connect Google Sheets above to use it on other devices, or export a backup regularly.'}</span>
             </div>
             <div className="row wrap">
               <button className="btn primary" onClick={() => { downloadFile(`toche-ops-backup-${today()}.json`, exportJson(), 'application/json'); toast('Backup downloaded'); }}>
