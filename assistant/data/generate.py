@@ -120,7 +120,22 @@ def person() -> str:
     return f"{first} {pick(LAST_NAMES)}" if maybe(0.15) else first
 
 
+VN_GIVEN = ["Nhi", "Lan", "Hoa", "Hùng", "Hung", "Tuấn", "Tuan", "Mai", "Thu", "Linh", "Phương", "Phuong", "Dũng",
+            "Dung", "Hạnh", "Hanh", "Bình", "Binh", "Trang", "Nam", "Khoa", "Thảo", "Thao", "Vân", "Van", "Long", "Quân"]
+CLIENT_TITLES = ["Cô", "Co", "cô", "Chị", "Chi", "chị", "Anh", "anh", "Chú", "Chu", "Bác", "Bac", "Mr", "Mrs", "Ms",
+                 "Mr.", "Mrs.", "Miss", "Dr."]
+
+
+def titled_client() -> str:
+    """Customers are often written with a title: 'Co Nhi', 'chị Lan', 'Mr Hung'. Keep it as written."""
+    t = pick(CLIENT_TITLES)
+    name = pick(VN_GIVEN) if t not in ("Mr", "Mrs", "Ms", "Mr.", "Mrs.", "Miss", "Dr.") or maybe(0.5) else pick(LAST_NAMES)
+    return f"{t} {name}"
+
+
 def client_name() -> str:
+    if maybe(0.18):
+        return titled_client()
     if maybe(0.15):
         return pick(BUSINESS_CLIENTS)
     first = made_up_name() if maybe(0.3) else pick(FIRST_NAMES)
@@ -346,6 +361,8 @@ def g_booking():
 
 
 def g_create_project():
+    if maybe(0.4):
+        return g_create_project_named()
     project, client = project_ref()
     client = client_of(project, client)
     explicit_client = None
@@ -363,6 +380,38 @@ def g_create_project():
     else:
         msg = pick([f"new project {p}{for_c}", f"add new job {p}{for_c}", f"create project {p}{for_c}"])
     return msg, [clean({"type": "create_project", "name": project, "client": explicit_client or client, "value": value})]
+
+
+def g_create_project_named():
+    """'create new "Concrete Foundation" for customer "Co Nhi", the cost is 5400' – a job title plus a
+    separately named customer, often in quotes. Both names are copied exactly as written."""
+    title = pick(THINGS)
+    title = title.title() if maybe(0.6) else title
+    if maybe(0.25):
+        title = f"{title} {pick(['repair', 'remodel', 'install', 'replacement', 'reno', 'job'])}"
+    c = client_name()
+    q = maybe(0.45)
+    pt, ct = (f'"{title}"', f'"{c}"') if q else (title, c)
+    if q and maybe(0.3):
+        ct = c  # quotes on one name only
+    value = rand_amount(800, 150000) if maybe(0.85) else None
+    v = fmt_amount(value) if value else ""
+    who = pick(["customer ", "client ", "", "", "khách "])
+    cost = pick([f", the cost is {v}", f", cost {v}", f" {v}", f", price {v}", f", contract {v}", f" giá {v}", f", total {v}"]) if value else ""
+    msg = pick([
+        f"create new {pt} for {who}{ct}{cost}",
+        f"create new project {pt} for {who}{ct}{cost}",
+        f"new project {pt} for {who}{ct}{cost}",
+        f"new job for {who}{ct}: {pt}{cost}",
+        f"new project for {who}{ct}, {pt}{cost}",
+        f"new job for {who}{ct} - {pt}{cost}",
+        f"{who}{ct} wants {pt}{cost}",
+        f"add {pt} for {who}{ct}{cost}",
+        f"tạo công trình {pt} cho {who}{ct}{cost}",
+        f"công trình mới {pt} cho {ct}{cost}",
+    ])
+    msg = re.sub(r"\s+", " ", msg).strip()
+    return msg, [clean({"type": "create_project", "name": title, "client": c, "value": value})]
 
 
 def g_create_client():
@@ -716,7 +765,8 @@ COPIED_FIELDS = ("project", "worker", "client", "name", "assignee", "title", "no
 
 
 def squash(s: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", s.lower())
+    s = unicodedata.normalize("NFD", s.lower().replace("đ", "d"))
+    return re.sub(r"[^a-z0-9]", "", "".join(ch for ch in s if unicodedata.category(ch) != "Mn"))
 
 
 def grounded(msg: str, actions: list) -> bool:
@@ -733,8 +783,14 @@ def example():
     gens, weights = zip(*GENERATORS)
     while True:
         msg, actions = R.choices(gens, weights)[0]()
-        if grounded(msg, actions):  # checked before noise so typos can still be learned
-            return {"message": noisy(msg), "output": {"actions": actions}}
+        if grounded(msg, actions):
+            # Typos only outside names: a typo inside a name with the correct spelling as the answer
+            # teaches the model to "fix" names it doesn't know (it turned "Co Nhi" into "Cinh").
+            for _ in range(6):
+                n = noisy(msg)
+                if grounded(n, actions):
+                    return {"message": n, "output": {"actions": actions}}
+            return {"message": msg, "output": {"actions": actions}}
 
 
 def main():

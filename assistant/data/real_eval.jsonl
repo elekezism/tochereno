@@ -53,3 +53,6 @@
 {"message": "profit on Belinda shed", "output": {"actions": [{"type": "query", "topic": "profit", "project": "Belinda shed"}]}}
 {"message": "how much did we spend this month", "output": {"actions": [{"type": "query", "topic": "spent", "period": "this_month"}]}}
 {"message": "Ashley phone number", "output": {"actions": [{"type": "query", "topic": "contact", "client": "Ashley"}]}}
+{"message": "create new \"Concrete Foundation\" for customer \"Co Nhi\", the cost is 5400", "output": {"actions": [{"type": "create_project", "name": "Concrete Foundation", "client": "Co Nhi", "value": 5400}]}}
+{"message": "new project for customer Mr Hung, kitchen remodel 9000", "output": {"actions": [{"type": "create_project", "name": "kitchen remodel", "client": "Mr Hung", "value": 9000}]}}
+{"message": "tạo công trình sơn nhà cho chị Lan giá 3200", "output": {"actions": [{"type": "create_project", "name": "sơn nhà", "client": "chị Lan", "value": 3200}]}}

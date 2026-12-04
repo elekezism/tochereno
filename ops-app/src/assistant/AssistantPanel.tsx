@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, MessageSquare, Send, Sparkles, X } from 'lucide-react';
 import { useStore } from '../data/store';
 import { askAssistant, assistantUrlOf } from './client';
-import { buildSteps, HELP, type Step } from './plan';
+import { buildSteps, groundActions, HELP, type Step } from './plan';
 import '../styles/assistant.css';
 
 type StepState = Step & { values: Record<string, string>; status: 'pending' | 'done' | 'skipped'; result?: { text: string; link?: string }; failure?: string };
@@ -58,7 +58,7 @@ export default function AssistantPanel() {
     const slowTimer = setTimeout(() => setSlow(true), 6000);
     try {
       const actions = await askAssistant(url, message);
-      const steps = buildSteps(db, actions).map((s) => ({ ...s, status: 'pending' as const, values: Object.fromEntries(s.choices.map((c) => [c.key, c.value])) }));
+      const steps = buildSteps(db, groundActions(message, actions)).map((s) => ({ ...s, status: 'pending' as const, values: Object.fromEntries(s.choices.map((c) => [c.key, c.value])) }));
       setMsgs((m) => [...m, { id: nextId++, from: 'bot', steps }]);
     } catch (e) {
       setMsgs((m) => [...m, { id: nextId++, from: 'bot', error: true, text: (e as Error).message }]);

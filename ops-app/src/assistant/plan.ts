@@ -116,6 +116,75 @@ export function findClient(db: DB, name?: string): Client | undefined {
   return best(name, db.clients, (c) => [c.name, c.company ?? '', c.name.split(' ')[0]!], 0.8);
 }
 
+// ---------------------------------------------------------------- names must come from the message
+
+const NAME_FIELDS = ['client', 'project', 'worker', 'assignee', 'name'] as const;
+const STOP_AFTER = /^(the|cost|costs|price|giá|gia|contract|estimate|budget|total|value|for|is|was|on|at|\$|\d)/i;
+
+/** Quoted bits of the message: "Concrete Foundation", “Co Nhi”. */
+function quoted(message: string): string[] {
+  return [...message.matchAll(/["“”']([^"“”']{2,60})["“”']/g)].map((m) => m[1]!.trim());
+}
+
+/** Words after "customer"/"client"/"khách"/"cho": the customer's name as written. */
+function afterCustomerWord(message: string): string | undefined {
+  const m = /\b(?:customer|client|khách|khach|cho)\s+(?:hàng\s+|hang\s+)?["“]?([^,.;:!?"“”\d$]+)/i.exec(message);
+  if (!m) return undefined;
+  const words: string[] = [];
+  for (const w of m[1]!.trim().split(/\s+/)) {
+    if (STOP_AFTER.test(w) || words.length === 3) break;
+    words.push(w);
+  }
+  return words.length ? words.join(' ') : undefined;
+}
+
+/** The model sometimes "corrects" a name it doesn't know ("Co Nhi" → "Cinh"). A name that isn't
+ *  in the message is replaced by the closest thing that is: a quoted name, the words after
+ *  "customer …", or the best-matching run of words. */
+export function groundActions(message: string, actions: Action[]): Action[] {
+  const msg = norm(message.replace(/đ/gi, 'd'));
+  const inMsg = (v: string) => {
+    const n = norm(v.replace(/đ/gi, 'd'));
+    return !!n && (` ${msg} `.includes(` ${n} `) || ` ${msg} `.includes(` ${n.replace(/s /g, ' ')} `) || msg.replace(/ /g, '').includes(n.replace(/ /g, '')));
+  };
+  const words = message.replace(/["“”]/g, ' ').split(/[\s,.;:!?]+/).filter(Boolean);
+  const squash = (s: string) => norm(s.replace(/đ/gi, 'd')).replace(/ /g, '');
+  /** "Chilan" from the model but "chị Lan" in the message: use the words as written. */
+  const asWritten = (v: string) => {
+    for (let i = 0; i < words.length; i++) for (let n = 2; n <= 4 && i + n <= words.length; n++) {
+      const span = words.slice(i, i + n).join(' ');
+      if (squash(span) === squash(v)) return span;
+    }
+    return undefined;
+  };
+  return actions.map((a) => {
+    const used = new Set(NAME_FIELDS.map((f) => a[f]).filter((v): v is string => typeof v === 'string' && inMsg(v)).map((v) => norm(v)));
+    const out: Action = { ...a };
+    for (const f of NAME_FIELDS) {
+      const v = a[f];
+      if (typeof v !== 'string' || !v.trim()) continue;
+      if (inMsg(v)) {
+        const n = norm(v.replace(/đ/gi, 'd'));
+        if (!` ${msg} `.includes(` ${n} `) && !v.includes(' ')) { const w = asWritten(v); if (w) out[f] = w; }
+        continue;
+      }
+      const free = (c: string) => !used.has(norm(c));
+      const q = quoted(message).filter(free);
+      const spans: string[] = [];
+      for (let i = 0; i < words.length; i++) for (let n = 1; n <= 3 && i + n <= words.length; n++) spans.push(words.slice(i, i + n).join(' '));
+      let pick: string | undefined;
+      if (f === 'client' && afterCustomerWord(message) && free(afterCustomerWord(message)!)) pick = afterCustomerWord(message);
+      if (!pick && q.length === 1) pick = q[0];
+      if (!pick) {
+        const ranked = [...q, ...spans.filter(free)].map((c) => ({ c, s: similarity(v, c) })).sort((x, y) => y.s - x.s);
+        if (ranked[0] && ranked[0].s >= 0.45) pick = ranked[0].c;
+      }
+      if (pick) { out[f] = pick; used.add(norm(pick)); }
+    }
+    return out;
+  });
+}
+
 // ---------------------------------------------------------------- values
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
