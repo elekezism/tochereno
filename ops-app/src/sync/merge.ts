@@ -10,11 +10,10 @@
 
 import type { DB } from '../data/types';
 import { withDefaults } from '../data/store';
-import { COLLECTIONS } from './sheetFormat';
+import { COLLECTIONS, fingerprint } from './sheetFormat';
 
 type Row = { id: string } & Record<string, unknown>;
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a, (k, v) => (k === 'dataUrl' ? undefined : v)) === JSON.stringify(b, (k, v) => (k === 'dataUrl' ? undefined : v));
+const same = (a: unknown, b: unknown) => fingerprint(a) === fingerprint(b);
 
 export interface MergeResult { db: DB; conflicts: number }
 

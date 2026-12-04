@@ -32,8 +32,8 @@ export interface Step {
 
 // ---------------------------------------------------------------- matching
 
-export function norm(s: string): string {
-  return s
+export function norm(s: string | undefined | null): string {
+  return String(s ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '') // café -> cafe
     .toLowerCase()
@@ -103,7 +103,12 @@ export function findProject(db: DB, name?: string): Project | undefined {
   if (!name) return undefined;
   const clientName = (id: ID) => db.clients.find((c) => c.id === id)?.name ?? '';
   // Also match "<client first name>'s <thing>" against project names like "Mill Lane kitchen".
-  return best(name, db.projects, (p) => [p.name, `${clientName(p.clientId).split(' ')[0]}s ${p.name}`, p.address], 0.72, true);
+  // …and "<client> <last word>" ("Co Nhi Foundation" for Co Nhi's "Concrete Foundation").
+  return best(name, db.projects, (p) => {
+    const c = clientName(p.clientId);
+    const last = p.name.trim().split(/\s+/).pop() ?? '';
+    return [p.name, `${c.split(' ')[0]}s ${p.name}`, `${c} ${p.name}`, `${c} ${last}`, p.address ?? ''];
+  }, 0.72, true);
 }
 
 export function findMember(db: DB, name?: string): TeamMember | undefined {
@@ -183,6 +188,51 @@ export function groundActions(message: string, actions: Action[]): Action[] {
     }
     return out;
   });
+}
+
+// ---------------------------------------------------------------- lists of expenses
+
+const LIST_LINE = [
+  /^\s*[-•*]?\s*\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:\$|usd|dollars?)?\s+(?:at\s+|for\s+|on\s+)?(.+?)\s*$/i, // "371.66 lowes"
+  /^\s*[-•*]?\s*(.+?)\s*[:\-–]?\s+\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*$/i, // "lowes 371.66" / "concrete: 2000"
+];
+
+function expenseKind(text: string): { vendor: string; category: ExpenseCategory } {
+  const t = norm(text);
+  const titled = text.replace(/\s+/g, ' ').trim().replace(/^\w/, (c) => c.toUpperCase());
+  if (/\blowe?s?\b|\blowes\b/.test(t)) return { vendor: 'Lowe’s', category: 'Materials' };
+  if (/home ?depot|\bhd\b/.test(t)) return { vendor: 'Home Depot', category: 'Materials' };
+  if (/\bikea\b/.test(t)) return { vendor: 'IKEA', category: 'Materials' };
+  if (/\brent|rental|thue\b/.test(t)) return { vendor: titled, category: 'Equipment' };
+  if (/\b(gas|fuel|xang)\b/.test(t)) return { vendor: titled, category: 'Fuel' };
+  if (/permit|giay phep/.test(t)) return { vendor: titled, category: 'Permits' };
+  if (/\b(sub|subcontract\w*|labou?r|tho)\b/.test(t)) return { vendor: titled, category: 'Subcontractor' };
+  return { vendor: titled, category: 'Materials' };
+}
+
+/** "Add those expenses to Co Nhi Foundation" followed by one "amount what" per line. The model
+ *  can drop lines from a list, so when a message is a list the app reads every line itself and
+ *  keeps only the project (and date) from the model. */
+export function expandExpenseList(message: string, actions: Action[]): Action[] {
+  const lines = message.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const items: { amount: number; text: string }[] = [];
+  for (const line of lines.slice(1)) {
+    for (const re of LIST_LINE) {
+      const m = re.exec(line);
+      if (!m) continue;
+      const [amountStr, k, text] = re === LIST_LINE[0] ? [m[1]!, m[2], m[3]!] : [m[2]!, m[3], m[1]!];
+      const amount = Number(amountStr.replace(/,/g, '')) * (k ? 1000 : 1);
+      if (amount > 0 && /[a-z]/i.test(text)) { items.push({ amount, text }); break; }
+    }
+  }
+  const expenses = actions.filter((a) => a.type === 'add_expense');
+  if (items.length < 2 || (!expenses.length && !actions.every((a) => a.type === 'unknown'))) return actions;
+  const header = lines[0]!;
+  const fromHeader = /\b(?:to|for|on|vào|vao|cho)\s+(.+?)\s*[:.]?$/i.exec(header)?.[1];
+  const project = str(expenses[0]?.project) ?? fromHeader;
+  const date = expenses[0]?.date ?? 'today';
+  const listed: Action[] = items.map(({ amount, text }) => ({ type: 'add_expense', project, amount, ...expenseKind(text), note: text, date }));
+  return [...listed, ...actions.filter((a) => a.type !== 'add_expense' && a.type !== 'unknown')];
 }
 
 // ---------------------------------------------------------------- values

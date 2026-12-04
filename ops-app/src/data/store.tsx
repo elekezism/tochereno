@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Collection, DB, ID, ItemOf, Settings } from './types';
 import { createSeed } from './seed';
+import { fillRequired } from './required';
 
 // Persistence: the whole DB is kept in localStorage under STORAGE_KEY.
 // Pages must only change data through the functions returned by useStore().
@@ -13,7 +14,7 @@ export function uid(prefix = 'id'): ID {
 
 /** Fills collections added after a backup or saved DB was written (e.g. workerPayments). */
 export function withDefaults(db: DB): DB {
-  return { ...db, workerPayments: Array.isArray(db.workerPayments) ? db.workerPayments : [] };
+  return fillRequired({ ...db, workerPayments: Array.isArray(db.workerPayments) ? db.workerPayments : [] });
 }
 
 function safeLoad(): DB | null {

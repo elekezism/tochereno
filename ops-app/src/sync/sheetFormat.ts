@@ -8,6 +8,7 @@
 
 import type { Collection, DB, Settings } from '../data/types';
 import { withDefaults } from '../data/store';
+import { withRequired } from '../data/required';
 
 export const COLLECTIONS: Collection[] = [
   'team', 'clients', 'projects', 'bookings', 'tasks', 'estimates', 'invoices',
@@ -115,7 +116,7 @@ export function recordsOf(grid: Grid | undefined): Record<string, unknown>[] {
 /** Reads the tabs back into a DB. `local` supplies what the sheet can't hold (big uploaded files). */
 export function tabsToDb(tabs: Tabs, local: DB): DB {
   const db = emptyDb({ ...local.settings }) as unknown as Record<string, unknown>;
-  for (const c of COLLECTIONS) db[c] = recordsOf(tabs[c]);
+  for (const c of COLLECTIONS) db[c] = recordsOf(tabs[c]).map((r) => withRequired(c, r));
   const settings: Record<string, unknown> = { ...local.settings };
   for (const row of (tabs[SETTINGS_TAB] ?? []).slice(1)) {
     const k = String(row[0] ?? '').trim();
@@ -141,8 +142,13 @@ export function stampOf(meta: Grid | undefined): string {
 }
 
 /** Stable text of a DB for "did anything change" checks (uploaded files left out). */
-export function fingerprint(db: DB): string {
-  return JSON.stringify(db, (k, v) => (k === 'dataUrl' ? undefined : v));
+export function fingerprint(db: unknown): string {
+  // Keys sorted, so the same data always gives the same text whatever order its fields are in.
+  return JSON.stringify(db, (k, v) => {
+    if (k === 'dataUrl') return undefined;
+    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.keys(v).sort().map((x) => [x, (v as Record<string, unknown>)[x]]));
+    return v;
+  });
 }
 
 /** The built-in sample business (Marco, Mill Lane …), not real data. */
