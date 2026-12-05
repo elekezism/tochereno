@@ -1,8 +1,9 @@
 # Add a web game to PlayIndex from its link.
 # Run it from the repository's Actions tab: "Add a game" → Run workflow → paste the link.
-# The bot plays the game, takes screenshots and a GIF, writes the listing with
-# Claude and commits it. Needs the ANTHROPIC_API_KEY repository secret.
-# If a CLOUDFLARE_API_TOKEN secret is also set, the site is deployed afterwards.
+# The bot plays the game, takes screenshots and a GIF, writes the listing with a
+# small language model (Ollama, running on the GitHub runner only for this job)
+# and commits it. No API key needed. Without a GPU the model step takes a few
+# minutes. If a CLOUDFLARE_API_TOKEN secret is set, the site is deployed afterwards.
 name: Add a game
 
 on:
@@ -16,6 +17,10 @@ on:
         description: "Mark as featured"
         type: boolean
         default: false
+      model:
+        description: "Ollama model"
+        type: string
+        default: "gemma3:4b"
       publish_anyway:
         description: "Publish even if the bot flags it for review (never for non-games or unsafe pages)"
         type: boolean
@@ -31,7 +36,7 @@ concurrency:
 jobs:
   add:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: playindex
@@ -47,9 +52,20 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
 
+      # Ollama program only; the bot starts and stops its server itself.
+      - name: Install Ollama
+        working-directory: .
+        run: curl -fsSL https://ollama.com/download/ollama-linux-amd64.tar.zst | sudo tar x --zstd -C /usr
+
+      - name: Reuse the downloaded model between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: ollama-${{ inputs.model }}
+
       - name: Play the game and write its listing
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PLAYINDEX_MODEL: ${{ inputs.model }}
           GAME_URL: ${{ inputs.url }}
           FEATURED: ${{ inputs.featured }}
           FORCE: ${{ inputs.publish_anyway }}

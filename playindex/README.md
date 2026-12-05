@@ -43,39 +43,61 @@ Their descriptions are our own wording. Don't hotlink PixelPicked's cover images
 Genre chips and filter menus are built from these fields automatically. Without an `image`, a card gets a coloured cover with the game's initials.
 
 ## The listing bot: add a game from its link
-`tools/add-game.mjs` opens a game in a headless browser, plays it for a few seconds, and publishes a listing:
+`tools/add-game.mjs` opens a game in a headless browser, plays it for a few seconds, and publishes a listing.
+The writing is done by a **small language model running on your own PC** with [Ollama](https://ollama.com):
+no API key, no cost per game, and nothing leaves your computer except visiting the game itself.
 
 1. **Plays it.** Loads the page, waits for loading to finish, clicks through consent popups and start screens
    ("Play", "Continue to game"…; never sign-in, buy, install or share buttons), then presses keys and clicks
    inside the game area while recording. If the screen hardly moves it waits and tries again (up to twice).
 2. **Captures media.** Up to 4 distinct screenshots (blank and duplicate frames dropped), a cover image and a
    short gameplay GIF (fits in 480×480, about 1 MB), saved as `public/media/<id>/`.
-3. **Writes the listing with Claude.** Sends the screenshots and page text to Claude, which checks it's a real,
-   working, safe game and writes the title, short and long description, how to play, genres (from our list),
-   modes, platforms and tags.
+3. **Writes the listing with the local model.** Starts Ollama, sends it 3 screenshots and the page text. The
+   model checks it's a real, working, safe game and writes the title, short and long description, how to play,
+   genres (from our list), modes, platforms and tags. Its answer is forced into a fixed JSON format, then tidied
+   (over-long text trimmed, duplicates removed).
 4. **Publishes.** Adds the entry to `public/games.json` (`addedBy: "bot"`). Its page at `/game/<id>` shows the
    About text, How to play, the GIF and the screenshots.
 
-If anything looks wrong (not a game, broken, unsafe, low confidence, the game never visibly started) nothing is published: the media and the
-draft listing go to `.bot-review/<id>/` and the bot exits with code 2.
+If anything looks wrong (not a game, broken, unsafe, low confidence, the game never visibly started) nothing is published:
+the media and the draft listing go to `.bot-review/<id>/` and the bot exits with code 2.
 
+### The model only runs while you add a game
+- If Ollama isn't running, the bot starts it (`ollama serve`), and stops it when the listing is written,
+  also on errors and Ctrl+C.
+- The model is loaded only for the one question and unloaded straight after (`keep_alive: 0`), so its memory is freed.
+- If Ollama was already running (you started it), the bot leaves the server alone but still unloads the model.
+- Ollama's installer on Windows and macOS starts it at login. To keep it off until you add a game, turn that off:
+  Windows: Task Manager → Startup apps → Ollama → Disable. macOS: System Settings → General → Login Items → remove Ollama.
+  Linux: `sudo systemctl disable --now ollama`.
+
+### Setup (once)
 ```sh
+# 1. Install Ollama from https://ollama.com/download
+# 2. Install the bot
 cd playindex
 npm install
-npx playwright install chromium       # once
-export ANTHROPIC_API_KEY=...          # or: ant auth login
+npx playwright install chromium
+```
+The first run downloads the model (gemma3:4b, about 3.3 GB). It needs about 6 GB of free memory.
+Without a graphics card one game takes about 1–5 minutes; with one, seconds.
+
+### Add a game
+```sh
 npm run add-game -- https://example.com/my-game            # add it
 npm run add-game -- https://example.com/my-game --dry-run  # look first, publish nothing
 ```
-Options: `--featured`, `--commit` (git commit the result), `--force` (publish even if flagged for review, except
-non-games and unsafe pages), `--id <slug>`, `--seconds <n>` (play time, default 10), and `--no-ai --title … --genres "A,B"
---description …` to skip Claude and write the listing yourself.
+Options: `--model <name>` (any Ollama vision model, e.g. `qwen2.5vl:3b` for slower PCs or `gemma3:12b` for better
+writing if you have the memory; or set `PLAYINDEX_MODEL`), `--featured`, `--commit` (git commit the result),
+`--force` (publish even if flagged for review, except non-games and unsafe pages), `--id <slug>`, `--seconds <n>` (play
+time, default 10), and `--no-ai --title … --genres "A,B" --description …` to skip the model and write the listing yourself.
 
-**From GitHub, no computer needed:** add an `ANTHROPIC_API_KEY` repository secret, then go to Actions → **Add a game** →
-Run workflow and paste the link. The workflow runs the bot, commits the new game and pushes; with a
-`CLOUDFLARE_API_TOKEN` secret it also deploys. If the bot holds a game back, download the `bot-review` artifact from the run.
+Small models make more mistakes than big ones. Read the new page before you deploy, and fix `public/games.json` by hand if needed.
 
-Each game costs one Claude Opus call (a few images plus about 1–2k output tokens).
+**From GitHub instead of your PC:** Actions → **Add a game** → Run workflow and paste the link. The workflow installs
+Ollama on GitHub's machine just for that run, runs the bot, commits the new game and pushes (the model download is
+cached between runs). With a `CLOUDFLARE_API_TOKEN` secret it also deploys. If the bot holds a game back, download
+the `bot-review` artifact from the run.
 
 ## How rankings work
 - **Play:** one per visitor, per game, per day, counted when they click through. Visitors are identified by a salted hash, never a stored IP.

@@ -10,7 +10,6 @@
     "add-game": "node tools/add-game.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
     "gifenc": "^1.0.3",
     "playwright": "1.63.0",
     "sharp": "^0.35.6",
