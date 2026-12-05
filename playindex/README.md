@@ -3,10 +3,22 @@
 A directory of browser games, ranked by plays and player ratings. Clicking a game opens the creator's own site in a new tab. PlayIndex never hosts or embeds games.
 
 ```
-public/        static site (index.html, styles.css, app.js, games.json)
-src/worker.js  Cloudflare Worker: /api/stats, /api/click, /api/rate, /api/report, /api/submit
+public/        static files (index.html, styles.css, app.js, page.js, games.json)
+src/worker.js  Cloudflare Worker: API routes + page routing
+src/pages.js   server-rendered HTML for game pages, genre charts, sitemap
 schema.sql     D1 database tables
 ```
+
+## Pages
+| URL | What |
+|---|---|
+| `/` | Rankings (Trending, Most played, Top rated, New, Hidden gems), filters, editor's picks |
+| `/game/<id>` | One page per game: description, Play button, live plays/rating, chart positions, "More like this" |
+| `/genre/<genre>` | "Top RPG web games"-style chart for each genre |
+| `/genres` | All genre charts |
+| `/sitemap.xml`, `/robots.txt` | Generated from `games.json` automatically. Submit the sitemap in Google Search Console after deploying |
+
+Game and genre pages are built by the Worker as real HTML, with titles, descriptions, canonical links and schema.org data, so search engines can index them. A game's own page is the place for internal links; its cover and Play buttons still open the game itself in a new tab.
 
 ## Adding or editing games
 Edit `public/games.json`. Each entry:
@@ -37,7 +49,7 @@ Genre chips and filter menus are built from these fields automatically. Without 
 - **Suggestions:** "Because you played X" matches genre, mode and tag overlap. The visitor's history stays in their browser.
 
 ## Preview without a backend
-Serve `public/` with any static server (e.g. `python3 -m http.server`). With no API, the site runs in preview mode: plays and ratings are kept in that browser only, and the submit and report forms are turned off.
+Serve `public/` with any static server (e.g. `python3 -m http.server`). With no API, the site runs in preview mode: plays and ratings are kept in that browser only, and the submit and report forms are turned off. Game and genre pages need the Worker (`npm run db:init:local` then `npm run dev`), so their links are hidden in preview mode.
 
 ## Deploy (Cloudflare Workers + D1, free tier is plenty)
 ```bash

@@ -1,5 +1,7 @@
-// PlayIndex API (Cloudflare Worker + D1). Static files in ../public are served
-// by the assets binding; only /api/* reaches this code.
+// PlayIndex Worker (Cloudflare Worker + D1). Static files in ../public are served
+// by the assets binding. This code handles /api/*, the server-rendered pages
+// (/game/:id, /genre/:slug, /genres) and sitemap.xml / robots.txt.
+import { gamePage, genrePage, genresPage, notFoundPage, sitemap, robots, genreList } from "./pages.js";
 
 const TREND_DECAY = 0.85;
 const MAX_BODY = 4096;
@@ -11,13 +13,48 @@ const json = (data, status = 200, extra = {}) =>
     headers: { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", ...extra },
   });
 
-let gameIds = null; // cached per isolate
-async function knownGames(env, req) {
-  if (!gameIds) {
+let gameList = null; // cached per isolate (games.json only changes on deploy)
+async function loadGames(env, req) {
+  if (!gameList) {
     const r = await env.ASSETS.fetch(new Request(new URL("/games.json", req.url)));
-    gameIds = new Set((await r.json()).map((g) => g.id));
+    gameList = (await r.json()).map((g) => ({ genres: [], modes: [], platforms: [], tags: [], added: "2000-01-01", ...g }));
   }
-  return gameIds;
+  return gameList;
+}
+async function knownGames(env, req) {
+  return new Set((await loadGames(env, req)).map((g) => g.id));
+}
+
+const html = (body, status = 200) =>
+  new Response(body, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": status === 200 ? "public, max-age=60" : "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+    },
+  });
+
+async function handlePage(req, env, path) {
+  const origin = new URL(req.url).origin;
+  const games = await loadGames(env, req);
+  if (path === "/robots.txt") return new Response(robots(origin), { headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (path === "/sitemap.xml") return new Response(sitemap({ games, origin }), { headers: { "content-type": "application/xml; charset=utf-8" } });
+  // Pages still render (with zero counts) if the database is unavailable.
+  const stats = await getStats(env).catch((e) => { console.error(e); return {}; });
+  let m;
+  if ((m = path.match(/^\/game\/([^/]+)\/?$/))) {
+    const id = decodeURIComponent(m[1]);
+    const game = games.find((g) => g.id === id);
+    if (game) return html(gamePage({ game, games, stats, origin }));
+  } else if ((m = path.match(/^\/genre\/([^/]+)\/?$/))) {
+    const genre = genreList(games).find((x) => x.slug === m[1]);
+    if (genre) return html(genrePage({ genre, games, stats, origin }));
+  } else if (path === "/genres" || path === "/genres/") {
+    return html(genresPage({ games, stats, origin }));
+  }
+  return html(notFoundPage({ origin, games }), 404);
 }
 
 async function voterHash(req, env) {
@@ -42,7 +79,7 @@ class HttpError extends Error {
 
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-async function stats(env) {
+async function getStats(env) {
   const [plays, recent, ratings] = await env.DB.batch([
     env.DB.prepare("SELECT game_id, COUNT(*) AS n FROM clicks GROUP BY game_id"),
     env.DB.prepare("SELECT game_id, day, COUNT(*) AS n FROM clicks WHERE day >= date('now','-14 day') GROUP BY game_id, day"),
@@ -64,7 +101,7 @@ async function stats(env) {
 
 async function handleApi(req, env, path) {
   if (path === "/api/stats" && req.method === "GET") {
-    return json(await stats(env), 200, { "cache-control": "no-store" });
+    return json(await getStats(env), 200, { "cache-control": "no-store" });
   }
   if (req.method !== "POST") throw new HttpError(405, "Method not allowed");
 
@@ -121,7 +158,13 @@ async function handleApi(req, env, path) {
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
-    if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (!path.startsWith("/api/")) {
+      if (/^\/(game|genre)\/|^\/genres\/?$|^\/(sitemap\.xml|robots\.txt)$/.test(path)) {
+        try { return await handlePage(req, env, path); }
+        catch (err) { console.error(err); return new Response("Something went wrong", { status: 500 }); }
+      }
+      return env.ASSETS.fetch(req);
+    }
     try {
       return await handleApi(req, env, path);
     } catch (err) {

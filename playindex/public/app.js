@@ -166,7 +166,7 @@ function cardHtml(g, rank, prevRank) {
     </div>
     <div class="card-meta">
       <small class="muted">Opens ${esc(new URL(safeUrl(g.url), location.href).hostname)}</small>
-      <button class="linklike report" type="button" data-report="${esc(g.id)}">Report</button>
+      <span class="meta-links">${state.live ? `<a class="details" href="game/${encodeURIComponent(g.id)}">Details</a>` : ""}<button class="linklike report" type="button" data-report="${esc(g.id)}">Report</button></span>
     </div>
   </li>`;
 }
@@ -387,6 +387,19 @@ async function init() {
   bind();
   await loadStats();
   render();
+  if (state.live) {
+    // Genre chart pages are rendered by the Worker, so only link them on the live site.
+    const genres = [...new Set(state.games.flatMap((g) => g.genres))].sort();
+    const slug = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    $("#genre-links").innerHTML = `Charts: <a href="genres">All genres</a> · ` +
+      genres.map((x) => `<a href="genre/${esc(slug(x))}">${esc(x)}</a>`).join(" · ");
+    $("#top-nav").hidden = false;
+  }
+  // Links from game pages: /?report=<id>, /?report=removal, /?submit=1
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("submit")) $("#submit-dialog").showModal();
+  const rep = qs.get("report");
+  if (rep) openReport(rep === "removal" ? null : (state.games.some((g) => g.id === rep) ? rep : null), rep === "removal" ? "removal" : "broken");
 }
 
 init();

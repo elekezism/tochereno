@@ -15,7 +15,10 @@
         <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M12 9l11 7-11 7z"/></svg>
         <span>Play<b>Index</b></span>
       </a>
-      <button class="btn btn-ghost" id="submit-open" type="button">+ Submit a game</button>
+      <div class="header-actions">
+        <nav class="top-nav" id="top-nav" hidden><a href="genres">Genres</a></nav>
+        <button class="btn btn-ghost" id="submit-open" type="button">+ Submit a game</button>
+      </div>
     </div>
     <div class="wrap hero">
       <h1>Web games, ranked by players.</h1>
@@ -71,6 +74,7 @@
     <div class="wrap">
       <p class="disclaimer"><strong>Disclaimer.</strong> PlayIndex is an independent directory of third-party web games. We do not host, own, operate or endorse any game listed here. Every game opens on its creator's own website or on the platform that hosts it, and its content, safety, availability and data practices are the sole responsibility of its owner. PlayIndex accepts no responsibility for those games or sites. All trademarks belong to their respective owners.</p>
       <p class="footer-links">Own a listed game and want it changed or removed? <button class="linklike" id="removal-open" type="button">Request removal</button> · <button class="linklike" id="submit-open-2" type="button">Submit a game</button></p>
+      <p class="genre-links" id="genre-links"></p>
       <p class="mode-note" id="mode-note"></p>
     </div>
   </footer>
