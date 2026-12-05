@@ -42,6 +42,41 @@ Edit `public/games.json`. Each entry:
 Their descriptions are our own wording. Don't hotlink PixelPicked's cover images; ask the developers for screenshots instead.
 Genre chips and filter menus are built from these fields automatically. Without an `image`, a card gets a coloured cover with the game's initials.
 
+## The listing bot: add a game from its link
+`tools/add-game.mjs` opens a game in a headless browser, plays it for a few seconds, and publishes a listing:
+
+1. **Plays it.** Loads the page, waits for loading to finish, clicks through consent popups and start screens
+   ("Play", "Continue to game"…; never sign-in, buy, install or share buttons), then presses keys and clicks
+   inside the game area while recording. If the screen hardly moves it waits and tries again (up to twice).
+2. **Captures media.** Up to 4 distinct screenshots (blank and duplicate frames dropped), a cover image and a
+   short gameplay GIF (fits in 480×480, about 1 MB), saved as `public/media/<id>/`.
+3. **Writes the listing with Claude.** Sends the screenshots and page text to Claude, which checks it's a real,
+   working, safe game and writes the title, short and long description, how to play, genres (from our list),
+   modes, platforms and tags.
+4. **Publishes.** Adds the entry to `public/games.json` (`addedBy: "bot"`). Its page at `/game/<id>` shows the
+   About text, How to play, the GIF and the screenshots.
+
+If anything looks wrong (not a game, broken, unsafe, low confidence, the game never visibly started) nothing is published: the media and the
+draft listing go to `.bot-review/<id>/` and the bot exits with code 2.
+
+```sh
+cd playindex
+npm install
+npx playwright install chromium       # once
+export ANTHROPIC_API_KEY=...          # or: ant auth login
+npm run add-game -- https://example.com/my-game            # add it
+npm run add-game -- https://example.com/my-game --dry-run  # look first, publish nothing
+```
+Options: `--featured`, `--commit` (git commit the result), `--force` (publish even if flagged for review, except
+non-games and unsafe pages), `--id <slug>`, `--seconds <n>` (play time, default 10), and `--no-ai --title … --genres "A,B"
+--description …` to skip Claude and write the listing yourself.
+
+**From GitHub, no computer needed:** add an `ANTHROPIC_API_KEY` repository secret, then go to Actions → **Add a game** →
+Run workflow and paste the link. The workflow runs the bot, commits the new game and pushes; with a
+`CLOUDFLARE_API_TOKEN` secret it also deploys. If the bot holds a game back, download the `bot-review` artifact from the run.
+
+Each game costs one Claude Opus call (a few images plus about 1–2k output tokens).
+
 ## How rankings work
 - **Play:** one per visitor, per game, per day, counted when they click through. Visitors are identified by a salted hash, never a stored IP.
 - **Trending:** plays from the last 14 days, each day worth 15 % less than the day after it.

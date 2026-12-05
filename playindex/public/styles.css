@@ -260,3 +260,16 @@ dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* About / media section on game pages (filled by the listing bot) */
+.about-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 24px; align-items: start; }
+.about-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.prose { max-width: 68ch; line-height: 1.65; }
+.prose p { margin: 0 0 12px; }
+.prose h3 { margin: 18px 0 6px; font-size: 16px; }
+.preview { margin: 0; }
+.preview img { width: 100%; max-height: 480px; object-fit: contain; background: #000; border-radius: 12px; border: 1px solid var(--line); display: block; }
+.preview figcaption { margin-top: 6px; }
+.shots { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.shots img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #000; border-radius: 10px; border: 1px solid var(--line); display: block; }
+@media (max-width: 720px) { .about-grid { grid-template-columns: 1fr; } }

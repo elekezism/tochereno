@@ -127,6 +127,27 @@ function rowCard(g, rank, stats, extra = "") {
 
 const canonicalFor = (origin, g) => `${origin}/game/${encodeURIComponent(g.id)}`;
 
+// Long description, how-to-play, gameplay GIF and screenshots (written and
+// captured by tools/add-game.mjs). Shows nothing for games without them.
+function aboutSection(g) {
+  const paras = String(g.about || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const shots = (g.screenshots || []).filter(Boolean);
+  if (!paras.length && !g.howToPlay && !g.preview && !shots.length) return "";
+  return `<section class="section about">
+      <h2>About ${esc(g.title)}</h2>
+      <div class="about-grid">
+        <div class="prose">
+          ${paras.map((p) => `<p>${esc(p)}</p>`).join("")}
+          ${g.howToPlay ? `<h3>How to play</h3><p>${esc(g.howToPlay)}</p>` : ""}
+          ${g.addedBy === "bot" ? `<p class="small muted">Description and media were made by our listing bot from a short play session${g.needsReview ? " and are waiting for a human check" : ""}. Spotted a mistake? <a href="/?report=${encodeURIComponent(g.id)}">Tell us</a>.</p>` : ""}
+        </div>
+        ${g.preview ? `<figure class="preview"><img src="${esc(g.preview)}" alt="Gameplay clip of ${esc(g.title)}" loading="lazy"><figcaption class="small muted">Gameplay</figcaption></figure>` : ""}
+      </div>
+      ${shots.length ? `<h3>Screenshots</h3>
+      <ul class="shots">${shots.map((src, i) => `<li><a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="${esc(g.title)} screenshot ${i + 1}" loading="lazy"></a></li>`).join("")}</ul>` : ""}
+    </section>`;
+}
+
 export function gamePage({ game: g, games, stats, origin }) {
   const s = st(stats, g.id);
   const overall = trending(games, stats).findIndex((x) => x.id === g.id) + 1; // 0 when hidden
@@ -185,6 +206,7 @@ export function gamePage({ game: g, games, stats, origin }) {
         </div>
       </div>
     </article>
+    ${aboutSection(g)}
     ${more.length ? `<section class="section">
       <div class="section-head"><h2>More like ${esc(g.title)}</h2><a href="/games-like/${esc(g.id)}">See all games like ${esc(g.title)} →</a></div>
       <ol class="rows">${more.map((x, i) => rowCard(x, i + 1, stats)).join("")}</ol>

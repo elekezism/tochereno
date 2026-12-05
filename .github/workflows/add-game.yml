@@ -1,0 +1,79 @@
+# Add a web game to PlayIndex from its link.
+# Run it from the repository's Actions tab: "Add a game" → Run workflow → paste the link.
+# The bot plays the game, takes screenshots and a GIF, writes the listing with
+# Claude and commits it. Needs the ANTHROPIC_API_KEY repository secret.
+# If a CLOUDFLARE_API_TOKEN secret is also set, the site is deployed afterwards.
+name: Add a game
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Link to the web game (https://…)"
+        required: true
+        type: string
+      featured:
+        description: "Mark as featured"
+        type: boolean
+        default: false
+      publish_anyway:
+        description: "Publish even if the bot flags it for review (never for non-games or unsafe pages)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: add-game
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: playindex
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playindex/package-lock.json
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Play the game and write its listing
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GAME_URL: ${{ inputs.url }}
+          FEATURED: ${{ inputs.featured }}
+          FORCE: ${{ inputs.publish_anyway }}
+        run: |
+          git config user.name "playindex-bot"
+          git config user.email "playindex-bot@users.noreply.github.com"
+          args=(--commit)
+          [ "$FEATURED" = "true" ] && args+=(--featured)
+          [ "$FORCE" = "true" ] && args+=(--force)
+          node tools/add-game.mjs "$GAME_URL" "${args[@]}"
+
+      - name: Upload media for review
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-review
+          path: playindex/.bot-review/
+          if-no-files-found: ignore
+
+      - name: Push
+        run: git push
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx wrangler@4 deploy
