@@ -18,7 +18,9 @@ const state = {
   genres: new Set(),
   mode: "",
   platform: "",
+  limit: 24,
 };
+const PAGE = 24;
 
 // ---------- browser storage (always wrapped: may be blocked) ----------
 const store = {
@@ -94,7 +96,7 @@ const avg = (id) => { const s = S(id); return s.ratingCount ? s.ratingSum / s.ra
 
 // ---------- ranking ----------
 const SORTS = {
-  trending: (a, b) => S(b.id).trend - S(a.id).trend || S(b.id).plays - S(a.id).plays || b.added.localeCompare(a.added),
+  trending: (a, b) => S(b.id).trend - S(a.id).trend || b.added.localeCompare(a.added) || a.title.localeCompare(b.title),
   popular: (a, b) => S(b.id).plays - S(a.id).plays || bayes(b.id) - bayes(a.id),
   rated: (a, b) => bayes(b.id) - bayes(a.id) || S(b.id).ratingCount - S(a.id).ratingCount,
   new: (a, b) => b.added.localeCompare(a.added) || a.title.localeCompare(b.title),
@@ -132,13 +134,24 @@ function starsHtml(g) {
   return html + "</div>";
 }
 
-function cardHtml(g, rank) {
+function moveHtml(g, rank, prevRank) {
+  if (!prevRank) return "";
+  const s = S(g.id);
+  if (!s.trend && !s.trendPrev) return ""; // no activity: nothing to report
+  if (!s.trendPrev) return `<span class="move up" title="New on the chart today">NEW</span>`;
+  const d = prevRank - rank;
+  if (d > 0) return `<span class="move up" title="Up ${d} since yesterday">▲${d}</span>`;
+  if (d < 0) return `<span class="move down" title="Down ${-d} since yesterday">▼${-d}</span>`;
+  return "";
+}
+
+function cardHtml(g, rank, prevRank) {
   const s = S(g.id);
   const url = esc(safeUrl(g.url));
   const rating = s.ratingCount ? `<b>${avg(g.id).toFixed(1)}</b> ★ <span>(${fmt(s.ratingCount)})</span>` : "Not rated yet";
   const open = `href="${url}" target="_blank" rel="noopener noreferrer" data-play="${esc(g.id)}"`;
   return `<li class="card">
-    <span class="rank ${rank === 1 ? "top1" : ""}" aria-label="Rank ${rank}">#${rank}</span>
+    <span class="rank ${rank === 1 ? "top1" : ""}" aria-label="Rank ${rank}">#${rank}${moveHtml(g, rank, prevRank)}</span>
     <a class="cover-link" ${open} tabindex="-1" aria-hidden="true">${coverHtml(g)}</a>
     <div class="card-body">
       <h3><a ${open}>${esc(g.title)} <span class="ext" aria-label="(opens external site in a new tab)">↗</span></a></h3>
@@ -186,18 +199,44 @@ function renderSuggestions() {
   box.hidden = false;
 }
 
+// Yesterday's trending rank, so cards can show ▲/▼ like a chart.
+function prevTrendingRanks() {
+  const sorted = [...state.games].sort((a, b) =>
+    (S(b.id).trendPrev || 0) - (S(a.id).trendPrev || 0) || b.added.localeCompare(a.added) || a.title.localeCompare(b.title));
+  return new Map(sorted.map((g, i) => [g.id, i + 1]));
+}
+
+function renderPicks() {
+  const picks = state.games.filter((g) => g.featured);
+  const showing = picks.length && !state.q && !state.genres.size && !state.mode && !state.platform;
+  $("#picks").hidden = !showing;
+  if (!showing) return;
+  $("#picks-row").innerHTML = picks.map((g) => {
+    const url = esc(safeUrl(g.url));
+    return `<a class="mini" href="${url}" target="_blank" rel="noopener noreferrer" data-play="${esc(g.id)}">
+      ${coverHtml(g)}<span><strong>${esc(g.title)} ↗</strong><small>${esc(g.genres.join(" · "))}</small></span></a>`;
+  }).join("");
+}
+
 function render() {
   const list = filtered();
-  $("#grid").innerHTML = list.map((g, i) => cardHtml(g, i + 1)).join("");
+  const unfiltered = !state.q && !state.genres.size && !state.mode && !state.platform;
+  const prev = state.view === "trending" && unfiltered && state.live ? prevTrendingRanks() : null;
+  const shown = list.slice(0, state.limit);
+  $("#grid").innerHTML = shown.map((g, i) => cardHtml(g, i + 1, prev && prev.get(g.id))).join("");
   $("#empty").hidden = list.length > 0;
+  $("#more").hidden = list.length <= state.limit;
+  $("#more").textContent = `Show more (${list.length - shown.length} left)`;
   const labels = { trending: "Trending this week", popular: "Most played", rated: "Top rated", new: "Newest additions", gems: "Hidden gems: highly rated, less played" };
   $("#meta").textContent = `${labels[state.view]} · ${list.length} game${list.length === 1 ? "" : "s"}`;
+  renderPicks();
   renderSuggestions();
 }
 
 function buildFilters() {
   const uniq = (key) => [...new Set(state.games.flatMap((g) => g[key]))].sort();
-  $("#genres").innerHTML = uniq("genres").map((x) => `<button type="button" class="chip" aria-pressed="false" data-genre="${esc(x)}">${esc(x)}</button>`).join("");
+  const count = (x) => state.games.filter((g) => g.genres.includes(x)).length;
+  $("#genres").innerHTML = uniq("genres").map((x) => `<button type="button" class="chip" aria-pressed="false" data-genre="${esc(x)}">${esc(x)} <span class="count">${count(x)}</span></button>`).join("");
   for (const [sel, key] of [["#f-mode", "modes"], ["#f-platform", "platforms"]]) {
     $(sel).insertAdjacentHTML("beforeend", uniq(key).map((x) => `<option>${esc(x)}</option>`).join(""));
   }
@@ -284,6 +323,7 @@ function bind() {
       const g = chip.dataset.genre;
       state.genres.has(g) ? state.genres.delete(g) : state.genres.add(g);
       chip.setAttribute("aria-pressed", state.genres.has(g));
+      state.limit = PAGE;
       render();
     }
   });
@@ -301,9 +341,13 @@ function bind() {
       render();
     });
   }
-  $("#q").addEventListener("input", (e) => { state.q = e.target.value; render(); });
-  $("#f-mode").addEventListener("change", (e) => { state.mode = e.target.value; render(); });
-  $("#f-platform").addEventListener("change", (e) => { state.platform = e.target.value; render(); });
+  $("#q").addEventListener("input", (e) => { state.q = e.target.value; state.limit = PAGE; render(); });
+  $("#f-mode").addEventListener("change", (e) => { state.mode = e.target.value; state.limit = PAGE; render(); });
+  $("#f-platform").addEventListener("change", (e) => { state.platform = e.target.value; state.limit = PAGE; render(); });
+  $("#more").addEventListener("click", () => { state.limit += PAGE; render(); });
+  for (const b of document.querySelectorAll("[data-try]")) {
+    b.addEventListener("click", () => { $("#q").value = state.q = b.dataset.try; state.limit = PAGE; render(); });
+  }
   $("#clear").addEventListener("click", () => {
     state.q = ""; state.mode = ""; state.platform = ""; state.genres.clear();
     $("#q").value = ""; $("#f-mode").value = ""; $("#f-platform").value = "";

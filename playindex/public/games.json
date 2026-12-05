@@ -4,10 +4,21 @@
     "title": "PokeArena 2D",
     "url": "https://www.pokearena2d.com/",
     "description": "Fast 2D arena battles: pick a fighter and take on other players in real time.",
-    "genres": ["Arena", "Action"],
-    "modes": ["Multiplayer", "PvP"],
-    "platforms": ["Desktop"],
-    "tags": ["2D", "Fan game"],
+    "genres": [
+      "Arena",
+      "Action"
+    ],
+    "modes": [
+      "Multiplayer",
+      "PvP"
+    ],
+    "platforms": [
+      "Desktop"
+    ],
+    "tags": [
+      "2D",
+      "Fan game"
+    ],
     "added": "2026-12-01"
   },
   {
@@ -15,10 +26,20 @@
     "title": "Pokémon Rivals Royale",
     "url": "https://pokemonrivalsroyale.com/",
     "description": "Battle royale showdown: drop in, power up and be the last trainer standing.",
-    "genres": ["Battle Royale", "Action"],
-    "modes": ["Multiplayer", "PvP"],
-    "platforms": ["Desktop"],
-    "tags": ["Fan game"],
+    "genres": [
+      "Battle Royale",
+      "Action"
+    ],
+    "modes": [
+      "Multiplayer",
+      "PvP"
+    ],
+    "platforms": [
+      "Desktop"
+    ],
+    "tags": [
+      "Fan game"
+    ],
     "added": "2026-12-02"
   },
   {
@@ -26,21 +47,1193 @@
     "title": "POKEROES",
     "url": "https://elekezism.github.io/POKEROES/",
     "description": "Assemble a team of heroes and battle your way through a browser RPG adventure.",
-    "genres": ["RPG", "Strategy"],
-    "modes": ["Single-player"],
-    "platforms": ["Desktop", "Mobile"],
-    "tags": ["Pixel art", "Fan game"],
-    "added": "2026-12-03"
+    "genres": [
+      "RPG",
+      "Strategy"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Pixel art",
+      "Fan game"
+    ],
+    "added": "2026-12-03",
+    "featured": true
   },
   {
     "id": "zeldamon",
     "title": "Zeldamon",
     "url": "https://zeldamon.pages.dev/",
     "description": "Explore an action-adventure world while catching and training monsters.",
-    "genres": ["Adventure", "Monster Catcher"],
-    "modes": ["Single-player"],
-    "platforms": ["Desktop"],
-    "tags": ["Pixel art", "Fan game"],
-    "added": "2026-12-04"
+    "genres": [
+      "Adventure",
+      "Monster Catcher"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop"
+    ],
+    "tags": [
+      "Pixel art",
+      "Fan game"
+    ],
+    "added": "2026-12-04",
+    "featured": true
+  },
+  {
+    "id": "timber-trek-idle-lumberjack",
+    "title": "Timber Trek: Idle Lumberjack",
+    "url": "https://pixelpicked.com/play/2fyDcIGMIVc/timber-trek-idle-lumberjack",
+    "description": "Chop trees, gather wood and slowly grow a little lumber town that keeps working while you're away.",
+    "genres": [
+      "Idle",
+      "Simulation"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Town building",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Pitcher Software",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "goal-hunter-footie-arcade",
+    "title": "Goal Hunter Footie Arcade",
+    "url": "https://pixelpicked.com/play/3CJ8uGPlN6V/goal-hunter-footie-arcade",
+    "description": "Retro-style football dash: weave down a five-lane pitch past cheating defenders and rogue referees to score.",
+    "genres": [
+      "Arcade",
+      "Action"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Sports",
+      "Retro",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "AppSolute Labs",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "polikratos",
+    "title": "Polikratos",
+    "url": "https://pixelpicked.com/play/4Y3yD54qh4t/polikratos",
+    "description": "A strategy card game steeped in Ancient Greek myth. Build a deck and outthink your rivals.",
+    "genres": [
+      "Strategy",
+      "Card"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Mythology",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "PiZero",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "dots-good",
+    "title": "Dots Good!",
+    "url": "https://pixelpicked.com/play/40fKJGQd9TO/dots-good",
+    "description": "Connect same-coloured dots and watch the rest slide into place. Slow-paced, no timer.",
+    "genres": [
+      "Puzzle",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Relaxing",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Studio Kucma",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "quillblade-draw-slash",
+    "title": "Quillblade: Draw & Slash",
+    "url": "https://pixelpicked.com/play/4oKUn7BNOz8/quillblade",
+    "description": "Fight ink-blot monsters by drawing: slash with a stroke, trap enemies with a loop.",
+    "genres": [
+      "Action",
+      "Roguelike"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Drawing",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Kaselca Apps",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "trigonix",
+    "title": "Trigonix",
+    "url": "https://pixelpicked.com/play/2Yu2ePBTAgL/trigonix",
+    "description": "Spin coloured triangles until every square matches. Play relaxed, against the clock or with limited moves.",
+    "genres": [
+      "Puzzle",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Relaxing",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Barbed Wire Glove Games",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "tic-tac-chaos",
+    "title": "Tic Tac Chaos",
+    "url": "https://pixelpicked.com/play/1qXqZGE31uq/tic-tac-chaos",
+    "description": "Tic-tac-toe with a twist: you win each square by beating a quick minigame.",
+    "genres": [
+      "Board",
+      "Arcade"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Minigames",
+      "Demo",
+      "On iOS"
+    ],
+    "creator": "Jarhead labs",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "omeletter-daily-word-puzzles",
+    "title": "Omeletter: Daily Word Puzzles",
+    "url": "https://pixelpicked.com/play/3oYIBYrPYAY/omeletter-daily-word-puzzles",
+    "description": "Daily word ladders with crossword-style clues, where each answer differs from the last by one letter.",
+    "genres": [
+      "Puzzle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Word",
+      "Daily",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Fisheggs",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "little-avenues",
+    "title": "Little Avenues",
+    "url": "https://pixelpicked.com/play/3ZiceA4ho8m/little-avenues",
+    "description": "Lay roads, zone neighbourhoods and watch a small town grow, even while you're offline.",
+    "genres": [
+      "Simulation",
+      "Strategy"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "City builder",
+      "Idle",
+      "Demo"
+    ],
+    "creator": "Saturday Workshop",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "scaledoku",
+    "title": "Scaledoku",
+    "url": "https://pixelpicked.com/play/4WVeE5vdItE/scaledoku",
+    "description": "A gentle logic puzzle with no guessing, plus geckos, frogs and axolotls to hatch along the way.",
+    "genres": [
+      "Puzzle",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Logic",
+      "Cute",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Cameron",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "chiby-io",
+    "title": "CHIBY.IO",
+    "url": "https://pixelpicked.com/play/NnI4QAmsRZx/chibyio",
+    "description": "A bundle of online party games for friends: guess the picture, find the impostor, build a silly story together.",
+    "genres": [
+      "Party",
+      "Casual"
+    ],
+    "modes": [
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "With friends",
+      "Demo"
+    ],
+    "creator": "Chiby",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "pegquest",
+    "title": "PegQuest",
+    "url": "https://pixelpicked.com/play/1fdydLZmN7e/pegquest",
+    "description": "Aim and fire balls through fields of glowing pegs across 150+ stages with a cast of heroes. No ads.",
+    "genres": [
+      "Arcade",
+      "Puzzle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "No ads",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "PegQuest",
+    "source": "PixelPicked",
+    "added": "2026-12-05",
+    "featured": true
+  },
+  {
+    "id": "digler",
+    "title": "Digler",
+    "url": "https://pixelpicked.com/play/35S2BB7AtpT/digler-6575bf",
+    "description": "Carve tunnels through the dirt as fast as you can, with a giant chomping monster right behind you.",
+    "genres": [
+      "Arcade",
+      "Action"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Endless",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Lepm1s Studio",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "sprig-queens-logic-puzzles",
+    "title": "Sprig: Queens Logic Puzzles",
+    "url": "https://pixelpicked.com/play/TEQH22gM2cf/sprig-queens-logic-puzzles",
+    "description": "Daily \"Queens\"-style logic puzzles: one sprout per row, column and region, and your garden grows as you solve.",
+    "genres": [
+      "Puzzle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Logic",
+      "Daily",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Sprig",
+    "source": "PixelPicked",
+    "added": "2026-12-05",
+    "featured": true
+  },
+  {
+    "id": "orbitalcatch",
+    "title": "OrbitalCatch",
+    "url": "https://pixelpicked.com/play/3vJhSzzjSDm/orbitalcatch",
+    "description": "Tilt to steer, catch comets and grow your own planet, but keep clear of the stray teapot.",
+    "genres": [
+      "Arcade",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Mobile"
+    ],
+    "tags": [
+      "Space",
+      "Tilt controls",
+      "Demo"
+    ],
+    "creator": "Thorsten Stärk",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "forge-castle",
+    "title": "Forge Castle",
+    "url": "https://pixelpicked.com/play/1xcxoe7AgzI/forge-castle",
+    "description": "Endless tower defence with scroll crafting, 21 heroes to collect and weekly leaderboards.",
+    "genres": [
+      "Strategy",
+      "Idle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Tower defense",
+      "No ads",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Finger Forge",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "minesweeku",
+    "title": "Minesweeku",
+    "url": "https://pixelpicked.com/play/eWPSajk0Ugn/minesweeku",
+    "description": "Minesweeper crossed with Sudoku: use row, column and box hints to find every mine with pure logic.",
+    "genres": [
+      "Puzzle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Logic",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "pdfstudio",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "word-funnel",
+    "title": "Word Funnel",
+    "url": "https://pixelpicked.com/play/6ayGA4gvbO6/word-funnel",
+    "description": "Build a chain of words, each one using every letter of the previous word plus one new letter.",
+    "genres": [
+      "Puzzle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Word",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Lame Lion Shines Bright LLC",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "gali-dash-desi-street-run",
+    "title": "Gali Dash: Desi Street Run",
+    "url": "https://pixelpicked.com/play/3BrYlqCdac4/gali-dash-desi-street-run",
+    "description": "Dash through busy Indian streets dodging rickshaws and cows, with an angry mum's slipper in pursuit.",
+    "genres": [
+      "Arcade",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Endless runner",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Bika_dev",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "pixel-rush",
+    "title": "Pixel Rush",
+    "url": "https://pixelpicked.com/play/1tWyvf7xPcD/pixel-rush",
+    "description": "Pick the right colour cannon and blast away pixels to reveal pixel-art pictures over 100 levels.",
+    "genres": [
+      "Puzzle",
+      "Arcade"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Pixel art",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Polski Pixel Studio",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "breakout-brawl-brick-breaker",
+    "title": "Breakout Brawl: Brick Breaker",
+    "url": "https://pixelpicked.com/play/7mpaQJoMFRQ/breakout-brawl-brick-breaker",
+    "description": "Head-to-head brick breaker. Duel the AI or a friend on the same screen.",
+    "genres": [
+      "Arcade"
+    ],
+    "modes": [
+      "Single-player",
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Versus",
+      "Local 2-player",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Glitch Era Games",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "conquest-rush",
+    "title": "Conquest Rush",
+    "url": "https://pixelpicked.com/play/5pFJt9GXEiX/conquest-rush",
+    "description": "Raise an army, build towers and smash the enemy gate, then advance an era, from chariots to mechs.",
+    "genres": [
+      "Strategy",
+      "Roguelike"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Tower defense",
+      "Demo"
+    ],
+    "creator": "CNLT Studios",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "dream-express-3d-train-puzzle",
+    "title": "Dream Express: 3D Train Puzzle",
+    "url": "https://pixelpicked.com/play/srnVnEAFUr4/dream-express-3d-train-puzzle",
+    "description": "Rotate 3D track pieces to steer two trains at once, collecting stars without a single crash.",
+    "genres": [
+      "Puzzle",
+      "Strategy"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "3D",
+      "Trains",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "ALDHFLY GAMES",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "mooving",
+    "title": "Mooving",
+    "url": "https://pixelpicked.com/play/1oQkwSvPdUK/mooving",
+    "description": "Clear the way for a wandering herd of cows: dig, build bridges and multiply the herd through gates.",
+    "genres": [
+      "Puzzle",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Animals",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Jupi Games",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "apsis",
+    "title": "Apsis",
+    "url": "https://pixelpicked.com/play/1AISkK1OqQT/apsis",
+    "description": "Work out the safe order to launch every arrow out of its orbit without a collision.",
+    "genres": [
+      "Puzzle",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Logic",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Chaosmos Studio",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "cloudfall-expeditions",
+    "title": "Cloudfall: Expeditions",
+    "url": "https://pixelpicked.com/play/Wh325o6hEIP/cloudfall-expeditions",
+    "description": "Up to four expeditions plan in secret, then move at once, racing to claim new land in a half-hour match.",
+    "genres": [
+      "Strategy"
+    ],
+    "modes": [
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Simultaneous turns",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "The Great Cloud LTD",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "booktipa-tycoon",
+    "title": "Booktipa Tycoon",
+    "url": "https://pixelpicked.com/play/oQhQEGfXNI9/booktipa-tycoon",
+    "description": "Grow a tiny bookshop into a bustling literary hangout by stocking shelves and pleasing readers.",
+    "genres": [
+      "Simulation",
+      "Idle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Tycoon",
+      "Cozy",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Evico Logic",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "mythfell",
+    "title": "Mythfell",
+    "url": "https://pixelpicked.com/play/5FbQPXKdmkr/mythfell",
+    "description": "Merge towers, lead a hero and hold the keep against waves of enemies.",
+    "genres": [
+      "Strategy"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Tower defense",
+      "Merge",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Dreamhew",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "wordlock",
+    "title": "WORDLOCK",
+    "url": "https://pixelpicked.com/play/5F9c3OQAhHv/wordlock",
+    "description": "Ten hidden-word puzzles with a friendly guide called WoLo and postcards to collect.",
+    "genres": [
+      "Puzzle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Word",
+      "Demo",
+      "On iOS"
+    ],
+    "creator": "WORDLOCK",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "star-dominion",
+    "title": "Star Dominion",
+    "url": "https://pixelpicked.com/play/5ZgKRb8ccw8/star-dominion",
+    "description": "Command a fleet in real-time space battles and conquer 24 star systems from rival empires.",
+    "genres": [
+      "Strategy",
+      "Action"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Space",
+      "Real-time",
+      "Demo"
+    ],
+    "creator": "SpaceM",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "rampant-spark",
+    "title": "Rampant Spark",
+    "url": "https://pixelpicked.com/play/2aG4IjRQcuu/rampant-spark",
+    "description": "A cyberpunk arcade dodger: keep moving and survive the hazards as long as you can.",
+    "genres": [
+      "Arcade",
+      "Action"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Cyberpunk",
+      "Demo"
+    ],
+    "creator": "MySoreThumbs",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "emberfall-idle-game-rpg",
+    "title": "Emberfall: Idle Game RPG",
+    "url": "https://pixelpicked.com/play/4bC65rS5kWb/emberfall-idle-game-rpg",
+    "description": "An idle RPG of mining, forging gear and fighting, with progress that keeps going while you're away.",
+    "genres": [
+      "RPG",
+      "Idle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Crafting",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "F7 Developer",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "the-endless-trail",
+    "title": "The Endless Trail",
+    "url": "https://pixelpicked.com/play/1PphGATMZGv/the-endless-trail",
+    "description": "A story-driven survival roguelite in the wilderness, where every choice shapes the journey.",
+    "genres": [
+      "RPG",
+      "Roguelike"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Story",
+      "Survival",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Triple E Collective",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "cozy-acres-farming-rpg",
+    "title": "Cozy Acres: Farming RPG",
+    "url": "https://pixelpicked.com/play/Gqh0JUyHt3L/cozy-acres-farming-rpg-08edf9",
+    "description": "Bring your grandfather's old farm back to life: plant, fish, mine and settle into a quiet valley.",
+    "genres": [
+      "RPG",
+      "Simulation"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Farming",
+      "Cozy",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "F7 Developer",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "cold-armor",
+    "title": "Cold Armor",
+    "url": "https://pixelpicked.com/play/5Q7UAXmbV4c/cold-armor",
+    "description": "Fight through ten worlds and collect ten suits of armour, each granting new powers.",
+    "genres": [
+      "Action",
+      "Adventure"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "RPG",
+      "Demo"
+    ],
+    "creator": "Strait Speed",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "rolling-thunder",
+    "title": "Rolling Thunder",
+    "url": "https://pixelpicked.com/play/4q7Mr3eFblO/rolling-thunder",
+    "description": "Roll down hills, gobble snacks and glide over the landscape in this momentum game.",
+    "genres": [
+      "Arcade",
+      "Adventure"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Endless",
+      "Demo"
+    ],
+    "creator": "Jolly Pumpkins Productions",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "dinodex-app",
+    "title": "Dinodex.app",
+    "url": "https://pixelpicked.com/play/6qumJNV6dRH/dinodexapp",
+    "description": "Collect, breed and battle retro dinosaurs, then take your dino team up against players worldwide.",
+    "genres": [
+      "RPG",
+      "Monster Catcher"
+    ],
+    "modes": [
+      "Single-player",
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Collecting",
+      "PvP",
+      "Retro",
+      "Demo"
+    ],
+    "creator": "Alberto",
+    "source": "PixelPicked",
+    "added": "2026-12-05",
+    "featured": true
+  },
+  {
+    "id": "deriva-combat",
+    "title": "Deriva combat",
+    "url": "https://pixelpicked.com/play/3pWrv2MT6YV/deriva-combat",
+    "description": "Team up for fast 3D space dogfights, tuning your ship's weapons and countermeasures.",
+    "genres": [
+      "Action",
+      "Shooter"
+    ],
+    "modes": [
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Space",
+      "3D",
+      "PvP",
+      "Team",
+      "Demo"
+    ],
+    "creator": "Lord Bode Games",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "imbalance-way-of-the-samurai",
+    "title": "Imbalance: way of the Samurai",
+    "url": "https://pixelpicked.com/play/17qV61NJnhM/imbalance-way-of-the-samurai",
+    "description": "A samurai duel of nerve: stack a steady tower, then strike the wheel at the last possible instant.",
+    "genres": [
+      "Action",
+      "Arcade"
+    ],
+    "modes": [
+      "Single-player",
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "PvP",
+      "Local 2-player",
+      "Timing",
+      "Demo"
+    ],
+    "creator": "Jakesully151",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "runeveil-odyssey-idle-rpg",
+    "title": "Runeveil Odyssey: Idle RPG",
+    "url": "https://pixelpicked.com/play/3ejXike7dml/runeveil-odyssey-idle-rpg",
+    "description": "Put together a hero party and let them adventure on autopilot, coming back stronger each run.",
+    "genres": [
+      "RPG",
+      "Idle"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Party building",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "F7 Developer",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "rockonaut-idle-space-tycoon",
+    "title": "Rockonaut: Idle Space Tycoon",
+    "url": "https://pixelpicked.com/play/4E7gneC5Azo/rockonaut-idle-space-tycoon",
+    "description": "Mine crystals, build drones and grow a small asteroid base into an interplanetary mining empire.",
+    "genres": [
+      "Idle",
+      "Simulation"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Space",
+      "Tycoon",
+      "Demo"
+    ],
+    "creator": "Almansoft",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "jetpack-arena",
+    "title": "Jetpack Arena",
+    "url": "https://pixelpicked.com/play/5486spj6pJY/jetpack-arena",
+    "description": "Twin-stick jetpack shooter with four modes and four classes. Play bots, couch co-op or online rooms.",
+    "genres": [
+      "Action",
+      "Shooter"
+    ],
+    "modes": [
+      "Single-player",
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Arena",
+      "PvP",
+      "Co-op",
+      "Demo"
+    ],
+    "creator": "FK Studio",
+    "source": "PixelPicked",
+    "added": "2026-12-05",
+    "featured": true
+  },
+  {
+    "id": "whiplash-frog-grapple-action",
+    "title": "Whiplash: Frog Grapple Action",
+    "url": "https://pixelpicked.com/play/145W3vCf5uy/whiplash-frog-grapple-action",
+    "description": "No walking or guns: swing by grappling tongue and use your momentum to smash robots.",
+    "genres": [
+      "Action",
+      "Arcade"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Physics",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Noxdrift",
+    "source": "PixelPicked",
+    "added": "2026-12-05"
+  },
+  {
+    "id": "duskroll",
+    "title": "Duskroll",
+    "url": "https://pixelpicked.com/play/2YbFkvoOb4C/duskroll",
+    "description": "Roll and customise three bone dice as you fight your way down a dungeon, room by room.",
+    "genres": [
+      "Roguelike",
+      "Strategy"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Dice",
+      "Turn-based",
+      "Demo",
+      "On Android",
+      "On iOS"
+    ],
+    "creator": "Alexis26devGames",
+    "source": "PixelPicked",
+    "added": "2026-12-05",
+    "featured": true
+  },
+  {
+    "id": "mythomon-monster-card-tcg",
+    "title": "Mythomon: Monster Card TCG",
+    "url": "https://pixelpicked.com/play/2Mfxl8ZpyNn/mythomon-monster-card-tcg",
+    "description": "A monster trading-card game: collect creatures, build a deck and battle across a colourful world.",
+    "genres": [
+      "Card",
+      "Monster Catcher"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Collecting",
+      "TCG",
+      "Demo",
+      "On Android"
+    ],
+    "creator": "Mythomon Studio",
+    "source": "PixelPicked",
+    "added": "2026-12-05",
+    "featured": true
   }
 ]

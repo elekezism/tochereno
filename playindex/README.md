@@ -19,15 +19,20 @@ Edit `public/games.json`. Each entry:
   "description": "One or two sentences.",
   "genres": ["RPG"], "modes": ["Single-player"], "platforms": ["Desktop", "Mobile"],
   "tags": ["Pixel art"], "added": "2026-12-05",
-  "creator": "optional", "image": "optional screenshot URL or covers/slug.png"
+  "creator": "optional", "image": "optional screenshot URL or covers/slug.png",
+  "featured": true,          // optional: shows in the Editor's picks row
+  "source": "PixelPicked"    // optional: where the listing was found
 }
 ```
+45 games are browser demos hosted on PixelPicked (`source: "PixelPicked"`), so their links open pixelpicked.com/play/…
+Their descriptions are our own wording. Don't hotlink PixelPicked's cover images; ask the developers for screenshots instead.
 Genre chips and filter menus are built from these fields automatically. Without an `image`, a card gets a coloured cover with the game's initials.
 
 ## How rankings work
 - **Play:** one per visitor, per game, per day, counted when they click through. Visitors are identified by a salted hash, never a stored IP.
 - **Trending:** plays from the last 14 days, each day worth 15 % less than the day after it.
 - **Top rated:** Bayesian average (prior 3.5 ★ worth 5 votes), so one 5-star vote can't top the chart.
+- **Rank arrows:** on Trending, ▲/▼ compares today's rank with the end of yesterday. NEW marks a game's first day on the chart.
 - **Hidden gems:** averaging 4 ★ or more, with plays at or below the median.
 - **Suggestions:** "Because you played X" matches genre, mode and tag overlap. The visitor's history stays in their browser.
 

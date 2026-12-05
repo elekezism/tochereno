@@ -49,12 +49,14 @@ async function stats(env) {
     env.DB.prepare("SELECT game_id, SUM(stars) AS s, COUNT(*) AS n FROM ratings GROUP BY game_id"),
   ]);
   const out = {};
-  const get = (id) => (out[id] ||= { plays: 0, trend: 0, ratingSum: 0, ratingCount: 0 });
+  const get = (id) => (out[id] ||= { plays: 0, trend: 0, trendPrev: 0, ratingSum: 0, ratingCount: 0 });
   for (const r of plays.results) get(r.game_id).plays = r.n;
   const today = Date.parse(new Date().toISOString().slice(0, 10));
   for (const r of recent.results) {
     const age = Math.max(0, Math.round((today - Date.parse(r.day)) / 864e5));
     get(r.game_id).trend += r.n * Math.pow(TREND_DECAY, age);
+    // the same score as it stood at the end of yesterday (for ▲/▼ rank changes)
+    if (age >= 1) get(r.game_id).trendPrev += r.n * Math.pow(TREND_DECAY, age - 1);
   }
   for (const r of ratings.results) Object.assign(get(r.game_id), { ratingSum: r.s, ratingCount: r.n });
   return out;
