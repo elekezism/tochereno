@@ -13,7 +13,7 @@ const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3)
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const initials = (t) => t.replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-const empty = { plays: 0, trend: 0, trendPrev: 0, ratingSum: 0, ratingCount: 0 };
+const empty = { plays: 0, trend: 0, trendPrev: 0, ratingSum: 0, ratingCount: 0, likes: 0 };
 const st = (stats, id) => stats[id] || empty;
 const avg = (s) => (s.ratingCount ? s.ratingSum / s.ratingCount : 0);
 const bayes = (s) => (PRIOR_MEAN * PRIOR_WEIGHT + s.ratingSum) / (PRIOR_WEIGHT + s.ratingCount);
@@ -119,19 +119,24 @@ function rowCard(g, rank, stats, extra = "") {
     <div class="row-main">
       <h3><a href="/game/${esc(g.id)}">${esc(g.title)}</a></h3>
       <p class="muted">${esc(g.genres.join(" · "))}${g.creator ? ` · by ${esc(g.creator)}` : ""}</p>
-      <p class="row-stats">▶ <b>${fmt(s.plays)}</b> play${s.plays === 1 ? "" : "s"} · ${ratingText(s)}${extra}</p>
+      <p class="row-stats">▶ <b>${fmt(s.plays)}</b> play${s.plays === 1 ? "" : "s"} · ${ratingText(s)}${s.likes ? ` · ♥ <b>${fmt(s.likes)}</b>` : ""}${extra}</p>
     </div>
     <a class="btn" ${playAttrs(g)}>Play ↗</a>
   </li>`;
 }
 
+const canonicalFor = (origin, g) => `${origin}/game/${encodeURIComponent(g.id)}`;
+
 export function gamePage({ game: g, games, stats, origin }) {
   const s = st(stats, g.id);
-  const overall = trending(games, stats).findIndex((x) => x.id === g.id) + 1;
+  const overall = trending(games, stats).findIndex((x) => x.id === g.id) + 1; // 0 when hidden
   const genreRanks = g.genres.map((name) => {
     const list = genreChart(games.filter((x) => x.genres.includes(name)), stats);
     return { name, slug: slugify(name), rank: list.findIndex((x) => x.id === g.id) + 1, of: list.length };
   });
+  const rankText = (r, of) => (r ? `#${r} <span class="muted">of ${of}</span>` : `<span class="muted">Hidden</span>`);
+  const badgeUrl = `${origin}/badge/${encodeURIComponent(g.id)}.svg`;
+  const embed = `<a href="${canonicalFor(origin, g)}"><img src="${badgeUrl}" alt="${g.title} on PlayIndex" height="40"></a>`;
   const more = similar(g, games, stats);
   const where = host(g.url);
   const canonical = `${origin}/game/${encodeURIComponent(g.id)}`;
@@ -151,6 +156,7 @@ export function gamePage({ game: g, games, stats, origin }) {
   };
   const body = `
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">PlayIndex</a> › <a href="/genre/${esc(slugify(g.genres[0] || "games"))}">${esc(g.genres[0] || "Games")}</a> › <span>${esc(g.title)}</span></nav>
+    ${s.down ? `<p class="notice" role="status">⚠️ Our recent checks couldn't reach this game${s.lastOk ? ` (last seen working ${esc(s.lastOk.slice(0, 10))})` : ""}, so it's hidden from the charts for now. It may be temporarily offline. It comes back automatically once it's reachable again.</p>` : ""}
     <article class="game-hero">
       <a class="game-cover" ${playAttrs(g)} tabindex="-1" aria-hidden="true">${cover(g, "cover")}</a>
       <div class="game-info">
@@ -163,12 +169,14 @@ export function gamePage({ game: g, games, stats, origin }) {
           <span class="muted small">Opens <b>${esc(where)}</b> in a new tab${g.source ? ` · hosted by ${esc(g.source)}` : ""}</span>
         </div>
         <dl class="facts">
-          <div><dt>Trending</dt><dd>#${overall} <span class="muted">of ${games.length}</span></dd></div>
+          <div><dt>Trending</dt><dd>${rankText(overall, games.length)}</dd></div>
           <div><dt>Plays</dt><dd>${fmt(s.plays)}</dd></div>
           <div><dt>Rating</dt><dd>${ratingText(s)}</dd></div>
-          ${genreRanks.map((r) => `<div><dt><a href="/genre/${esc(r.slug)}">${esc(r.name)}</a></dt><dd>#${r.rank} <span class="muted">of ${r.of}</span></dd></div>`).join("")}
+          <div><dt>Likes</dt><dd data-like-count="${esc(g.id)}">${fmt(s.likes)}</dd></div>
+          ${genreRanks.map((r) => `<div><dt><a href="/genre/${esc(r.slug)}">${esc(r.name)}</a></dt><dd>${rankText(r.rank, r.of)}</dd></div>`).join("")}
         </dl>
         <div class="rate-row">
+          <button type="button" class="like-btn" data-like="${esc(g.id)}" aria-pressed="false">♡ Like</button>
           <span class="muted small">Played it? Rate it:</span>
           <div class="rate" role="group" aria-label="Rate ${esc(g.title)}" data-rate-group="${esc(g.id)}">
             ${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-rate="${i}" data-id="${esc(g.id)}" aria-label="${i} star${i > 1 ? "s" : ""}">★</button>`).join("")}
@@ -178,12 +186,23 @@ export function gamePage({ game: g, games, stats, origin }) {
       </div>
     </article>
     ${more.length ? `<section class="section">
-      <h2>More like ${esc(g.title)}</h2>
+      <div class="section-head"><h2>More like ${esc(g.title)}</h2><a href="/games-like/${esc(g.id)}">See all games like ${esc(g.title)} →</a></div>
       <ol class="rows">${more.map((x, i) => rowCard(x, i + 1, stats)).join("")}</ol>
     </section>` : ""}
     <section class="section">
       <h2>Browse by genre</h2>
       <div class="chips">${genreList(games).map((x) => `<a class="chip" href="/genre/${esc(x.slug)}">${esc(x.name)} <span class="count">${x.count}</span></a>`).join("")}</div>
+    </section>
+    <section class="section dev-box">
+      <h2>Made ${esc(g.title)}? Show off your ranking</h2>
+      <p class="muted">Add this badge to your game's site. It updates by itself with your current PlayIndex chart position or rating.</p>
+      <p><img src="/badge/${esc(encodeURIComponent(g.id))}.svg" alt="${esc(g.title)} on PlayIndex" height="40"></p>
+      <label class="small muted" for="embed-code">Embed code</label>
+      <div class="embed-row">
+        <textarea id="embed-code" rows="2" readonly>${esc(embed)}</textarea>
+        <button type="button" class="btn btn-ghost" data-copy="#embed-code">Copy</button>
+      </div>
+      <p class="small muted">Need to change your listing? <a href="/?report=${encodeURIComponent(g.id)}">Contact us</a>.</p>
     </section>`;
   return layout({ title: `${g.title}: play free in your browser | PlayIndex`, description, canonical, body, jsonLd, origin, image: g.image });
 }
@@ -211,6 +230,60 @@ export function genrePage({ genre, games, stats, origin }) {
       <div class="chips">${genreList(games).filter((x) => x.slug !== genre.slug).map((x) => `<a class="chip" href="/genre/${esc(x.slug)}">${esc(x.name)} <span class="count">${x.count}</span></a>`).join("")}</div>
     </section>`;
   return layout({ title, description, canonical, body, jsonLd, origin });
+}
+
+export function gamesLikePage({ game: g, games, stats, origin }) {
+  const list = similar(g, games, stats, 12);
+  const canonical = `${origin}/games-like/${encodeURIComponent(g.id)}`;
+  const title = `Games like ${g.title}: ${list.length} free browser games to play | PlayIndex`;
+  const description = `Enjoyed ${g.title}? Here are ${list.length} similar ${g.genres.slice(0, 2).join(" and ").toLowerCase()} games you can play free in your browser.`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: `Games like ${g.title}`,
+    itemListElement: list.map((x, i) => ({ "@type": "ListItem", position: i + 1, url: canonicalFor(origin, x), name: x.title })),
+  };
+  const body = `
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">PlayIndex</a> › <a href="/game/${esc(g.id)}">${esc(g.title)}</a> › <span>Games like it</span></nav>
+    <header class="page-head">
+      <h1>Games like ${esc(g.title)}</h1>
+      <p class="muted">If you liked ${esc(g.title)} (${esc(g.genres.join(", "))}), try these. They're picked by shared genres, play style and tags, then ranked by player ratings.</p>
+    </header>
+    ${list.length ? `<ol class="rows">${list.map((x, i) => rowCard(x, i + 1, stats)).join("")}</ol>` : `<p class="muted">We don't have any close matches yet. <a href="/genres">Browse by genre</a> instead.</p>`}
+    <p class="section"><a class="btn btn-ghost" href="/game/${esc(g.id)}">← Back to ${esc(g.title)}</a></p>`;
+  return layout({ title, description, canonical, body, jsonLd, origin });
+}
+
+// Embeddable SVG badge: shows the best standing the game currently has.
+export function badgeSvg({ game: g, games, stats }) {
+  const s = st(stats, g.id);
+  let label = "Play on PlayIndex";
+  const overall = trending(games, stats).findIndex((x) => x.id === g.id) + 1;
+  const genreBest = g.genres
+    .map((name) => ({ name, rank: genreChart(games.filter((x) => x.genres.includes(name)), stats).findIndex((x) => x.id === g.id) + 1 }))
+    .filter((x) => x.rank > 0)
+    .sort((a, b) => a.rank - b.rank)[0];
+  if (s.trend > 0 && overall > 0 && overall <= 10) label = `#${overall} Trending`;
+  else if (s.trend > 0 && genreBest && genreBest.rank <= 3) label = `#${genreBest.rank} in ${genreBest.name}`;
+  else if (s.ratingCount >= 3) label = `★ ${avg(s).toFixed(1)} rated`;
+  const left = "PlayIndex";
+  const charW = 7.2;
+  const lw = Math.round(left.length * charW + 40);
+  const rw = Math.round(label.length * charW + 24);
+  const w = lw + rw;
+  const caption = label === "Play on PlayIndex" ? `Play ${g.title} on PlayIndex` : `${g.title}: ${label} on PlayIndex`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="40" viewBox="0 0 ${w} 40" role="img" aria-label="${esc(caption)}">
+  <title>${esc(caption)}</title>
+  <rect width="${w}" height="40" rx="9" fill="#151722"/>
+  <rect width="${lw}" height="40" rx="9" fill="#7c5cff"/>
+  <rect x="${lw - 9}" width="9" height="40" fill="#7c5cff"/>
+  <rect x="12" y="11" width="18" height="18" rx="4" fill="#fff"/>
+  <path d="M18 15l7 5-7 5z" fill="#7c5cff"/>
+  <g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="13" font-weight="700">
+    <text x="36" y="25" fill="#fff">${left}</text>
+    <text x="${lw + 12}" y="25" fill="#eef0f8">${esc(label)}</text>
+  </g>
+</svg>`;
 }
 
 export function genresPage({ games, stats, origin }) {
@@ -244,6 +317,7 @@ export function sitemap({ games, origin }) {
     `${origin}/genres`,
     ...genreList(games).map((x) => `${origin}/genre/${x.slug}`),
     ...games.map((g) => `${origin}/game/${encodeURIComponent(g.id)}`),
+    ...games.map((g) => `${origin}/games-like/${encodeURIComponent(g.id)}`),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

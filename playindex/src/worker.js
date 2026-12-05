@@ -1,11 +1,13 @@
 // PlayIndex Worker (Cloudflare Worker + D1). Static files in ../public are served
 // by the assets binding. This code handles /api/*, the server-rendered pages
 // (/game/:id, /genre/:slug, /genres) and sitemap.xml / robots.txt.
-import { gamePage, genrePage, genresPage, notFoundPage, sitemap, robots, genreList } from "./pages.js";
+import { gamePage, genrePage, genresPage, gamesLikePage, notFoundPage, sitemap, robots, genreList, badgeSvg } from "./pages.js";
 
 const TREND_DECAY = 0.85;
 const MAX_BODY = 4096;
 const REASONS = new Set(["broken", "wrong", "unsafe", "removal"]);
+const HIDE_AFTER_FAILS = 2;   // consecutive failed link checks before a game is hidden
+const CHECKS_PER_RUN = 40;    // stays under the free plan's 50 outbound requests per run
 
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
@@ -16,7 +18,7 @@ const json = (data, status = 200, extra = {}) =>
 let gameList = null; // cached per isolate (games.json only changes on deploy)
 async function loadGames(env, req) {
   if (!gameList) {
-    const r = await env.ASSETS.fetch(new Request(new URL("/games.json", req.url)));
+    const r = await env.ASSETS.fetch(new Request(new URL("/games.json", req ? req.url : "https://playindex.internal/")));
     gameList = (await r.json()).map((g) => ({ genres: [], modes: [], platforms: [], tags: [], added: "2000-01-01", ...g }));
   }
   return gameList;
@@ -43,18 +45,29 @@ async function handlePage(req, env, path) {
   if (path === "/sitemap.xml") return new Response(sitemap({ games, origin }), { headers: { "content-type": "application/xml; charset=utf-8" } });
   // Pages still render (with zero counts) if the database is unavailable.
   const stats = await getStats(env).catch((e) => { console.error(e); return {}; });
+  // Games whose links keep failing are left out of every list and chart.
+  const visible = games.filter((g) => !stats[g.id]?.down);
   let m;
   if ((m = path.match(/^\/game\/([^/]+)\/?$/))) {
-    const id = decodeURIComponent(m[1]);
-    const game = games.find((g) => g.id === id);
-    if (game) return html(gamePage({ game, games, stats, origin }));
+    const game = games.find((g) => g.id === decodeURIComponent(m[1]));
+    if (game) return html(gamePage({ game, games: visible, stats, origin }));
+  } else if ((m = path.match(/^\/games-like\/([^/]+)\/?$/))) {
+    const game = games.find((g) => g.id === decodeURIComponent(m[1]));
+    if (game) return html(gamesLikePage({ game, games: visible, stats, origin }));
+  } else if ((m = path.match(/^\/badge\/([^/]+)\.svg$/))) {
+    const game = games.find((g) => g.id === decodeURIComponent(m[1]));
+    if (game) {
+      return new Response(badgeSvg({ game, games: visible, stats }), {
+        headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" },
+      });
+    }
   } else if ((m = path.match(/^\/genre\/([^/]+)\/?$/))) {
-    const genre = genreList(games).find((x) => x.slug === m[1]);
-    if (genre) return html(genrePage({ genre, games, stats, origin }));
+    const genre = genreList(visible).find((x) => x.slug === m[1]);
+    if (genre) return html(genrePage({ genre, games: visible, stats, origin }));
   } else if (path === "/genres" || path === "/genres/") {
-    return html(genresPage({ games, stats, origin }));
+    return html(genresPage({ games: visible, stats, origin }));
   }
-  return html(notFoundPage({ origin, games }), 404);
+  return html(notFoundPage({ origin, games: visible }), 404);
 }
 
 async function voterHash(req, env) {
@@ -80,13 +93,15 @@ class HttpError extends Error {
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 async function getStats(env) {
-  const [plays, recent, ratings] = await env.DB.batch([
+  const [plays, recent, ratings, likes, down] = await env.DB.batch([
     env.DB.prepare("SELECT game_id, COUNT(*) AS n FROM clicks GROUP BY game_id"),
     env.DB.prepare("SELECT game_id, day, COUNT(*) AS n FROM clicks WHERE day >= date('now','-14 day') GROUP BY game_id, day"),
     env.DB.prepare("SELECT game_id, SUM(stars) AS s, COUNT(*) AS n FROM ratings GROUP BY game_id"),
+    env.DB.prepare("SELECT game_id, COUNT(*) AS n FROM likes GROUP BY game_id"),
+    env.DB.prepare("SELECT game_id, last_ok FROM link_health WHERE fails >= ?").bind(HIDE_AFTER_FAILS),
   ]);
   const out = {};
-  const get = (id) => (out[id] ||= { plays: 0, trend: 0, trendPrev: 0, ratingSum: 0, ratingCount: 0 });
+  const get = (id) => (out[id] ||= { plays: 0, trend: 0, trendPrev: 0, ratingSum: 0, ratingCount: 0, likes: 0 });
   for (const r of plays.results) get(r.game_id).plays = r.n;
   const today = Date.parse(new Date().toISOString().slice(0, 10));
   for (const r of recent.results) {
@@ -96,6 +111,8 @@ async function getStats(env) {
     if (age >= 1) get(r.game_id).trendPrev += r.n * Math.pow(TREND_DECAY, age - 1);
   }
   for (const r of ratings.results) Object.assign(get(r.game_id), { ratingSum: r.s, ratingCount: r.n });
+  for (const r of likes.results) get(r.game_id).likes = r.n;
+  for (const r of down.results) Object.assign(get(r.game_id), { down: true, lastOk: r.last_ok });
   return out;
 }
 
@@ -127,6 +144,17 @@ async function handleApi(req, env, path) {
     return json({ ok: true });
   }
 
+  if (path === "/api/like") {
+    if (!games.has(body.id)) throw new HttpError(404, "Unknown game");
+    if (body.liked) {
+      await env.DB.prepare("INSERT OR IGNORE INTO likes (game_id, voter) VALUES (?, ?)").bind(body.id, voter).run();
+    } else {
+      await env.DB.prepare("DELETE FROM likes WHERE game_id = ? AND voter = ?").bind(body.id, voter).run();
+    }
+    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM likes WHERE game_id = ?").bind(body.id).first();
+    return json({ ok: true, likes: n });
+  }
+
   if (path === "/api/report") {
     const id = body.id == null ? null : String(body.id);
     if (id !== null && !games.has(id)) throw new HttpError(404, "Unknown game");
@@ -155,11 +183,57 @@ async function handleApi(req, env, path) {
   throw new HttpError(404, "Not found");
 }
 
+// ---------- scheduled link check ----------
+// A link counts as broken on a network error, a timeout, 404/410 or a 5xx.
+// 401/403/429 usually mean bot protection, so they neither pass nor fail.
+async function checkOne(url) {
+  try {
+    const res = await fetch(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(10000),
+      headers: { "user-agent": "PlayIndexLinkCheck/1.0", accept: "text/html,*/*" },
+    });
+    res.body?.cancel();
+    if (res.status < 400) return { status: res.status, result: "ok" };
+    if ([401, 403, 429].includes(res.status)) return { status: res.status, result: "unknown" };
+    return { status: res.status, result: "fail" };
+  } catch {
+    return { status: 0, result: "fail" };
+  }
+}
+
+export async function checkLinks(env, limit = CHECKS_PER_RUN) {
+  const games = await loadGames(env);
+  const { results } = await env.DB.prepare("SELECT game_id, checked FROM link_health").all();
+  const lastChecked = new Map(results.map((r) => [r.game_id, r.checked || ""]));
+  // Oldest-checked first, never-checked before everything else.
+  const due = [...games].sort((a, b) => (lastChecked.get(a.id) ?? "").localeCompare(lastChecked.get(b.id) ?? "")).slice(0, limit);
+  const checks = await Promise.all(due.map(async (g) => ({ g, ...(await checkOne(g.url)) })));
+  await env.DB.batch(checks.map(({ g, status, result }) =>
+    env.DB.prepare(
+      `INSERT INTO link_health (game_id, status, fails, checked, last_ok)
+       VALUES (?1, ?2, ?3, datetime('now'), CASE WHEN ?4 THEN datetime('now') END)
+       ON CONFLICT(game_id) DO UPDATE SET
+         status = ?2,
+         fails = CASE ?5 WHEN 'ok' THEN 0 WHEN 'fail' THEN link_health.fails + 1 ELSE link_health.fails END,
+         checked = datetime('now'),
+         last_ok = CASE WHEN ?4 THEN datetime('now') ELSE link_health.last_ok END`
+    ).bind(g.id, status, result === "fail" ? 1 : 0, result === "ok" ? 1 : 0, result)
+  ));
+  const summary = checks.map(({ g, status, result }) => `${g.id}:${result}(${status})`).join(" ");
+  console.log(`link check: ${checks.length} games: ${summary}`);
+  return checks.map(({ g, status, result }) => ({ id: g.id, status, result }));
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(checkLinks(env));
+  },
+
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
     if (!path.startsWith("/api/")) {
-      if (/^\/(game|genre)\/|^\/genres\/?$|^\/(sitemap\.xml|robots\.txt)$/.test(path)) {
+      if (/^\/(game|genre|games-like|badge)\/|^\/genres\/?$|^\/(sitemap\.xml|robots\.txt)$/.test(path)) {
         try { return await handlePage(req, env, path); }
         catch (err) { console.error(err); return new Response("Something went wrong", { status: 500 }); }
       }

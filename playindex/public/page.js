@@ -49,9 +49,47 @@ async function rate(id, stars) {
   toast(`You rated it ${stars} ★`);
 }
 
+function paintLike(id) {
+  const on = !!store.get("pi.liked", {})[id];
+  document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`).forEach((b) => {
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.textContent = on ? "♥ Liked" : "♡ Like";
+  });
+}
+
+async function toggleLike(id) {
+  const liked = store.get("pi.liked", {});
+  const now = !liked[id];
+  try {
+    const r = await fetch("/api/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, liked: now }) });
+    if (!r.ok) throw new Error();
+    const { likes } = await r.json();
+    document.querySelectorAll(`[data-like-count="${CSS.escape(id)}"]`).forEach((el) => { el.textContent = likes; });
+  } catch {
+    toast("Couldn't save your like. Try again.");
+    return;
+  }
+  if (now) liked[id] = 1; else delete liked[id];
+  store.set("pi.liked", liked);
+  paintLike(id);
+}
+
+async function copyFrom(sel, btn) {
+  const el = document.querySelector(sel);
+  if (!el) return;
+  try { await navigator.clipboard.writeText(el.value); }
+  catch { el.select(); document.execCommand?.("copy"); }
+  btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+}
+
 document.addEventListener("click", (e) => {
   const play = e.target.closest("[data-play]");
   if (play) { recordPlay(play.dataset.play); return; }
+  const lk = e.target.closest("[data-like]");
+  if (lk) { toggleLike(lk.dataset.like); return; }
+  const cp = e.target.closest("[data-copy]");
+  if (cp) { copyFrom(cp.dataset.copy, cp); return; }
   const r = e.target.closest("[data-rate]");
   if (r) rate(r.dataset.id, Number(r.dataset.rate));
 });
@@ -61,3 +99,4 @@ document.addEventListener("auxclick", (e) => {
 });
 
 document.querySelectorAll("[data-rate-group]").forEach((g) => paintStars(g.dataset.rateGroup));
+document.querySelectorAll("[data-like]").forEach((b) => paintLike(b.dataset.like));

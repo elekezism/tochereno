@@ -33,6 +33,7 @@ const store = {
 };
 const myRatings = () => store.get("pi.myRatings", {});
 const history = () => store.get("pi.history", []);
+const myLikes = () => store.get("pi.liked", {});
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -69,6 +70,7 @@ function localStats() {
       trend,
       ratingSum: mine[g.id] || 0,
       ratingCount: mine[g.id] ? 1 : 0,
+      likes: myLikes()[g.id] ? 1 : 0,
       today: days.includes(today),
     };
   }
@@ -90,7 +92,9 @@ async function loadStats() {
     : "Preview mode: plays and ratings are saved in this browser only.";
 }
 
-const S = (id) => state.stats[id] || { plays: 0, trend: 0, ratingSum: 0, ratingCount: 0 };
+const S = (id) => state.stats[id] || { plays: 0, trend: 0, ratingSum: 0, ratingCount: 0, likes: 0 };
+// Games whose links failed the last checks are hidden until they work again.
+const visibleGames = () => state.games.filter((g) => !S(g.id).down);
 const bayes = (id) => { const s = S(id); return (PRIOR_MEAN * PRIOR_WEIGHT + s.ratingSum) / (PRIOR_WEIGHT + s.ratingCount); };
 const avg = (id) => { const s = S(id); return s.ratingCount ? s.ratingSum / s.ratingCount : 0; };
 
@@ -98,6 +102,7 @@ const avg = (id) => { const s = S(id); return s.ratingCount ? s.ratingSum / s.ra
 const SORTS = {
   trending: (a, b) => S(b.id).trend - S(a.id).trend || b.added.localeCompare(a.added) || a.title.localeCompare(b.title),
   popular: (a, b) => S(b.id).plays - S(a.id).plays || bayes(b.id) - bayes(a.id),
+  liked: (a, b) => (S(b.id).likes || 0) - (S(a.id).likes || 0) || bayes(b.id) - bayes(a.id) || a.title.localeCompare(b.title),
   rated: (a, b) => bayes(b.id) - bayes(a.id) || S(b.id).ratingCount - S(a.id).ratingCount,
   new: (a, b) => b.added.localeCompare(a.added) || a.title.localeCompare(b.title),
   gems: (a, b) => bayes(b.id) - bayes(a.id),
@@ -105,7 +110,7 @@ const SORTS = {
 
 function filtered() {
   const q = state.q.trim().toLowerCase();
-  let list = state.games.filter((g) => {
+  let list = visibleGames().filter((g) => {
     if (state.genres.size && !g.genres.some((x) => state.genres.has(x))) return false;
     if (state.mode && !g.modes.includes(state.mode)) return false;
     if (state.platform && !g.platforms.includes(state.platform)) return false;
@@ -117,7 +122,7 @@ function filtered() {
   });
   if (state.view === "gems") {
     // well rated (above the prior) but played less than the median game
-    const plays = state.games.map((g) => S(g.id).plays).sort((a, b) => a - b);
+    const plays = visibleGames().map((g) => S(g.id).plays).sort((a, b) => a - b);
     const median = plays[Math.floor(plays.length / 2)] || 0;
     list = list.filter((g) => S(g.id).ratingCount > 0 && avg(g.id) >= 4 && S(g.id).plays <= median);
   }
@@ -158,7 +163,8 @@ function cardHtml(g, rank, prevRank) {
       ${g.creator ? `<small class="muted">by ${esc(g.creator)}</small>` : ""}
       <p class="desc">${esc(g.description)}</p>
       <div class="tags">${[...g.genres, ...g.modes, ...g.tags].map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
-      <div class="stats"><span>▶ <b>${fmt(s.plays)}</b> play${s.plays === 1 ? "" : "s"}</span><span>${rating}</span></div>
+      <div class="stats"><span>▶ <b>${fmt(s.plays)}</b> play${s.plays === 1 ? "" : "s"}</span><span>${rating}</span>
+        <button type="button" class="like-mini ${myLikes()[g.id] ? "on" : ""}" data-like="${esc(g.id)}" aria-pressed="${!!myLikes()[g.id]}" aria-label="Like ${esc(g.title)}">${myLikes()[g.id] ? "♥" : "♡"} ${fmt(s.likes || 0)}</button></div>
     </div>
     <div class="card-foot">
       ${starsHtml(g)}
@@ -179,7 +185,7 @@ function renderSuggestions() {
   const played = new Set(hist);
   const traits = (g) => new Set([...g.genres, ...g.modes, ...g.tags]);
   const base = traits(last);
-  const scored = state.games
+  const scored = visibleGames()
     .filter((g) => g.id !== last.id)
     .map((g) => {
       const t = traits(g);
@@ -201,13 +207,13 @@ function renderSuggestions() {
 
 // Yesterday's trending rank, so cards can show ▲/▼ like a chart.
 function prevTrendingRanks() {
-  const sorted = [...state.games].sort((a, b) =>
+  const sorted = visibleGames().sort((a, b) =>
     (S(b.id).trendPrev || 0) - (S(a.id).trendPrev || 0) || b.added.localeCompare(a.added) || a.title.localeCompare(b.title));
   return new Map(sorted.map((g, i) => [g.id, i + 1]));
 }
 
 function renderPicks() {
-  const picks = state.games.filter((g) => g.featured);
+  const picks = visibleGames().filter((g) => g.featured);
   const showing = picks.length && !state.q && !state.genres.size && !state.mode && !state.platform;
   $("#picks").hidden = !showing;
   if (!showing) return;
@@ -227,7 +233,7 @@ function render() {
   $("#empty").hidden = list.length > 0;
   $("#more").hidden = list.length <= state.limit;
   $("#more").textContent = `Show more (${list.length - shown.length} left)`;
-  const labels = { trending: "Trending this week", popular: "Most played", rated: "Top rated", new: "Newest additions", gems: "Hidden gems: highly rated, less played" };
+  const labels = { trending: "Trending this week", popular: "Most played", rated: "Top rated", new: "Newest additions", gems: "Hidden gems: highly rated, less played", liked: "Most liked" };
   $("#meta").textContent = `${labels[state.view]} · ${list.length} game${list.length === 1 ? "" : "s"}`;
   renderPicks();
   renderSuggestions();
@@ -301,6 +307,23 @@ function wireDialog(dialog, onSend) {
   });
 }
 
+async function toggleLike(id) {
+  const liked = myLikes();
+  const now = !liked[id];
+  if (now) liked[id] = 1; else delete liked[id];
+  if (state.live) {
+    try {
+      const r = await post("like", { id, liked: now });
+      state.stats[id] = { ...S(id), likes: r.likes ?? S(id).likes };
+    } catch { toast("Couldn't save your like. Try again."); return; }
+    store.set("pi.liked", liked);
+  } else {
+    store.set("pi.liked", liked);
+    state.stats = localStats();
+  }
+  render();
+}
+
 let reportId = null;
 function openReport(id, reason) {
   reportId = id;
@@ -314,6 +337,8 @@ function bind() {
   document.addEventListener("click", (e) => {
     const play = e.target.closest("[data-play]");
     if (play) { recordPlay(play.dataset.play); return; } // default action opens the new tab
+    const lk = e.target.closest("[data-like]");
+    if (lk) { toggleLike(lk.dataset.like); return; }
     const r = e.target.closest("[data-rate]");
     if (r) { rate(r.dataset.id, Number(r.dataset.rate)); return; }
     const rep = e.target.closest("[data-report]");

@@ -39,3 +39,21 @@ CREATE TABLE IF NOT EXISTS submissions (
   status      TEXT NOT NULL DEFAULT 'pending',
   created     TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- One like per visitor per game; unliking deletes the row.
+CREATE TABLE IF NOT EXISTS likes (
+  game_id TEXT NOT NULL,
+  voter   TEXT NOT NULL,
+  created TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (game_id, voter)
+);
+
+-- Results of the scheduled link check. A game with fails >= 2 is hidden
+-- from lists until a check succeeds again.
+CREATE TABLE IF NOT EXISTS link_health (
+  game_id TEXT PRIMARY KEY,
+  status  INTEGER,                -- last HTTP status (0 = network error / timeout)
+  fails   INTEGER NOT NULL DEFAULT 0,
+  checked TEXT,
+  last_ok TEXT
+);
