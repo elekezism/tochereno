@@ -1,0 +1,46 @@
+[
+  {
+    "id": "pokearena2d",
+    "title": "PokeArena 2D",
+    "url": "https://www.pokearena2d.com/",
+    "description": "Fast 2D arena battles: pick a fighter and take on other players in real time.",
+    "genres": ["Arena", "Action"],
+    "modes": ["Multiplayer", "PvP"],
+    "platforms": ["Desktop"],
+    "tags": ["2D", "Fan game"],
+    "added": "2026-12-01"
+  },
+  {
+    "id": "pokemon-rivals-royale",
+    "title": "Pokémon Rivals Royale",
+    "url": "https://pokemonrivalsroyale.com/",
+    "description": "Battle royale showdown: drop in, power up and be the last trainer standing.",
+    "genres": ["Battle Royale", "Action"],
+    "modes": ["Multiplayer", "PvP"],
+    "platforms": ["Desktop"],
+    "tags": ["Fan game"],
+    "added": "2026-12-02"
+  },
+  {
+    "id": "pokeroes",
+    "title": "POKEROES",
+    "url": "https://elekezism.github.io/POKEROES/",
+    "description": "Assemble a team of heroes and battle your way through a browser RPG adventure.",
+    "genres": ["RPG", "Strategy"],
+    "modes": ["Single-player"],
+    "platforms": ["Desktop", "Mobile"],
+    "tags": ["Pixel art", "Fan game"],
+    "added": "2026-12-03"
+  },
+  {
+    "id": "zeldamon",
+    "title": "Zeldamon",
+    "url": "https://zeldamon.pages.dev/",
+    "description": "Explore an action-adventure world while catching and training monsters.",
+    "genres": ["Adventure", "Monster Catcher"],
+    "modes": ["Single-player"],
+    "platforms": ["Desktop"],
+    "tags": ["Pixel art", "Fan game"],
+    "added": "2026-12-04"
+  }
+]

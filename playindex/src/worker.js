@@ -1,0 +1,131 @@
+// PlayIndex API (Cloudflare Worker + D1). Static files in ../public are served
+// by the assets binding; only /api/* reaches this code.
+
+const TREND_DECAY = 0.85;
+const MAX_BODY = 4096;
+const REASONS = new Set(["broken", "wrong", "unsafe", "removal"]);
+
+const json = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", ...extra },
+  });
+
+let gameIds = null; // cached per isolate
+async function knownGames(env, req) {
+  if (!gameIds) {
+    const r = await env.ASSETS.fetch(new Request(new URL("/games.json", req.url)));
+    gameIds = new Set((await r.json()).map((g) => g.id));
+  }
+  return gameIds;
+}
+
+async function voterHash(req, env) {
+  const ip = req.headers.get("cf-connecting-ip") || "0.0.0.0";
+  const ua = req.headers.get("user-agent") || "";
+  const data = new TextEncoder().encode(`${env.VOTER_SALT || "playindex"}|${ip}|${ua}`);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(buf)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function readBody(req) {
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > MAX_BODY) throw new HttpError(413, "Request too large");
+  const text = await req.text();
+  if (text.length > MAX_BODY) throw new HttpError(413, "Request too large");
+  try { return JSON.parse(text || "{}"); } catch { throw new HttpError(400, "Invalid JSON"); }
+}
+
+class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+async function stats(env) {
+  const [plays, recent, ratings] = await env.DB.batch([
+    env.DB.prepare("SELECT game_id, COUNT(*) AS n FROM clicks GROUP BY game_id"),
+    env.DB.prepare("SELECT game_id, day, COUNT(*) AS n FROM clicks WHERE day >= date('now','-14 day') GROUP BY game_id, day"),
+    env.DB.prepare("SELECT game_id, SUM(stars) AS s, COUNT(*) AS n FROM ratings GROUP BY game_id"),
+  ]);
+  const out = {};
+  const get = (id) => (out[id] ||= { plays: 0, trend: 0, ratingSum: 0, ratingCount: 0 });
+  for (const r of plays.results) get(r.game_id).plays = r.n;
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  for (const r of recent.results) {
+    const age = Math.max(0, Math.round((today - Date.parse(r.day)) / 864e5));
+    get(r.game_id).trend += r.n * Math.pow(TREND_DECAY, age);
+  }
+  for (const r of ratings.results) Object.assign(get(r.game_id), { ratingSum: r.s, ratingCount: r.n });
+  return out;
+}
+
+async function handleApi(req, env, path) {
+  if (path === "/api/stats" && req.method === "GET") {
+    return json(await stats(env), 200, { "cache-control": "no-store" });
+  }
+  if (req.method !== "POST") throw new HttpError(405, "Method not allowed");
+
+  const body = await readBody(req);
+  const voter = await voterHash(req, env);
+  const games = await knownGames(env, req);
+
+  if (path === "/api/click") {
+    if (!games.has(body.id)) throw new HttpError(404, "Unknown game");
+    await env.DB.prepare("INSERT OR IGNORE INTO clicks (game_id, day, voter) VALUES (?, date('now'), ?)")
+      .bind(body.id, voter).run();
+    return json({ ok: true });
+  }
+
+  if (path === "/api/rate") {
+    const stars = Number(body.stars);
+    if (!games.has(body.id)) throw new HttpError(404, "Unknown game");
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new HttpError(400, "Stars must be 1-5");
+    await env.DB.prepare(
+      `INSERT INTO ratings (game_id, voter, stars) VALUES (?, ?, ?)
+       ON CONFLICT(game_id, voter) DO UPDATE SET stars = excluded.stars, updated = datetime('now')`
+    ).bind(body.id, voter, stars).run();
+    return json({ ok: true });
+  }
+
+  if (path === "/api/report") {
+    const id = body.id == null ? null : String(body.id);
+    if (id !== null && !games.has(id)) throw new HttpError(404, "Unknown game");
+    if (!REASONS.has(body.reason)) throw new HttpError(400, "Pick a reason");
+    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE voter = ? AND created >= datetime('now','-1 day')").bind(voter).first();
+    if (n >= 10) throw new HttpError(429, "Too many reports today. Try again tomorrow.");
+    await env.DB.prepare("INSERT INTO reports (game_id, reason, details, voter) VALUES (?, ?, ?, ?)")
+      .bind(id, body.reason, str(body.details, 500), voter).run();
+    return json({ ok: true });
+  }
+
+  if (path === "/api/submit") {
+    const title = str(body.title, 80);
+    const url = str(body.url, 300);
+    let parsed;
+    try { parsed = new URL(url); } catch { throw new HttpError(400, "Enter a valid game URL"); }
+    if (!title) throw new HttpError(400, "Enter a title");
+    if (parsed.protocol !== "https:") throw new HttpError(400, "The game URL must start with https://");
+    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM submissions WHERE voter = ? AND created >= datetime('now','-1 day')").bind(voter).first();
+    if (n >= 5) throw new HttpError(429, "Too many submissions today. Try again tomorrow.");
+    await env.DB.prepare("INSERT INTO submissions (title, url, description, genre, contact, voter) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(title, parsed.href, str(body.description, 300), str(body.genre, 60), str(body.contact, 120), voter).run();
+    return json({ ok: true });
+  }
+
+  throw new HttpError(404, "Not found");
+}
+
+export default {
+  async fetch(req, env) {
+    const path = new URL(req.url).pathname;
+    if (!path.startsWith("/api/")) return env.ASSETS.fetch(req);
+    try {
+      return await handleApi(req, env, path);
+    } catch (err) {
+      if (err instanceof HttpError) return json({ error: err.message }, err.status);
+      console.error(err);
+      return json({ error: "Something went wrong" }, 500);
+    }
+  },
+};
