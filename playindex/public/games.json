@@ -88,6 +88,27 @@
     "featured": true
   },
   {
+    "id": "pokefable-online",
+    "title": "PokeFable Online",
+    "url": "https://pokefableonline.com/",
+    "description": "An online monster-catching RPG fan game: explore, build a team and battle in your browser.",
+    "genres": [
+      "RPG",
+      "Monster Catcher"
+    ],
+    "modes": [
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop"
+    ],
+    "tags": [
+      "Fan game"
+    ],
+    "added": "2026-12-08",
+    "needsReview": true
+  },
+  {
     "id": "timber-trek-idle-lumberjack",
     "title": "Timber Trek: Idle Lumberjack",
     "url": "https://pixelpicked.com/play/2fyDcIGMIVc/timber-trek-idle-lumberjack",
