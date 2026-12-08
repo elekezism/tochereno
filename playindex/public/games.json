@@ -109,6 +109,42 @@
     "needsReview": true
   },
   {
+    "id": "fish-of-ganymede",
+    "title": "Fish of Ganymede",
+    "url": "https://www.fishofganymede.com/",
+    "description": "Raise and breed glowing alien fish in a deep-sea station under Jupiter's moon, then trade them with other players.",
+    "about": "Your aquarium sits 12,400 metres below the ice of Ganymede, and every fish in it is grown from its own genome and drawn in 3D, so no two look alike. Feed them, watch them swim, and dive for wild fish to add new traits to your collection.\n\nIt's also a gentle online game: other stations share the same ocean, so you can trade fish, enter the daily fish show and race other players to discover new species. It runs in the browser on desktop and phone, with no download.",
+    "howToPlay": "Click or tap through the short intro and pick a username. Feed your fish, dive to catch new ones, then breed pairs to combine the traits you like.",
+    "genres": [
+      "Simulation",
+      "Casual"
+    ],
+    "modes": [
+      "Single-player",
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "3D",
+      "Cozy",
+      "Breeding",
+      "Virtual pet",
+      "MMO"
+    ],
+    "image": "/media/fish-of-ganymede/cover.webp",
+    "screenshots": [
+      "/media/fish-of-ganymede/shot-1.webp",
+      "/media/fish-of-ganymede/shot-2.webp",
+      "/media/fish-of-ganymede/shot-3.webp"
+    ],
+    "preview": "/media/fish-of-ganymede/preview.gif",
+    "added": "2026-12-08",
+    "addedBy": "bot"
+  },
+  {
     "id": "timber-trek-idle-lumberjack",
     "title": "Timber Trek: Idle Lumberjack",
     "url": "https://pixelpicked.com/play/2fyDcIGMIVc/timber-trek-idle-lumberjack",

@@ -102,7 +102,13 @@ async function waitForQuiet(page, ms) {
 
 async function dismissPopups(page) {
   // Buttons that dismiss consent popups or move past title/menu screens...
-  const words = /^(accept( all)?|agree|i agree|got it|ok(ay)?|allow( all)?|close|dismiss|no,? thanks|not now|maybe later|skip|let'?s go|begin|new game|(continue|play|start|tap|click|resume)\b.{0,24})$/i;
+  // Cookie banners: prefer the privacy-friendly choice when there is one.
+  const cookieMin = /^(only necessary|necessary only|only essential|essential only|reject( all)?|decline( all)?)$/i;
+  for (const frame of page.frames()) {
+    const c = frame.getByRole("button", { name: cookieMin }).first();
+    if (await c.isVisible({ timeout: 300 }).catch(() => false)) { await c.click({ timeout: 1500 }).catch(() => {}); await sleep(400); }
+  }
+  const words = /^(accept( all)?|agree|i agree|got it|ok(ay)?(,? that'?s fine)?|allow( all)?|close|dismiss|no,? thanks|not now|maybe later|skip|let'?s go|begin|new game|(continue|play|start|tap|click|resume)\b.{0,24})$/i;
   // ...but never ones that buy, install, sign in or leave the game.
   const avoid = /(buy|purchase|download|install|sign|log ?in|register|subscribe|store|google|apple|facebook|discord|twitter|github|e-?mail|account|join|create|follow|vote|newsletter|share|watch ad|rate us|premium|\$|\bwith\b)/i;
   let clicked = 0;
@@ -193,6 +199,12 @@ async function captureGame(url, { seconds = 10 } = {}) {
     const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
     await page.mouse.click(cx, cy).catch(() => {});
     await sleep(1200);
+    // Games that draw their own buttons on a canvas usually put "Play"/"Continue"
+    // low in the middle, below the title. Try there too.
+    if (rect.tag === "canvas" || rect.tag === "iframe") {
+      await page.mouse.click(cx, rect.y + rect.h * 0.84).catch(() => {});
+      await sleep(1200);
+    }
     await page.keyboard.press("Enter").catch(() => {});
     await sleep(500);
     await page.keyboard.press("Space").catch(() => {});
@@ -215,7 +227,7 @@ async function captureGame(url, { seconds = 10 } = {}) {
           if (i % 3 === 0) {
             // click somewhere in the game area (puzzle / card / menu games)
             const px = rect.x + rect.w * (0.25 + 0.5 * Math.random());
-            const py = rect.y + rect.h * (0.3 + 0.5 * Math.random());
+            const py = rect.y + rect.h * (0.25 + 0.65 * Math.random());
             await page.mouse.click(px, py).catch(() => {});
             // A click that navigated the whole page away (ad, store link): go back.
             if (new URL(page.url()).host !== home) await page.goBack({ timeout: 8000 }).catch(() => {});
@@ -248,6 +260,8 @@ async function captureGame(url, { seconds = 10 } = {}) {
       await waitForQuiet(page, 30000);
       await dismissPopups(page);
       await page.mouse.click(rect.x + rect.w / 2, rect.y + rect.h / 2).catch(() => {});
+      await sleep(800);
+      await page.mouse.click(rect.x + rect.w / 2, rect.y + rect.h * 0.84).catch(() => {});
       await sleep(1000);
       round = await playRound(seconds);
     }
