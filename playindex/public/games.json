@@ -145,6 +145,41 @@
     "addedBy": "bot"
   },
   {
+    "id": "swingverse",
+    "title": "Swingverse",
+    "url": "https://swingverse.org/",
+    "description": "Swing on a rope between skyscrapers at sunset and race the clock through 17 checkpoints in a 3D city.",
+    "about": "Swingverse is all about momentum. Catch a line between towers, swoop low through the street and let go on the upswing to fly on to the next roof. Run up walls, zip to ledges and dive off the tallest spire to build speed.\n\nThere are two cities, Manhattan and Sunset City, each with a 17-checkpoint time trial that shows split times against your best run. You can also leave the route and just explore. It runs in the browser on computers, phones and tablets. It's an open-source game by Jake Fitzgerald, and this site hosts its own copy of it.",
+    "howToPlay": "W A S D to move and climb. Hold E to swing and release on the upswing; Space to jump or zip to a point; Shift to sprint, Q to dive. On a phone, hold Swing and drag to aim. Gamepads work too.",
+    "genres": [
+      "Action",
+      "Arcade"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "3D",
+      "Time trial",
+      "Parkour",
+      "Open source"
+    ],
+    "creator": "Jake Fitzgerald",
+    "image": "/media/swingverse/cover.webp",
+    "screenshots": [
+      "/media/swingverse/shot-1.webp",
+      "/media/swingverse/shot-2.webp",
+      "/media/swingverse/shot-3.webp"
+    ],
+    "preview": "/media/swingverse/preview.gif",
+    "added": "2026-12-18",
+    "addedBy": "bot"
+  },
+  {
     "id": "timber-trek-idle-lumberjack",
     "title": "Timber Trek: Idle Lumberjack",
     "url": "https://pixelpicked.com/play/2fyDcIGMIVc/timber-trek-idle-lumberjack",
