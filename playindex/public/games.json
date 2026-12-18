@@ -180,6 +180,38 @@
     "addedBy": "bot"
   },
   {
+    "id": "inkline-town",
+    "title": "Inkline Town",
+    "url": "https://inkline.typeonce.games/",
+    "description": "Grow a hand-drawn town from one town hall to a busy settlement before the clock runs out.",
+    "about": "Inkline Town is a calm city builder drawn in clean ink lines. You start with a town hall and a few coins, lay homes along the roads so settlers move in, then add a lumberjack, a sawmill, a fishery and more to keep planks, food and stone coming in.\n\nEach game has a goal population and a time limit, with winters to get through along the way. Map overlays show desirability, fire, health and order, so you can spot trouble before it spreads. Pick a small, medium or large piece of land and how rich it is, and a step-by-step guide walks you through founding the town.",
+    "howToPlay": "Click Start new, then follow the guide: pick homes and drag them along the road, then build roads, workplaces and services. Use the speed buttons to fast-forward. Keyboard shortcuts: R road, H homes, B build, X bulldoze.",
+    "genres": [
+      "Simulation",
+      "Strategy"
+    ],
+    "modes": [
+      "Single-player"
+    ],
+    "platforms": [
+      "Desktop"
+    ],
+    "tags": [
+      "City builder",
+      "Isometric",
+      "Hand-drawn"
+    ],
+    "creator": "Sandro Maglione",
+    "image": "/media/inkline-town/cover.webp",
+    "screenshots": [
+      "/media/inkline-town/shot-1.webp",
+      "/media/inkline-town/shot-2.webp"
+    ],
+    "preview": "/media/inkline-town/preview.gif",
+    "added": "2026-12-18",
+    "addedBy": "bot"
+  },
+  {
     "id": "timber-trek-idle-lumberjack",
     "title": "Timber Trek: Idle Lumberjack",
     "url": "https://pixelpicked.com/play/2fyDcIGMIVc/timber-trek-idle-lumberjack",
