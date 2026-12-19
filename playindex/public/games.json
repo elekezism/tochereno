@@ -19,7 +19,8 @@
       "2D",
       "Fan game"
     ],
-    "added": "2026-12-01"
+    "added": "2026-12-01",
+    "embed": false
   },
   {
     "id": "pokemon-rivals-royale",
@@ -40,7 +41,16 @@
     "tags": [
       "Fan game"
     ],
-    "added": "2026-12-02"
+    "added": "2026-12-02",
+    "embed": true,
+    "image": "/media/pokemon-rivals-royale/cover.webp",
+    "screenshots": [
+      "/media/pokemon-rivals-royale/shot-1.webp",
+      "/media/pokemon-rivals-royale/shot-2.webp",
+      "/media/pokemon-rivals-royale/shot-3.webp"
+    ],
+    "preview": "/media/pokemon-rivals-royale/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "pokeroes",
@@ -63,7 +73,17 @@
       "Fan game"
     ],
     "added": "2026-12-03",
-    "featured": true
+    "featured": true,
+    "embed": true,
+    "image": "/media/pokeroes/cover.webp",
+    "screenshots": [
+      "/media/pokeroes/shot-1.webp",
+      "/media/pokeroes/shot-2.webp",
+      "/media/pokeroes/shot-3.webp",
+      "/media/pokeroes/shot-4.webp"
+    ],
+    "preview": "/media/pokeroes/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "zeldamon",
@@ -85,7 +105,15 @@
       "Fan game"
     ],
     "added": "2026-12-04",
-    "featured": true
+    "featured": true,
+    "embed": true,
+    "image": "/media/zeldamon/cover.webp",
+    "screenshots": [
+      "/media/zeldamon/shot-1.webp",
+      "/media/zeldamon/shot-2.webp"
+    ],
+    "preview": "/media/zeldamon/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "pokefable-online",
@@ -106,7 +134,8 @@
       "Fan game"
     ],
     "added": "2026-12-08",
-    "needsReview": true
+    "needsReview": true,
+    "embed": false
   },
   {
     "id": "fish-of-ganymede",
@@ -312,7 +341,16 @@
     ],
     "creator": "Studio Kucma",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/dots-good/cover.webp",
+    "screenshots": [
+      "/media/dots-good/shot-1.webp",
+      "/media/dots-good/shot-2.webp",
+      "/media/dots-good/shot-3.webp"
+    ],
+    "preview": "/media/dots-good/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "quillblade-draw-slash",
