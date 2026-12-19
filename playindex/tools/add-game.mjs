@@ -501,9 +501,10 @@ export async function checkEmbed(url, { wait = 8000 } = {}) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
-    let headerBlock = "";
+    let headerBlock = "", failedDoc = "";
     page.on("response", (r) => {
       if (r.request().frame() === page.mainFrame() || r.request().resourceType() !== "document") return;
+      if (r.status() >= 400) failedDoc ||= `${new URL(r.url()).host} answered HTTP ${r.status()}`;
       const h = r.headers();
       const xfo = (h["x-frame-options"] || "").toLowerCase();
       const fa = /frame-ancestors([^;]*)/i.exec(h["content-security-policy"] || "")?.[1]?.trim() ?? null;
@@ -519,8 +520,13 @@ export async function checkEmbed(url, { wait = 8000 } = {}) {
     await sleep(wait);
     if (!page.url().startsWith("https://playindex.invalid/")) return { embed: false, reason: "the game navigates the whole page away when framed" };
     if (headerBlock) return { embed: false, reason: headerBlock };
-    const frame = page.frames().find((f) => f !== page.mainFrame());
+    if (failedDoc) return { embed: false, reason: `part of the game didn't load (${failedDoc})` };
+    const frame = page.frames().find((f) => f.parentFrame() === page.mainFrame());
     if (!frame || frame.url().startsWith("chrome-error:") || frame.url() === "about:blank") return { embed: false, reason: "the frame didn't load" };
+    // Games often run in a frame of their own inside the page (e.g. a build server).
+    // If any of those was refused or failed, the game won't run when embedded.
+    const broken = page.frames().filter((f) => f !== page.mainFrame() && f.url().startsWith("chrome-error:"));
+    if (broken.length) return { embed: false, reason: "part of the game was blocked from loading inside a frame" };
     const text = await frame.evaluate(() => document.body?.innerText?.slice(0, 400) || "").catch(() => "");
     if (/refused to connect|can.t be (embedded|displayed) in a frame/i.test(text)) return { embed: false, reason: "the site refused to be framed" };
     return { embed: true, reason: "" };
