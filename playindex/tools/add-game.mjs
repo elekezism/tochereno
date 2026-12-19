@@ -472,6 +472,17 @@ export async function makeCover(buf, file) {
     .webp({ quality: 80 }).toFile(file);
 }
 
+// Index of the screenshot with the most detail (highest image entropy): real
+// gameplay beats a loading splash or a near-empty "tap to start" screen.
+export async function bestCoverIndex(shots) {
+  let best = shots.length - 1, top = -1;
+  for (const [i, s] of shots.entries()) {
+    const { entropy } = await sharp(s.buf).resize(320, 180, { fit: "inside" }).stats();
+    if (entropy > top) { top = entropy; best = i; }
+  }
+  return best;
+}
+
 // Writes cover.webp, shot-N.webp and preview.gif into outDir.
 export async function saveMedia(outDir, shots, coverIdx, gif) {
   await fs.mkdir(outDir, { recursive: true });
@@ -577,7 +588,7 @@ async function main() {
   })();
   if (games.some((g) => g.id === id)) fail(`The id "${id}" is already used. Pass a different --id.`);
 
-  const coverIdx = Math.min(Math.max(0, listing.cover_index), shots.length - 1);
+  const coverIdx = args["no-ai"] ? await bestCoverIndex(shots) : Math.min(Math.max(0, listing.cover_index), shots.length - 1);
   const host = parsedUrl.hostname.replace(/^www\./, "");
   log("Checking whether the game can be played inside a PlayIndex page…");
   const embedCheck = await checkEmbed(url);

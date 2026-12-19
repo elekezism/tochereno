@@ -15,7 +15,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { captureGame, pickScreenshots, buildGif, saveMedia, checkEmbed, log } from "./add-game.mjs";
+import { captureGame, pickScreenshots, buildGif, saveMedia, checkEmbed, bestCoverIndex, log } from "./add-game.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..");
@@ -62,13 +62,17 @@ async function main() {
         if (blank || !shots.length) {
           results.skipped.push(`${g.id}: every frame was blank`);
           log("Skipped media: every captured frame was blank");
+        } else if (shots.length === 1 && motion < 0.5) {
+          // One still frame after all the retries: almost always a loading screen.
+          results.skipped.push(`${g.id}: never got past its loading screen`);
+          log("Skipped media: the game never got past its loading screen");
         } else {
           // A GIF of a screen that barely moves (a loading or title screen) adds nothing.
           const gif = motion >= 1 ? await buildGif(frames) : null;
           const outDir = path.join(MEDIA_DIR, g.id);
           if (!flag("dry-run")) {
             await fs.rm(outDir, { recursive: true, force: true });
-            await saveMedia(outDir, shots, shots.length - 1, gif);
+            await saveMedia(outDir, shots, await bestCoverIndex(shots), gif);
           }
           g.image = `/media/${g.id}/cover.webp`;
           g.screenshots = shots.map((_, i) => `/media/${g.id}/shot-${i + 1}.webp`);
