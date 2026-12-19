@@ -8,7 +8,8 @@
     "db:init": "wrangler d1 execute playindex --remote --file=schema.sql",
     "db:init:local": "wrangler d1 execute playindex --local --file=schema.sql",
     "add-game": "node tools/add-game.mjs",
-    "build:static": "node tools/build-static.mjs"
+    "build:static": "node tools/build-static.mjs",
+    "capture-media": "node tools/capture-media.mjs"
   },
   "devDependencies": {
     "gifenc": "^1.0.3",

@@ -1,0 +1,77 @@
+# Captures screenshots, covers and gameplay GIFs for games already listed, and
+# re-checks which games can be played inside PlayIndex ("Play here").
+# Run it from the Actions tab: "Capture game media" → Run workflow.
+# Afterwards the site is republished to GitHub Pages.
+name: Capture game media
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 'Which games: "missing" (no cover yet), "all", or game ids separated by spaces'
+        required: true
+        default: missing
+        type: string
+      redo:
+        description: "Replace media the games already have"
+        type: boolean
+        default: false
+      embed_only:
+        description: "Only re-check which games can be played on PlayIndex (no screenshots)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "41 3 * * 1"   # Mondays: media for games added without any, and a fresh embed check
+
+permissions:
+  contents: write
+
+concurrency:
+  group: add-game   # shares games.json with the "Add a game" workflow
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: playindex
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: playindex/package-lock.json
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Capture
+        env:
+          GAMES: ${{ inputs.games || 'missing' }}
+          REDO: ${{ inputs.redo || false }}
+          EMBED_ONLY: ${{ inputs.embed_only || false }}
+        run: |
+          git config user.name "playindex-bot"
+          git config user.email "playindex-bot@users.noreply.github.com"
+          args=(--commit)
+          case "$GAMES" in
+            missing) args+=(--missing) ;;
+            all) args+=(--all) ;;
+            *) read -ra ids <<< "$GAMES"; args+=("${ids[@]}") ;;
+          esac
+          [ "$REDO" = "true" ] && args+=(--redo)
+          [ "$EMBED_ONLY" = "true" ] && args+=(--embed-only)
+          node tools/capture-media.mjs "${args[@]}"
+          # The weekly run also refreshes the "Play here" check for every game.
+          if [ "${{ github.event_name }}" = "schedule" ]; then node tools/capture-media.mjs --all --embed-only --commit; fi
+
+      - name: Push
+        run: git push
+
+  pages:
+    needs: capture
+    uses: ./.github/workflows/pages.yml

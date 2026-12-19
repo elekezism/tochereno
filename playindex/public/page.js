@@ -96,7 +96,38 @@ async function copyFrom(sel, btn) {
   btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Copy"; }, 1500);
 }
 
+// ---------- in-page player ----------
+function openPlayer(id) {
+  const box = document.querySelector(`[data-player="${CSS.escape(id)}"]`);
+  if (!box) return;
+  const holder = box.querySelector(".player-frame");
+  if (!holder.firstChild) {
+    const f = document.createElement("iframe");
+    f.src = box.dataset.src;
+    f.title = box.getAttribute("aria-label") || "Game";
+    f.allow = "autoplay; fullscreen; gamepad; clipboard-write; accelerometer; gyroscope; screen-wake-lock";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-orientation-lock allow-presentation");
+    holder.append(f);
+    recordPlay(id);
+  }
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+  setTimeout(() => holder.firstChild?.focus(), 400);
+}
+function closePlayer(box) {
+  box.querySelector(".player-frame").replaceChildren(); // stops the game and its sound
+  box.hidden = true;
+}
+
 document.addEventListener("click", (e) => {
+  const here = e.target.closest("[data-play-here]");
+  if (here) { openPlayer(here.dataset.playHere); return; }
+  const fs = e.target.closest("[data-player-fullscreen]");
+  if (fs) { const box = fs.closest(".player"); (box.requestFullscreen || box.webkitRequestFullscreen)?.call(box); return; }
+  const close = e.target.closest("[data-player-close]");
+  if (close) { closePlayer(close.closest(".player")); return; }
   const play = e.target.closest("[data-play]");
   if (play) { recordPlay(play.dataset.play); return; }
   const lk = e.target.closest("[data-like]");
@@ -113,3 +144,9 @@ document.addEventListener("auxclick", (e) => {
 
 document.querySelectorAll("[data-rate-group]").forEach((g) => paintStars(g.dataset.rateGroup));
 document.querySelectorAll("[data-like]").forEach((b) => paintLike(b.dataset.like));
+
+// /game/<id>/#play opens the player straight away (links from the home page).
+if (location.hash === "#play") {
+  const box = document.querySelector("[data-player]");
+  if (box) openPlayer(box.dataset.player);
+}

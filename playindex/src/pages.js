@@ -134,6 +134,24 @@ function rowCard(g, rank, stats, extra = "") {
 
 const canonicalFor = (origin, g) => `${origin}/game/${encodeURIComponent(g.id)}`;
 
+// In-page player for games whose sites allow being framed (g.embed, set by the
+// bots after a real test). Nothing loads until the visitor presses Play here.
+// The sandbox lets the game run, keep its saves and open its own links in new
+// tabs, but not navigate or redirect PlayIndex itself.
+function playerSection(g, where) {
+  return `<section class="player" id="play" data-player="${esc(g.id)}" data-src="${esc(safeUrl(g.url))}" hidden aria-label="${esc(g.title)} player">
+      <div class="player-bar">
+        <span class="small muted">Playing <b>${esc(g.title)}</b> from ${esc(where)}. The game and its content belong to its creator.</span>
+        <span class="player-actions">
+          <button type="button" class="btn btn-ghost" data-player-fullscreen>⛶ Fullscreen</button>
+          <a class="btn btn-ghost" ${playAttrs(g)}>Open on ${esc(where)} ↗</a>
+          <button type="button" class="btn btn-ghost" data-player-close aria-label="Close the player">✕</button>
+        </span>
+      </div>
+      <div class="player-frame"></div>
+    </section>`;
+}
+
 // Long description, how-to-play, gameplay GIF and screenshots (written and
 // captured by tools/add-game.mjs). Shows nothing for games without them.
 function aboutSection(g) {
@@ -141,12 +159,13 @@ function aboutSection(g) {
   const shots = (g.screenshots || []).filter(Boolean);
   if (!paras.length && !g.howToPlay && !g.preview && !shots.length) return "";
   return `<section class="section about">
-      <h2>About ${esc(g.title)}</h2>
+      <h2>${paras.length || g.howToPlay ? `About ${esc(g.title)}` : "Gameplay"}</h2>
       <div class="about-grid">
         <div class="prose">
           ${paras.map((p) => `<p>${esc(p)}</p>`).join("")}
           ${g.howToPlay ? `<h3>How to play</h3><p>${esc(g.howToPlay)}</p>` : ""}
-          ${g.addedBy === "bot" ? `<p class="small muted">Description and media were made by our listing bot from a short play session${g.needsReview ? " and are waiting for a human check" : ""}. Spotted a mistake? <a href="/?report=${encodeURIComponent(g.id)}">Tell us</a>.</p>` : ""}
+          ${!paras.length && !g.howToPlay ? `<p>${esc(g.description)}</p>` : ""}
+          ${g.addedBy === "bot" ? `<p class="small muted">Description and media were made by our listing bot from a short play session${g.needsReview ? " and are waiting for a human check" : ""}. Spotted a mistake? <a href="/?report=${encodeURIComponent(g.id)}">Tell us</a>.</p>` : g.mediaBy === "bot" ? `<p class="small muted">Screenshots were captured by our bot during a short play session.</p>` : ""}
         </div>
         ${g.preview ? `<figure class="preview"><img src="${esc(g.preview)}" alt="Gameplay clip of ${esc(g.title)}" loading="lazy"><figcaption class="small muted">Gameplay</figcaption></figure>` : ""}
       </div>
@@ -193,8 +212,11 @@ export function gamePage({ game: g, games, stats, origin }) {
         <p class="lead">${esc(g.description)}</p>
         <div class="tags">${[...g.genres.map((x) => `<a class="tag" href="/genre/${esc(slugify(x))}">${esc(x)}</a>`), ...[...g.modes, ...g.platforms, ...g.tags].map((t) => `<span class="tag">${esc(t)}</span>`)].join("")}</div>
         <div class="play-row">
-          <a class="btn btn-big" ${playAttrs(g)}>Play now ↗</a>
-          <span class="muted small">Opens <b>${esc(where)}</b> in a new tab${g.source ? ` · hosted by ${esc(g.source)}` : ""}</span>
+          ${g.embed
+            ? `<button type="button" class="btn btn-big" data-play-here="${esc(g.id)}">▶ Play here</button>
+          <a class="btn btn-ghost" ${playAttrs(g)}>Open on ${esc(where)} ↗</a>`
+            : `<a class="btn btn-big" ${playAttrs(g)}>Play now ↗</a>
+          <span class="muted small">Opens <b>${esc(where)}</b> in a new tab${g.source ? ` · hosted by ${esc(g.source)}` : ""}</span>`}
         </div>
         ${STATIC ? "" : `<dl class="facts">
           <div><dt>Trending</dt><dd>${rankText(overall, games.length)}</dd></div>
@@ -213,6 +235,7 @@ export function gamePage({ game: g, games, stats, origin }) {
         </div>
       </div>
     </article>
+    ${g.embed ? playerSection(g, where) : ""}
     ${aboutSection(g)}
     ${more.length ? `<section class="section">
       <div class="section-head"><h2>More like ${esc(g.title)}</h2><a href="/games-like/${esc(g.id)}">See all games like ${esc(g.title)} →</a></div>

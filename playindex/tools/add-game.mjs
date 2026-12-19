@@ -26,7 +26,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -457,6 +457,67 @@ function canonicalGenre(name, existing) {
   return existing.find((g) => g.toLowerCase() === n.toLowerCase()) || n.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// 960x540 cover. Wide screens are cropped to fill it; tall (phone-shaped)
+// screens are shown whole, centred over a blurred, darkened copy of themselves.
+export async function makeCover(buf, file) {
+  const { width, height } = await sharp(buf).metadata();
+  if (width / height >= 1.3) {
+    await sharp(buf).resize(960, 540, { fit: "cover" }).webp({ quality: 80 }).toFile(file);
+    return;
+  }
+  const bg = await sharp(buf).resize(960, 540, { fit: "cover" }).blur(24).modulate({ brightness: 0.55 }).toBuffer();
+  const fg = await sharp(buf).resize(960, 540, { fit: "inside" }).toBuffer();
+  const fgMeta = await sharp(fg).metadata();
+  await sharp(bg).composite([{ input: fg, left: Math.round((960 - fgMeta.width) / 2), top: Math.round((540 - fgMeta.height) / 2) }])
+    .webp({ quality: 80 }).toFile(file);
+}
+
+// Writes cover.webp, shot-N.webp and preview.gif into outDir.
+export async function saveMedia(outDir, shots, coverIdx, gif) {
+  await fs.mkdir(outDir, { recursive: true });
+  await makeCover(shots[coverIdx].buf, path.join(outDir, "cover.webp"));
+  for (let i = 0; i < shots.length; i++) {
+    await sharp(shots[i].buf).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 78 }).toFile(path.join(outDir, `shot-${i + 1}.webp`));
+  }
+  if (gif) await fs.writeFile(path.join(outDir, "preview.gif"), gif);
+}
+
+// Can this game be played inside our own page (an iframe)? Many sites forbid
+// it with X-Frame-Options / CSP frame-ancestors, or with code that breaks out
+// of frames. Rather than guess from headers, load it in a frame on a blank
+// test page and see whether it shows up and stays put.
+export async function checkEmbed(url, { wait = 8000 } = {}) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    let headerBlock = "";
+    page.on("response", (r) => {
+      if (r.request().frame() === page.mainFrame() || r.request().resourceType() !== "document") return;
+      const h = r.headers();
+      const xfo = (h["x-frame-options"] || "").toLowerCase();
+      const fa = /frame-ancestors([^;]*)/i.exec(h["content-security-policy"] || "")?.[1]?.trim() ?? null;
+      if (xfo.includes("deny") || xfo.includes("sameorigin")) headerBlock ||= `X-Frame-Options: ${xfo}`;
+      else if (fa !== null && !/(^|\s)(\*|https:)(\s|$)/.test(fa)) headerBlock ||= `CSP frame-ancestors ${fa || "'none'"}`;
+    });
+    await page.route("https://playindex.invalid/**", (route) => route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><body style="margin:0"><iframe id="g" src="${url.replace(/"/g, "&quot;")}" style="border:0;width:1000px;height:700px"
+        allow="autoplay; fullscreen; gamepad"></iframe></body>`,
+    }));
+    await page.goto("https://playindex.invalid/test", { waitUntil: "load", timeout: 45000 }).catch(() => {});
+    await sleep(wait);
+    if (!page.url().startsWith("https://playindex.invalid/")) return { embed: false, reason: "the game navigates the whole page away when framed" };
+    if (headerBlock) return { embed: false, reason: headerBlock };
+    const frame = page.frames().find((f) => f !== page.mainFrame());
+    if (!frame || frame.url().startsWith("chrome-error:") || frame.url() === "about:blank") return { embed: false, reason: "the frame didn't load" };
+    const text = await frame.evaluate(() => document.body?.innerText?.slice(0, 400) || "").catch(() => "");
+    if (/refused to connect|can.t be (embedded|displayed) in a frame/i.test(text)) return { embed: false, reason: "the site refused to be framed" };
+    return { embed: true, reason: "" };
+  } finally {
+    await browser.close();
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const url = args._[0];
@@ -518,6 +579,8 @@ async function main() {
 
   const coverIdx = Math.min(Math.max(0, listing.cover_index), shots.length - 1);
   const host = parsedUrl.hostname.replace(/^www\./, "");
+  log("Checking whether the game can be played inside a PlayIndex page…");
+  const embedCheck = await checkEmbed(url);
   const entry = {
     id,
     title: listing.title,
@@ -533,6 +596,7 @@ async function main() {
     image: `/media/${id}/cover.webp`,
     screenshots: shots.map((_, i) => `/media/${id}/shot-${i + 1}.webp`),
     ...(gif ? { preview: `/media/${id}/preview.gif` } : {}),
+    embed: embedCheck.embed,
     added: new Date().toISOString().slice(0, 10),
     addedBy: "bot",
     ...(args.featured ? { featured: true } : {}),
@@ -540,18 +604,14 @@ async function main() {
   };
 
   console.log("\n" + JSON.stringify(entry, null, 2) + "\n");
+  log(embedCheck.embed ? "Can be played on PlayIndex (embeds in a frame)." : `Opens in a new tab only: ${embedCheck.reason}.`);
   if (consoleErrors.length) log(`Page errors seen while playing: ${consoleErrors.slice(0, 3).join(" | ")}`);
   log(`Source: ${host} · AI: ${aiNote}`);
 
   // Write media (to the review folder if it won't be published).
   const publish = !args["dry-run"] && (!problems.length || (args.force && !hardStop));
   const outDir = publish ? path.join(MEDIA_DIR, id) : path.join(REVIEW_DIR, id);
-  await fs.mkdir(outDir, { recursive: true });
-  await sharp(shots[coverIdx].buf).resize(960, 540, { fit: "cover" }).webp({ quality: 80 }).toFile(path.join(outDir, "cover.webp"));
-  for (let i = 0; i < shots.length; i++) {
-    await sharp(shots[i].buf).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 78 }).toFile(path.join(outDir, `shot-${i + 1}.webp`));
-  }
-  if (gif) await fs.writeFile(path.join(outDir, "preview.gif"), gif);
+  await saveMedia(outDir, shots, coverIdx, gif);
 
   if (!publish) {
     await fs.writeFile(path.join(outDir, "listing.json"), JSON.stringify(entry, null, 2) + "\n");
@@ -574,4 +634,7 @@ async function main() {
   }
 }
 
-main().catch((e) => fail(e.stack || e.message));
+// Run only when started as a command, not when imported by another tool.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main().catch((e) => fail(e.stack || e.message));
+
+export { captureGame, pickScreenshots, buildGif, looksStill, log, sleep };

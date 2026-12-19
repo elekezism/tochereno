@@ -123,6 +123,34 @@ Test it locally with `npx wrangler dev --test-scheduled`, then `curl "http://loc
 ## Preview without a backend
 Serve `public/` with any static server (e.g. `python3 -m http.server`). With no API, the site runs in preview mode: plays and ratings are kept in that browser only, and the submit and report forms are turned off. Game and genre pages need the Worker (`npm run db:init:local` then `npm run dev`), so their links are hidden in preview mode.
 
+## Screenshots for listed games
+`tools/capture-media.mjs` gives games that are already listed a cover, screenshots and a gameplay GIF, using the same
+browser bot as `add-game` (it loads the game, clicks through start screens and plays for a few seconds). Descriptions
+and other fields are not touched.
+
+```sh
+npm run capture-media -- --missing              # every game without a cover yet
+npm run capture-media -- dots-good zeldamon     # just these
+npm run capture-media -- --all --redo           # replace everything
+```
+Wide games are cropped to a 16:9 cover; tall, phone-shaped games are shown whole over a blurred copy of themselves.
+If every frame was blank the game is skipped, and a GIF is only made when the screen actually moved.
+
+On GitHub: Actions → **Capture game media** → Run workflow (choose "missing", "all" or some game ids). It commits the
+media and republishes the site. It also runs every Monday for games that still have no cover.
+
+## Play here (games inside PlayIndex)
+Game pages show a **▶ Play here** button when the game's site allows being shown inside another site. The game then
+runs in a player on the page (with Fullscreen, "Open on its site" and Close), and nothing loads until the visitor
+presses the button. The frame is sandboxed: the game can run, save and open its own links in new tabs, but can't
+navigate or redirect PlayIndex.
+
+Whether a game allows it is tested, not guessed: the bots load each game in a frame on a blank test page and check that
+it appears and stays put (the result is stored as `embed: true/false` in games.json). Sites that forbid framing (with
+`X-Frame-Options` or `Content-Security-Policy: frame-ancestors`) are respected and keep the "Play now ↗" new-tab button.
+PixelPicked only lets its own sites embed its play pages, so those games open in a new tab.
+`add-game` checks new games automatically; re-check everything with `npm run capture-media -- --all --embed-only`.
+
 ## GitHub Pages (static version)
 The site is published to GitHub Pages at **https://elekezism.github.io/tochereno/**.
 `npm run build:static` pre-renders every game, games-like and genre page into `dist/` with the same templates the Worker

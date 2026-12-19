@@ -177,7 +177,7 @@ function cardHtml(g, rank, prevRank) {
     </div>
     <div class="card-meta">
       <small class="muted">Opens ${esc(new URL(safeUrl(g.url), location.href).hostname)}</small>
-      <span class="meta-links">${state.live || STATIC ? `<a class="details" href="game/${encodeURIComponent(g.id)}">Details</a>` : ""}<button class="linklike report" type="button" data-report="${esc(g.id)}">Report</button></span>
+      <span class="meta-links">${state.live || STATIC ? `${g.embed ? `<a class="details" href="game/${encodeURIComponent(g.id)}/#play">▶ Play here</a>` : ""}<a class="details" href="game/${encodeURIComponent(g.id)}">Details</a>` : ""}<button class="linklike report" type="button" data-report="${esc(g.id)}">Report</button></span>
     </div>
   </li>`;
 }
