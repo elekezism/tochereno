@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Sitemap: https://elekezism.github.io/tochereno/sitemap.xml

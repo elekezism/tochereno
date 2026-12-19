@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="pi-static" content="1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlayIndex · Ranked web games you can play right now</title>
+  <meta name="description" content="A directory of browser games, ranked by plays and player ratings. Every game opens on its creator's own website.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="logo" href="./" aria-label="PlayIndex home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M12 9l11 7-11 7z"/></svg>
+        <span>Play<b>Index</b></span>
+      </a>
+      <div class="header-actions">
+        <nav class="top-nav" id="top-nav" hidden><a href="genres">Genres</a></nav>
+        <button class="btn btn-ghost" id="submit-open" type="button">+ Submit a game</button>
+      </div>
+    </div>
+    <div class="wrap hero">
+      <h1>Web games, ranked by players.</h1>
+      <p>Browse, filter and rate browser games. Play some right here, or open them in a new tab on the creator's own site or the platform that hosts it.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="controls" aria-label="Sort and filter">
+      <nav class="tabs" role="tablist" aria-label="Ranking">
+        <button role="tab" data-view="trending" aria-selected="true">🔥 Trending</button>
+        <button role="tab" data-view="popular" aria-selected="false">▶ Most played</button>
+        <button role="tab" data-view="rated" aria-selected="false">★ Top rated</button>
+        <button role="tab" data-view="new" aria-selected="false">✨ New</button>
+        <button role="tab" data-view="liked" aria-selected="false">♥ Most liked</button>
+        <button role="tab" data-view="gems" aria-selected="false">💎 Hidden gems</button>
+      </nav>
+      <div class="filters">
+        <label class="search">
+          <span class="sr-only">Search games</span>
+          <input id="q" type="search" placeholder="Search games, genres, tags…" autocomplete="off">
+        </label>
+        <label><span class="sr-only">Mode</span><select id="f-mode"><option value="">Any mode</option></select></label>
+        <label><span class="sr-only">Platform</span><select id="f-platform"><option value="">Any platform</option></select></label>
+      </div>
+      <div class="try" aria-label="Search ideas">Try:
+        <button type="button" data-try="Monster">Monsters</button>
+        <button type="button" data-try="PvP">PvP</button>
+        <button type="button" data-try="Space">Space</button>
+        <button type="button" data-try="Cozy">Something cozy</button>
+        <button type="button" data-try="Word">Word games</button>
+        <button type="button" data-try="Tower defense">Tower defense</button>
+      </div>
+      <div class="chips" id="genres" aria-label="Genres"></div>
+    </section>
+
+    <section id="picks" class="suggest" hidden>
+      <h2>⭐ Editor's picks</h2>
+      <div class="suggest-row" id="picks-row"></div>
+    </section>
+
+    <section id="suggest" class="suggest" hidden>
+      <h2 id="suggest-title">Suggested for you</h2>
+      <div class="suggest-row" id="suggest-row"></div>
+    </section>
+
+    <p class="result-meta" id="meta" aria-live="polite"></p>
+    <ol class="grid" id="grid"></ol>
+    <p class="more-wrap"><button class="btn btn-ghost" id="more" type="button" hidden>Show more</button></p>
+    <p class="empty" id="empty" hidden>No games match those filters yet. <button class="linklike" id="clear" type="button">Clear filters</button></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="disclaimer"><strong>Disclaimer.</strong> PlayIndex is an independent directory of third-party web games. We do not host, own, operate or endorse any game listed here. Every game opens on its creator's own website or on the platform that hosts it, and its content, safety, availability and data practices are the sole responsibility of its owner. PlayIndex accepts no responsibility for those games or sites. All trademarks belong to their respective owners.</p>
+      <p class="footer-links">Own a listed game and want it changed or removed? <button class="linklike" id="removal-open" type="button">Request removal</button> · <button class="linklike" id="submit-open-2" type="button">Submit a game</button></p>
+      <p class="genre-links" id="genre-links"></p>
+      <p class="mode-note" id="mode-note"></p>
+    </div>
+  </footer>
+
+  <dialog id="submit-dialog" aria-labelledby="submit-h">
+    <form id="submit-form" method="dialog">
+      <h2 id="submit-h">Submit a game</h2>
+      <p class="muted">Free games that play in the browser, no download. A person reviews every submission (usually within a few days); copied or low-effort games are turned down.</p>
+      <label>Game title<input name="title" required maxlength="80"></label>
+      <label>Game URL<input name="url" type="url" required placeholder="https://" maxlength="300"></label>
+      <label>Short description<textarea name="description" rows="3" maxlength="300"></textarea></label>
+      <label>Genre<input name="genre" maxlength="60" placeholder="e.g. RPG, Battle Royale"></label>
+      <label>Your email (optional)<input name="contact" type="email" maxlength="120"></label>
+      <p class="form-status" role="status"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" value="cancel" formnovalidate type="submit">Cancel</button>
+        <button class="btn" value="send" type="submit">Submit</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="report-dialog" aria-labelledby="report-h">
+    <form id="report-form" method="dialog">
+      <h2 id="report-h">Report a listing</h2>
+      <p class="muted" id="report-game"></p>
+      <label>What's wrong?
+        <select name="reason">
+          <option value="broken">The link is broken or the game won't load</option>
+          <option value="wrong">The details are wrong</option>
+          <option value="unsafe">The site looks unsafe or inappropriate</option>
+          <option value="removal">I own this game and want it removed</option>
+        </select>
+      </label>
+      <label>Details (optional)<textarea name="details" rows="3" maxlength="500"></textarea></label>
+      <p class="form-status" role="status"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" value="cancel" formnovalidate type="submit">Cancel</button>
+        <button class="btn" value="send" type="submit">Send report</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
