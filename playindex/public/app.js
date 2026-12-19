@@ -5,6 +5,8 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const API = "api";
+// Set on the pre-rendered GitHub Pages build: game pages exist, but there's no API.
+const STATIC = !!document.querySelector('meta[name="pi-static"]');
 const PRIOR_MEAN = 3.5;   // Bayesian rating prior
 const PRIOR_WEIGHT = 5;   // how many "virtual votes" the prior is worth
 const TREND_DECAY = 0.85; // per-day decay for trending score
@@ -79,6 +81,7 @@ function localStats() {
 
 async function loadStats() {
   try {
+    if (STATIC) throw new Error("no api on the static build");
     const r = await fetch(`${API}/stats`, { cache: "no-store", headers: { accept: "application/json" } });
     if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Error("no api");
     state.stats = await r.json();
@@ -89,7 +92,9 @@ async function loadStats() {
   }
   $("#mode-note").textContent = state.live
     ? "Play counts are unique visitors per day sent from PlayIndex, not the games' own player totals."
-    : "Preview mode: plays and ratings are saved in this browser only.";
+    : STATIC
+      ? "Plays, likes and ratings are saved in your browser only, so the charts reflect what you've played here."
+      : "Preview mode: plays and ratings are saved in this browser only.";
 }
 
 const S = (id) => state.stats[id] || { plays: 0, trend: 0, ratingSum: 0, ratingCount: 0, likes: 0 };
@@ -172,7 +177,7 @@ function cardHtml(g, rank, prevRank) {
     </div>
     <div class="card-meta">
       <small class="muted">Opens ${esc(new URL(safeUrl(g.url), location.href).hostname)}</small>
-      <span class="meta-links">${state.live ? `<a class="details" href="game/${encodeURIComponent(g.id)}">Details</a>` : ""}<button class="linklike report" type="button" data-report="${esc(g.id)}">Report</button></span>
+      <span class="meta-links">${state.live || STATIC ? `<a class="details" href="game/${encodeURIComponent(g.id)}">Details</a>` : ""}<button class="linklike report" type="button" data-report="${esc(g.id)}">Report</button></span>
     </div>
   </li>`;
 }
@@ -386,11 +391,11 @@ function bind() {
   $("#removal-open").addEventListener("click", () => openReport(null, "removal"));
 
   wireDialog($("#submit-dialog"), async (data) => {
-    if (!state.live) throw new Error("Submissions need the live site (the API isn't reachable in preview mode).");
+    if (!state.live) throw new Error(STATIC ? "Submitting games isn't available on this version of the site yet." : "Submissions need the live site (the API isn't reachable in preview mode).");
     await post("submit", data);
   });
   wireDialog($("#report-dialog"), async (data) => {
-    if (!state.live) throw new Error("Reports need the live site (the API isn't reachable in preview mode).");
+    if (!state.live) throw new Error(STATIC ? "Reports aren't available on this version of the site yet." : "Reports need the live site (the API isn't reachable in preview mode).");
     await post("report", { id: reportId, ...data });
   });
 }
@@ -412,8 +417,8 @@ async function init() {
   bind();
   await loadStats();
   render();
-  if (state.live) {
-    // Genre chart pages are rendered by the Worker, so only link them on the live site.
+  if (state.live || STATIC) {
+    // Genre pages come from the Worker or the static build; plain previews have none.
     const genres = [...new Set(state.games.flatMap((g) => g.genres))].sort();
     const slug = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     $("#genre-links").innerHTML = `Charts: <a href="genres">All genres</a> · ` +

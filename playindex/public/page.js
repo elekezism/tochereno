@@ -11,6 +11,10 @@ const store = {
   },
 };
 
+// Pre-rendered pages on a host without the API (GitHub Pages) carry this meta
+// tag: likes and ratings are then kept in this browser only.
+const STATIC = !!document.querySelector('meta[name="pi-static"]');
+
 function toast(msg) {
   const t = document.createElement("div");
   t.className = "toast"; t.textContent = msg; t.setAttribute("role", "status");
@@ -20,6 +24,15 @@ function toast(msg) {
 function recordPlay(id) {
   const h = store.get("pi.history", []).filter((x) => x !== id);
   h.unshift(id); store.set("pi.history", h.slice(0, 20));
+  if (STATIC) {
+    // Same local play log the home page uses when there's no API.
+    const today = new Date().toISOString().slice(0, 10);
+    const clicks = store.get("pi.localClicks", {});
+    const days = clicks[id] || [];
+    if (!days.includes(today)) days.push(today);
+    clicks[id] = days; store.set("pi.localClicks", clicks);
+    return;
+  }
   const blob = new Blob([JSON.stringify({ id })], { type: "application/json" });
   if (!navigator.sendBeacon?.("/api/click", blob)) {
     fetch("/api/click", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }), keepalive: true }).catch(() => {});
@@ -36,7 +49,7 @@ function paintStars(id) {
 }
 
 async function rate(id, stars) {
-  try {
+  if (!STATIC) try {
     const r = await fetch("/api/rate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, stars }) });
     if (!r.ok) throw new Error();
   } catch {
@@ -46,7 +59,7 @@ async function rate(id, stars) {
   const mine = store.get("pi.myRatings", {});
   mine[id] = stars; store.set("pi.myRatings", mine);
   paintStars(id);
-  toast(`You rated it ${stars} ★`);
+  toast(STATIC ? `Saved your ${stars} ★ on this device` : `You rated it ${stars} ★`);
 }
 
 function paintLike(id) {
@@ -61,7 +74,7 @@ function paintLike(id) {
 async function toggleLike(id) {
   const liked = store.get("pi.liked", {});
   const now = !liked[id];
-  try {
+  if (!STATIC) try {
     const r = await fetch("/api/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, liked: now }) });
     if (!r.ok) throw new Error();
     const { likes } = await r.json();

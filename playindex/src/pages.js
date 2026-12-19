@@ -13,6 +13,12 @@ const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3)
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const initials = (t) => t.replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
+// Static mode: pages pre-rendered for a host without a backend (GitHub Pages).
+// There are no shared play counts, ratings or chart positions to show, so those
+// are left out, and likes/ratings are kept in the visitor's browser by page.js.
+let STATIC = false;
+export function setStaticMode(on) { STATIC = !!on; }
+
 const empty = { plays: 0, trend: 0, trendPrev: 0, ratingSum: 0, ratingCount: 0, likes: 0 };
 const st = (stats, id) => stats[id] || empty;
 const avg = (s) => (s.ratingCount ? s.ratingSum / s.ratingCount : 0);
@@ -83,6 +89,7 @@ function layout({ title, description, canonical, body, jsonLd, origin, image }) 
   <meta property="og:url" content="${esc(canonical)}">
   ${image ? `<meta property="og:image" content="${esc(new URL(image, origin).href)}">` : ""}
   <meta name="twitter:card" content="summary">
+  ${STATIC ? `<meta name="pi-static" content="1">` : ""}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""}
@@ -119,7 +126,7 @@ function rowCard(g, rank, stats, extra = "") {
     <div class="row-main">
       <h3><a href="/game/${esc(g.id)}">${esc(g.title)}</a></h3>
       <p class="muted">${esc(g.genres.join(" · "))}${g.creator ? ` · by ${esc(g.creator)}` : ""}</p>
-      <p class="row-stats">▶ <b>${fmt(s.plays)}</b> play${s.plays === 1 ? "" : "s"} · ${ratingText(s)}${s.likes ? ` · ♥ <b>${fmt(s.likes)}</b>` : ""}${extra}</p>
+      ${STATIC ? (g.description ? `<p class="row-stats">${esc(g.description)}</p>` : "") : `<p class="row-stats">▶ <b>${fmt(s.plays)}</b> play${s.plays === 1 ? "" : "s"} · ${ratingText(s)}${s.likes ? ` · ♥ <b>${fmt(s.likes)}</b>` : ""}${extra}</p>`}
     </div>
     <a class="btn" ${playAttrs(g)}>Play ↗</a>
   </li>`;
@@ -189,16 +196,16 @@ export function gamePage({ game: g, games, stats, origin }) {
           <a class="btn btn-big" ${playAttrs(g)}>Play now ↗</a>
           <span class="muted small">Opens <b>${esc(where)}</b> in a new tab${g.source ? ` · hosted by ${esc(g.source)}` : ""}</span>
         </div>
-        <dl class="facts">
+        ${STATIC ? "" : `<dl class="facts">
           <div><dt>Trending</dt><dd>${rankText(overall, games.length)}</dd></div>
           <div><dt>Plays</dt><dd>${fmt(s.plays)}</dd></div>
           <div><dt>Rating</dt><dd>${ratingText(s)}</dd></div>
           <div><dt>Likes</dt><dd data-like-count="${esc(g.id)}">${fmt(s.likes)}</dd></div>
           ${genreRanks.map((r) => `<div><dt><a href="/genre/${esc(r.slug)}">${esc(r.name)}</a></dt><dd>${rankText(r.rank, r.of)}</dd></div>`).join("")}
-        </dl>
+        </dl>`}
         <div class="rate-row">
           <button type="button" class="like-btn" data-like="${esc(g.id)}" aria-pressed="false">♡ Like</button>
-          <span class="muted small">Played it? Rate it:</span>
+          <span class="muted small">${STATIC ? "Your rating (kept on this device):" : "Played it? Rate it:"}</span>
           <div class="rate" role="group" aria-label="Rate ${esc(g.title)}" data-rate-group="${esc(g.id)}">
             ${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-rate="${i}" data-id="${esc(g.id)}" aria-label="${i} star${i > 1 ? "s" : ""}">★</button>`).join("")}
           </div>
@@ -215,7 +222,7 @@ export function gamePage({ game: g, games, stats, origin }) {
       <h2>Browse by genre</h2>
       <div class="chips">${genreList(games).map((x) => `<a class="chip" href="/genre/${esc(x.slug)}">${esc(x.name)} <span class="count">${x.count}</span></a>`).join("")}</div>
     </section>
-    <section class="section dev-box">
+    ${STATIC ? "" : `<section class="section dev-box">
       <h2>Made ${esc(g.title)}? Show off your ranking</h2>
       <p class="muted">Add this badge to your game's site. It updates by itself with your current PlayIndex chart position or rating.</p>
       <p><img src="/badge/${esc(encodeURIComponent(g.id))}.svg" alt="${esc(g.title)} on PlayIndex" height="40"></p>
@@ -225,7 +232,7 @@ export function gamePage({ game: g, games, stats, origin }) {
         <button type="button" class="btn btn-ghost" data-copy="#embed-code">Copy</button>
       </div>
       <p class="small muted">Need to change your listing? <a href="/?report=${encodeURIComponent(g.id)}">Contact us</a>.</p>
-    </section>`;
+    </section>`}`;
   return layout({ title: `${g.title}: play free in your browser | PlayIndex`, description, canonical, body, jsonLd, origin, image: g.image });
 }
 
@@ -233,7 +240,7 @@ export function genrePage({ genre, games, stats, origin }) {
   const list = genreChart(games.filter((g) => g.genres.includes(genre.name)), stats);
   const canonical = `${origin}/genre/${genre.slug}`;
   const title = `Top ${genre.name} web games: free to play in your browser | PlayIndex`;
-  const description = `The ${list.length} best ${genre.name.toLowerCase()} games you can play free in your browser, ranked by PlayIndex players. No download needed.`;
+  const description = `The ${list.length} best ${genre.name.toLowerCase()} games you can play free in your browser${STATIC ? "" : ", ranked by PlayIndex players"}. No download needed.`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -244,7 +251,7 @@ export function genrePage({ genre, games, stats, origin }) {
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">PlayIndex</a> › <a href="/genres">Genres</a> › <span>${esc(genre.name)}</span></nav>
     <header class="page-head">
       <h1>Top ${esc(genre.name)} web games</h1>
-      <p class="muted">${list.length} free ${esc(genre.name.toLowerCase())} game${list.length === 1 ? "" : "s"} you can play in your browser, ranked by recent plays and player ratings.</p>
+      <p class="muted">${list.length} free ${esc(genre.name.toLowerCase())} game${list.length === 1 ? "" : "s"} you can play in your browser, ${STATIC ? "newest first" : "ranked by recent plays and player ratings"}.</p>
     </header>
     <ol class="rows">${list.map((g, i) => rowCard(g, i + 1, stats)).join("")}</ol>
     <section class="section">
@@ -269,7 +276,7 @@ export function gamesLikePage({ game: g, games, stats, origin }) {
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">PlayIndex</a> › <a href="/game/${esc(g.id)}">${esc(g.title)}</a> › <span>Games like it</span></nav>
     <header class="page-head">
       <h1>Games like ${esc(g.title)}</h1>
-      <p class="muted">If you liked ${esc(g.title)} (${esc(g.genres.join(", "))}), try these. They're picked by shared genres, play style and tags, then ranked by player ratings.</p>
+      <p class="muted">If you liked ${esc(g.title)} (${esc(g.genres.join(", "))}), try these. They're picked by shared genres, play style and tags${STATIC ? "" : ", then ranked by player ratings"}.</p>
     </header>
     ${list.length ? `<ol class="rows">${list.map((x, i) => rowCard(x, i + 1, stats)).join("")}</ol>` : `<p class="muted">We don't have any close matches yet. <a href="/genres">Browse by genre</a> instead.</p>`}
     <p class="section"><a class="btn btn-ghost" href="/game/${esc(g.id)}">← Back to ${esc(g.title)}</a></p>`;
@@ -320,7 +327,7 @@ export function genresPage({ games, stats, origin }) {
       const top = genreChart(games.filter((g) => g.genres.includes(x.name)), stats).slice(0, 3);
       return `<li><a class="genre-card" href="/genre/${esc(x.slug)}"><strong>${esc(x.name)}</strong><span class="muted">${x.count} game${x.count === 1 ? "" : "s"}</span><small>${top.map((g) => esc(g.title)).join(" · ")}</small></a></li>`;
     }).join("")}</ul>`;
-  return layout({ title: "Web game charts by genre | PlayIndex", description: "Top free browser games in every genre, ranked by players.", canonical: `${origin}/genres`, body, origin });
+  return layout({ title: "Web game charts by genre | PlayIndex", description: STATIC ? "Free browser games in every genre." : "Top free browser games in every genre, ranked by players.", canonical: `${origin}/genres`, body, origin });
 }
 
 export function notFoundPage({ origin, games }) {

@@ -1,0 +1,58 @@
+# Publishes PlayIndex to GitHub Pages.
+# Builds the static version of the site (tools/build-static.mjs) and pushes it
+# to the gh-pages branch, which GitHub Pages serves.
+# One-time setup: Settings → Pages → Build and deployment → Source:
+# "Deploy from a branch", Branch: gh-pages, folder / (root).
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [main, claude/great-shannon-7lbgbj]
+    paths: ["playindex/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+  workflow_call:   # the "Add a game" workflow calls this after committing a game
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # github.ref is the branch, so this checks out its newest commit
+      # (including a game the "Add a game" workflow has just committed).
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the static site
+        working-directory: playindex
+        env:
+          # Served at https://<owner>.github.io/<repo>/ . With a custom domain,
+          # set repository variables SITE_BASE to "/" and SITE_ORIGIN to https://your.domain
+          SITE_BASE: ${{ vars.SITE_BASE || format('/{0}', github.event.repository.name) }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io', github.repository_owner) }}
+        run: node tools/build-static.mjs --out dist
+
+      - name: Push to the gh-pages branch
+        working-directory: playindex/dist
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SOURCE: ${{ github.sha }}
+        run: |
+          git init -q -b gh-pages
+          git config user.name "playindex-bot"
+          git config user.email "playindex-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish PlayIndex from ${SOURCE}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" gh-pages

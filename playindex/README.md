@@ -123,6 +123,28 @@ Test it locally with `npx wrangler dev --test-scheduled`, then `curl "http://loc
 ## Preview without a backend
 Serve `public/` with any static server (e.g. `python3 -m http.server`). With no API, the site runs in preview mode: plays and ratings are kept in that browser only, and the submit and report forms are turned off. Game and genre pages need the Worker (`npm run db:init:local` then `npm run dev`), so their links are hidden in preview mode.
 
+## GitHub Pages (static version)
+The site is published to GitHub Pages at **https://elekezism.github.io/tochereno/**.
+`npm run build:static` pre-renders every game, games-like and genre page into `dist/` with the same templates the Worker
+uses. GitHub Pages has no server, so this version differs from the Cloudflare one:
+
+- Play counts, likes and ratings are kept in each visitor's browser, not shared. The home page charts show what that
+  visitor has played; game pages leave out play counts, chart positions and the ranking badge.
+- Submitting games and reporting problems are turned off (they need the API).
+- The automatic dead-link check doesn't run (it's a Cloudflare scheduled job).
+
+`.github/workflows/pages.yml` builds the site and pushes it to the `gh-pages` branch whenever `playindex/` changes on
+`main` or on the `claude/great-shannon-7lbgbj` branch, and the "Add a game" workflow republishes after adding a game.
+
+**One-time setup:** in the repository on GitHub, go to **Settings → Pages → Build and deployment**, set Source to
+**Deploy from a branch**, and pick **gh-pages** and **/ (root)**. GitHub Pages on a private repository needs a paid
+GitHub plan (Pro, Team or Enterprise); on the free plan, make the repository public first.
+
+Custom domain: add it under Settings → Pages, then set repository variables `SITE_BASE` to `/` and `SITE_ORIGIN` to
+`https://your.domain`, so links and the sitemap point at it.
+
+To look at the build locally: `npm run build:static -- --base "" && npx serve dist` (or any static server).
+
 ## Deploy (Cloudflare Workers + D1, free tier is plenty)
 ```bash
 cd playindex
