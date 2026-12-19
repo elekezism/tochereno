@@ -264,7 +264,16 @@
     ],
     "creator": "Pitcher Software",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/timber-trek-idle-lumberjack/cover.webp",
+    "screenshots": [
+      "/media/timber-trek-idle-lumberjack/shot-1.webp",
+      "/media/timber-trek-idle-lumberjack/shot-2.webp",
+      "/media/timber-trek-idle-lumberjack/shot-3.webp"
+    ],
+    "preview": "/media/timber-trek-idle-lumberjack/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "goal-hunter-footie-arcade",
@@ -290,7 +299,13 @@
     ],
     "creator": "AppSolute Labs",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/goal-hunter-footie-arcade/cover.webp",
+    "screenshots": [
+      "/media/goal-hunter-footie-arcade/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "polikratos",
@@ -315,7 +330,13 @@
     ],
     "creator": "PiZero",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/polikratos/cover.webp",
+    "screenshots": [
+      "/media/polikratos/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "dots-good",
@@ -375,7 +396,13 @@
     ],
     "creator": "Kaselca Apps",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/quillblade-draw-slash/cover.webp",
+    "screenshots": [
+      "/media/quillblade-draw-slash/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "trigonix",
@@ -401,7 +428,13 @@
     ],
     "creator": "Barbed Wire Glove Games",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/trigonix/cover.webp",
+    "screenshots": [
+      "/media/trigonix/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "tic-tac-chaos",
@@ -426,7 +459,13 @@
     ],
     "creator": "Jarhead labs",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/tic-tac-chaos/cover.webp",
+    "screenshots": [
+      "/media/tic-tac-chaos/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "omeletter-daily-word-puzzles",
@@ -452,7 +491,16 @@
     ],
     "creator": "Fisheggs",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/omeletter-daily-word-puzzles/cover.webp",
+    "screenshots": [
+      "/media/omeletter-daily-word-puzzles/shot-1.webp",
+      "/media/omeletter-daily-word-puzzles/shot-2.webp",
+      "/media/omeletter-daily-word-puzzles/shot-3.webp"
+    ],
+    "preview": "/media/omeletter-daily-word-puzzles/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "little-avenues",
@@ -477,7 +525,14 @@
     ],
     "creator": "Saturday Workshop",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/little-avenues/cover.webp",
+    "screenshots": [
+      "/media/little-avenues/shot-1.webp"
+    ],
+    "preview": "/media/little-avenues/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "scaledoku",
@@ -504,7 +559,17 @@
     ],
     "creator": "Cameron",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/scaledoku/cover.webp",
+    "screenshots": [
+      "/media/scaledoku/shot-1.webp",
+      "/media/scaledoku/shot-2.webp",
+      "/media/scaledoku/shot-3.webp",
+      "/media/scaledoku/shot-4.webp"
+    ],
+    "preview": "/media/scaledoku/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "chiby-io",
@@ -528,7 +593,13 @@
     ],
     "creator": "Chiby",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/chiby-io/cover.webp",
+    "screenshots": [
+      "/media/chiby-io/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "pegquest",
@@ -554,7 +625,17 @@
     "creator": "PegQuest",
     "source": "PixelPicked",
     "added": "2026-12-05",
-    "featured": true
+    "featured": true,
+    "embed": false,
+    "image": "/media/pegquest/cover.webp",
+    "screenshots": [
+      "/media/pegquest/shot-1.webp",
+      "/media/pegquest/shot-2.webp",
+      "/media/pegquest/shot-3.webp",
+      "/media/pegquest/shot-4.webp"
+    ],
+    "preview": "/media/pegquest/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "digler",
@@ -579,7 +660,15 @@
     ],
     "creator": "Lepm1s Studio",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/digler/cover.webp",
+    "screenshots": [
+      "/media/digler/shot-1.webp",
+      "/media/digler/shot-2.webp"
+    ],
+    "preview": "/media/digler/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "sprig-queens-logic-puzzles",
@@ -606,7 +695,16 @@
     "creator": "Sprig",
     "source": "PixelPicked",
     "added": "2026-12-05",
-    "featured": true
+    "featured": true,
+    "embed": false,
+    "image": "/media/sprig-queens-logic-puzzles/cover.webp",
+    "screenshots": [
+      "/media/sprig-queens-logic-puzzles/shot-1.webp",
+      "/media/sprig-queens-logic-puzzles/shot-2.webp",
+      "/media/sprig-queens-logic-puzzles/shot-3.webp"
+    ],
+    "preview": "/media/sprig-queens-logic-puzzles/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "orbitalcatch",
@@ -630,7 +728,13 @@
     ],
     "creator": "Thorsten Stärk",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/orbitalcatch/cover.webp",
+    "screenshots": [
+      "/media/orbitalcatch/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "forge-castle",
@@ -656,7 +760,13 @@
     ],
     "creator": "Finger Forge",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/forge-castle/cover.webp",
+    "screenshots": [
+      "/media/forge-castle/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "minesweeku",
@@ -680,7 +790,13 @@
     ],
     "creator": "pdfstudio",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/minesweeku/cover.webp",
+    "screenshots": [
+      "/media/minesweeku/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "word-funnel",
@@ -705,7 +821,13 @@
     ],
     "creator": "Lame Lion Shines Bright LLC",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/word-funnel/cover.webp",
+    "screenshots": [
+      "/media/word-funnel/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "gali-dash-desi-street-run",
@@ -730,7 +852,17 @@
     ],
     "creator": "Bika_dev",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/gali-dash-desi-street-run/cover.webp",
+    "screenshots": [
+      "/media/gali-dash-desi-street-run/shot-1.webp",
+      "/media/gali-dash-desi-street-run/shot-2.webp",
+      "/media/gali-dash-desi-street-run/shot-3.webp",
+      "/media/gali-dash-desi-street-run/shot-4.webp"
+    ],
+    "preview": "/media/gali-dash-desi-street-run/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "pixel-rush",
@@ -755,7 +887,13 @@
     ],
     "creator": "Polski Pixel Studio",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/pixel-rush/cover.webp",
+    "screenshots": [
+      "/media/pixel-rush/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "breakout-brawl-brick-breaker",
@@ -781,7 +919,17 @@
     ],
     "creator": "Glitch Era Games",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/breakout-brawl-brick-breaker/cover.webp",
+    "screenshots": [
+      "/media/breakout-brawl-brick-breaker/shot-1.webp",
+      "/media/breakout-brawl-brick-breaker/shot-2.webp",
+      "/media/breakout-brawl-brick-breaker/shot-3.webp",
+      "/media/breakout-brawl-brick-breaker/shot-4.webp"
+    ],
+    "preview": "/media/breakout-brawl-brick-breaker/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "conquest-rush",
@@ -805,7 +953,13 @@
     ],
     "creator": "CNLT Studios",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/conquest-rush/cover.webp",
+    "screenshots": [
+      "/media/conquest-rush/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "dream-express-3d-train-puzzle",
@@ -831,7 +985,13 @@
     ],
     "creator": "ALDHFLY GAMES",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/dream-express-3d-train-puzzle/cover.webp",
+    "screenshots": [
+      "/media/dream-express-3d-train-puzzle/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "mooving",
@@ -856,7 +1016,17 @@
     ],
     "creator": "Jupi Games",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/mooving/cover.webp",
+    "screenshots": [
+      "/media/mooving/shot-1.webp",
+      "/media/mooving/shot-2.webp",
+      "/media/mooving/shot-3.webp",
+      "/media/mooving/shot-4.webp"
+    ],
+    "preview": "/media/mooving/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "apsis",
@@ -881,7 +1051,17 @@
     ],
     "creator": "Chaosmos Studio",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/apsis/cover.webp",
+    "screenshots": [
+      "/media/apsis/shot-1.webp",
+      "/media/apsis/shot-2.webp",
+      "/media/apsis/shot-3.webp",
+      "/media/apsis/shot-4.webp"
+    ],
+    "preview": "/media/apsis/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "cloudfall-expeditions",
@@ -905,7 +1085,13 @@
     ],
     "creator": "The Great Cloud LTD",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": true,
+    "image": "/media/cloudfall-expeditions/cover.webp",
+    "screenshots": [
+      "/media/cloudfall-expeditions/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "booktipa-tycoon",
@@ -932,7 +1118,15 @@
     ],
     "creator": "Evico Logic",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/booktipa-tycoon/cover.webp",
+    "screenshots": [
+      "/media/booktipa-tycoon/shot-1.webp",
+      "/media/booktipa-tycoon/shot-2.webp"
+    ],
+    "preview": "/media/booktipa-tycoon/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "mythfell",
@@ -957,7 +1151,13 @@
     ],
     "creator": "Dreamhew",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/mythfell/cover.webp",
+    "screenshots": [
+      "/media/mythfell/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "wordlock",
@@ -981,7 +1181,13 @@
     ],
     "creator": "WORDLOCK",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/wordlock/cover.webp",
+    "screenshots": [
+      "/media/wordlock/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "star-dominion",
@@ -1006,7 +1212,17 @@
     ],
     "creator": "SpaceM",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/star-dominion/cover.webp",
+    "screenshots": [
+      "/media/star-dominion/shot-1.webp",
+      "/media/star-dominion/shot-2.webp",
+      "/media/star-dominion/shot-3.webp",
+      "/media/star-dominion/shot-4.webp"
+    ],
+    "preview": "/media/star-dominion/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "rampant-spark",
@@ -1030,7 +1246,17 @@
     ],
     "creator": "MySoreThumbs",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/rampant-spark/cover.webp",
+    "screenshots": [
+      "/media/rampant-spark/shot-1.webp",
+      "/media/rampant-spark/shot-2.webp",
+      "/media/rampant-spark/shot-3.webp",
+      "/media/rampant-spark/shot-4.webp"
+    ],
+    "preview": "/media/rampant-spark/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "emberfall-idle-game-rpg",
@@ -1055,7 +1281,17 @@
     ],
     "creator": "F7 Developer",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/emberfall-idle-game-rpg/cover.webp",
+    "screenshots": [
+      "/media/emberfall-idle-game-rpg/shot-1.webp",
+      "/media/emberfall-idle-game-rpg/shot-2.webp",
+      "/media/emberfall-idle-game-rpg/shot-3.webp",
+      "/media/emberfall-idle-game-rpg/shot-4.webp"
+    ],
+    "preview": "/media/emberfall-idle-game-rpg/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "the-endless-trail",
@@ -1082,7 +1318,14 @@
     ],
     "creator": "Triple E Collective",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/the-endless-trail/cover.webp",
+    "screenshots": [
+      "/media/the-endless-trail/shot-1.webp",
+      "/media/the-endless-trail/shot-2.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "cozy-acres-farming-rpg",
@@ -1108,7 +1351,13 @@
     ],
     "creator": "F7 Developer",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/cozy-acres-farming-rpg/cover.webp",
+    "screenshots": [
+      "/media/cozy-acres-farming-rpg/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "cold-armor",
@@ -1132,7 +1381,17 @@
     ],
     "creator": "Strait Speed",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/cold-armor/cover.webp",
+    "screenshots": [
+      "/media/cold-armor/shot-1.webp",
+      "/media/cold-armor/shot-2.webp",
+      "/media/cold-armor/shot-3.webp",
+      "/media/cold-armor/shot-4.webp"
+    ],
+    "preview": "/media/cold-armor/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "rolling-thunder",
@@ -1156,7 +1415,13 @@
     ],
     "creator": "Jolly Pumpkins Productions",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/rolling-thunder/cover.webp",
+    "screenshots": [
+      "/media/rolling-thunder/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "dinodex-app",
@@ -1184,7 +1449,14 @@
     "creator": "Alberto",
     "source": "PixelPicked",
     "added": "2026-12-05",
-    "featured": true
+    "featured": true,
+    "embed": false,
+    "image": "/media/dinodex-app/cover.webp",
+    "screenshots": [
+      "/media/dinodex-app/shot-1.webp",
+      "/media/dinodex-app/shot-2.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "deriva-combat",
@@ -1211,7 +1483,13 @@
     ],
     "creator": "Lord Bode Games",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/deriva-combat/cover.webp",
+    "screenshots": [
+      "/media/deriva-combat/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "imbalance-way-of-the-samurai",
@@ -1238,7 +1516,13 @@
     ],
     "creator": "Jakesully151",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/imbalance-way-of-the-samurai/cover.webp",
+    "screenshots": [
+      "/media/imbalance-way-of-the-samurai/shot-1.webp"
+    ],
+    "mediaBy": "bot"
   },
   {
     "id": "runeveil-odyssey-idle-rpg",
@@ -1263,7 +1547,17 @@
     ],
     "creator": "F7 Developer",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/runeveil-odyssey-idle-rpg/cover.webp",
+    "screenshots": [
+      "/media/runeveil-odyssey-idle-rpg/shot-1.webp",
+      "/media/runeveil-odyssey-idle-rpg/shot-2.webp",
+      "/media/runeveil-odyssey-idle-rpg/shot-3.webp",
+      "/media/runeveil-odyssey-idle-rpg/shot-4.webp"
+    ],
+    "preview": "/media/runeveil-odyssey-idle-rpg/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "rockonaut-idle-space-tycoon",
@@ -1288,7 +1582,17 @@
     ],
     "creator": "Almansoft",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/rockonaut-idle-space-tycoon/cover.webp",
+    "screenshots": [
+      "/media/rockonaut-idle-space-tycoon/shot-1.webp",
+      "/media/rockonaut-idle-space-tycoon/shot-2.webp",
+      "/media/rockonaut-idle-space-tycoon/shot-3.webp",
+      "/media/rockonaut-idle-space-tycoon/shot-4.webp"
+    ],
+    "preview": "/media/rockonaut-idle-space-tycoon/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "jetpack-arena",
@@ -1316,7 +1620,15 @@
     "creator": "FK Studio",
     "source": "PixelPicked",
     "added": "2026-12-05",
-    "featured": true
+    "featured": true,
+    "embed": false,
+    "image": "/media/jetpack-arena/cover.webp",
+    "screenshots": [
+      "/media/jetpack-arena/shot-1.webp",
+      "/media/jetpack-arena/shot-2.webp"
+    ],
+    "preview": "/media/jetpack-arena/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "whiplash-frog-grapple-action",
@@ -1341,7 +1653,15 @@
     ],
     "creator": "Noxdrift",
     "source": "PixelPicked",
-    "added": "2026-12-05"
+    "added": "2026-12-05",
+    "embed": false,
+    "image": "/media/whiplash-frog-grapple-action/cover.webp",
+    "screenshots": [
+      "/media/whiplash-frog-grapple-action/shot-1.webp",
+      "/media/whiplash-frog-grapple-action/shot-2.webp"
+    ],
+    "preview": "/media/whiplash-frog-grapple-action/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "duskroll",
@@ -1369,7 +1689,17 @@
     "creator": "Alexis26devGames",
     "source": "PixelPicked",
     "added": "2026-12-05",
-    "featured": true
+    "featured": true,
+    "embed": false,
+    "image": "/media/duskroll/cover.webp",
+    "screenshots": [
+      "/media/duskroll/shot-1.webp",
+      "/media/duskroll/shot-2.webp",
+      "/media/duskroll/shot-3.webp",
+      "/media/duskroll/shot-4.webp"
+    ],
+    "preview": "/media/duskroll/preview.gif",
+    "mediaBy": "bot"
   },
   {
     "id": "mythomon-monster-card-tcg",
@@ -1396,6 +1726,13 @@
     "creator": "Mythomon Studio",
     "source": "PixelPicked",
     "added": "2026-12-05",
-    "featured": true
+    "featured": true,
+    "embed": false,
+    "image": "/media/mythomon-monster-card-tcg/cover.webp",
+    "screenshots": [
+      "/media/mythomon-monster-card-tcg/shot-1.webp",
+      "/media/mythomon-monster-card-tcg/shot-2.webp"
+    ],
+    "mediaBy": "bot"
   }
 ]
