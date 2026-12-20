@@ -53,6 +53,7 @@ main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minm
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .bar button[aria-pressed=true], .seg button[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 #stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
+#stage.slide { cursor: ew-resize; }
 #stage.drag { cursor: grabbing; }
 #stage.empty { cursor: default; display: grid; place-items: center; padding: 24px; }
 #drop { display: grid; gap: 10px; justify-items: center; text-align: center; max-width: 420px; padding: 44px 32px; border: 2px dashed var(--soft); border-radius: 12px; }
@@ -124,7 +125,11 @@ a { color: inherit; }
 <aside id="panel" aria-label="Settings">
   <fieldset id="presets"><legend>What does it need?</legend></fieldset>
   <label class="preset" id="nailsBox"><input type="checkbox" id="nails"><span><b>Nails photo</b><span class="soft">Finds the fingernails and fixes only those. Skin stays as it is.</span></span></label>
-  <fieldset><legend>Result size</legend><div class="seg" id="sizes"></div></fieldset>
+  <div>
+    <label class="row" style="margin:0 0 14px"><b>Photo size to work from</b><select id="reduce"></select></label>
+    <fieldset><legend>Enlarge</legend><div class="seg" id="sizes"></div></fieldset>
+    <div id="outcome" class="soft" style="margin-top:8px"></div>
+  </div>
   <details id="advanced"><summary>Advanced</summary><div id="sliders"></div></details>
   <div>
     <div id="needs"></div>
@@ -136,7 +141,7 @@ a { color: inherit; }
   <div style="margin-top:auto">
     <button class="plain" id="free" hidden>Free graphics memory</button>
     <p class="soft">Fixing uses AI. It can invent detail that was not there, so do not rely on it to identify people or read text.</p>
-    <p class="soft" style="margin-top:8px">Made with <a href="https://github.com/juansebsol/re-pixel" target="_blank" rel="noreferrer">RePixel</a> and models by <a href="https://github.com/Phhofm/models" target="_blank" rel="noreferrer">Philip Hofmann</a> (CC BY 4.0), asterixcool (CC BY-SA 4.0) and Xintao Wang. Nail finder: <a href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">mnemic</a> (CC BY 4.0), <a id="source" target="_blank" rel="noreferrer">source code</a>.</p>
+    <p class="soft" style="margin-top:8px">Made with <a href="https://github.com/juansebsol/re-pixel" target="_blank" rel="noreferrer">RePixel</a> and models by <a href="https://github.com/Phhofm/models" target="_blank" rel="noreferrer">Philip Hofmann</a> (CC BY 4.0), asterixcool (CC BY-SA 4.0), Xintao Wang, Kandinsky Lab (MIT) and <a href="https://github.com/TencentARC/GFPGAN" target="_blank" rel="noreferrer">GFPGAN</a>. Nail finder: <a href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">mnemic</a> (CC BY 4.0), <a id="source" target="_blank" rel="noreferrer">source code</a>.</p>
   </div>
 </aside>
 <div id="note" role="status" hidden></div>
@@ -168,9 +173,9 @@ const PRESETS = {
 const MODEL_NAMES = { web_photo: "Web photo", general: "General", photo: "Photo (fur, landscapes)", art: "Art", text: "Text", fine_detail: "Fine detail", faces: "Face restoration", compression: "Compression repair", nails: "the nail finder" };
 const DETAILS = { auto: "Measure it", full: "Use as it is", 2: "Shrink to 1/2 first", 3: "Shrink to 1/3 first", 4: "Shrink to 1/4 first" };
 
-let state = { photos: [], models: {}, public: !HERE };
+let state = { photos: [], models: {}, public: !HERE, most: {} };
 let preset = "photo";
-let settings = { ...BASE, ...PRESETS.photo.set, scale: 2 };
+let settings = { ...BASE, ...PRESETS.photo.set, scale: 2, reduce: 0 };
 let current = null;           // the photo shown
 const shownRun = {};          // photo id -> run id picked by the person
 
@@ -238,6 +243,14 @@ function needed() {
   return [settings.model, settings.faces && "faces", settings.compression > 0 && "compression", settings.nails && "nails"].filter(Boolean);
 }
 
+// The photo's size once reduced to `edge` pixels along its longer side.
+function reduced(p, edge) {
+  const by = edge && edge < Math.max(p.width, p.height) ? edge / Math.max(p.width, p.height) : 1;
+  return [p.width, p.height].map(v => Math.max(1, Math.round(v * by)));
+}
+const fits = (p, edge) => { const [w, h] = reduced(p, edge); return !(w * h * settings.scale ** 2 > state.most[settings.model]); };
+const EDGES = [6000, 4000, 3000, 2048, 1536, 1024, 768, 512];
+
 // ---------- drawing ----------
 // Each part is rebuilt only when what it shows has changed, and keeps the keyboard focus.
 const drawn = {};
@@ -272,7 +285,8 @@ function render() {
   drawNeeds();
   const others = state.photos.filter(p => !p.runs.some(r => busy(r) || r.status === "done"));
   const ready = needed().every(m => state.models[m]?.ready);
-  $("fix").disabled = !p || !ready || p.runs.some(busy);
+  drawSize(p);
+  $("fix").disabled = !p || !ready || !fits(p, settings.reduce) || p.runs.some(busy);
   $("fix").textContent = p && finished(p).length ? "Fix again with these settings" : "Fix this photo";
   $("fixAll").hidden = others.length < 2;
   $("fixAll").disabled = !ready;
@@ -290,7 +304,7 @@ function drawBar(p) {
         "aria-pressed": String(x === r),
         title: `${x.info.width} \u00d7 ${x.info.height}, took ${time(x.info.seconds)}`,
         onclick: () => { shownRun[p.id] = x.id; render(); },
-      }, `${i + 1}. ${nameOf(x.settings)} ${x.settings.scale}\u00d7`)))) : h("span", { className: "soft" }, `${p.width} \u00d7 ${p.height}, ${size(p.bytes)}`),
+      }, `${i + 1}. ${nameOf(x.settings)} ${x.settings.scale}\u00d7${x.settings.reduce && x.settings.reduce < Math.max(p.width, p.height) ? ` of ${x.settings.reduce} px` : ""}`)))) : h("span", { className: "soft" }, `${p.width} \u00d7 ${p.height}, ${size(p.bytes)}`),
       h("span", { className: "gap" }),
       keyed("fit", h("button", { "aria-pressed": String(view.mode === "fit"), onclick: () => view.fit() }, "Fit")),
       keyed("full", h("button", { "aria-pressed": String(view.mode === "full"), onclick: () => view.full() }, "100%")),
@@ -318,6 +332,24 @@ function drawProgress(p) {
   });
 }
 
+function drawSize(p) {
+  const longest = p ? Math.max(p.width, p.height) : 0;
+  const edges = EDGES.filter(e => !p || e < longest);
+  if (settings.reduce && !edges.includes(settings.reduce)) edges.push(settings.reduce);
+  draw("reduce", [p?.id, settings.reduce, edges], () => [[0, "Original size"], ...edges.map(e => [e, `Reduce to ${e} pixels`])].map(([v, t]) => {
+    const [w, hi] = p ? reduced(p, v) : [];
+    return h("option", { value: v, selected: v === settings.reduce }, t + (p ? ` (${w} \u00d7 ${hi})` : ""));
+  }));
+  draw("outcome", p && [p.id, settings.reduce, settings.scale, settings.model, state.most], () => {
+    if (!p) return [];
+    const out = reduced(p, settings.reduce).map(v => Math.round(v * settings.scale));
+    if (fits(p, settings.reduce)) return `Result: ${out[0]} \u00d7 ${out[1]} pixels`;
+    const edge = EDGES.find(e => e < longest && fits(p, e));
+    return [h("p", { className: "bad" }, `${out[0]} \u00d7 ${out[1]} pixels is too large for ${settings.model === "fine_detail" ? "Max detail" : MODEL_NAMES[settings.model]}.`),
+      edge && keyed("fit-size", h("button", { style: "margin-top:6px", onclick: () => set({ reduce: edge }, true) }, `Reduce the photo to ${edge} pixels`))];
+  });
+}
+
 function drawNeeds() {
   const missing = needed().filter(m => state.models[m] && !state.models[m].ready);
   draw("needs", missing.map(m => [m, state.models[m].part]), () => missing.map(m => {
@@ -328,19 +360,18 @@ function drawNeeds() {
 }
 
 function drawSettings() {
-  const visitor = state.public;
-  draw("presets", visitor, () => [h("legend", {}, "What does it need?"), ...Object.entries(PRESETS).filter(([k]) => !visitor || (k !== "face" && k !== "max")).map(([k, p]) =>
+  draw("presets", "once", () => [h("legend", {}, "What does it need?"), ...Object.entries(PRESETS).map(([k, p]) =>
     h("label", { className: "preset" },
       h("input", { type: "radio", name: "preset", value: k, checked: k === preset, onchange: () => {
         preset = k;
-        settings = { ...BASE, ...p.set, nails: settings.nails, scale: k === "max" && settings.scale === 3 ? 2 : settings.scale };
+        settings = { ...BASE, ...p.set, nails: settings.nails, reduce: settings.reduce, scale: k === "max" && settings.scale === 3 ? 2 : settings.scale };
         drawSettings(); render();
       } }),
       h("span", {}, h("b", {}, p.name), h("span", { className: "soft" }, p.about))))]);
   for (const el of document.querySelectorAll("[name=preset]")) el.checked = el.value === preset;
   draw("sizes", [settings.scale, settings.model], () => [1, 2, 3, 4].map(n => keyed("s" + n, h("button", {
     type: "button", "aria-pressed": String(settings.scale === n), disabled: n === 3 && settings.model === "fine_detail",
-    title: n === 1 ? "Same size as the original" : `${n} times wider and taller`,
+    title: n === 1 ? "Same size" : `${n} times wider and taller`,
     onclick: () => set({ scale: n }, true),
   }, n + "\u00d7"))));
   const pick = (key, label, options) => h("label", { className: "row" }, label,
@@ -352,14 +383,14 @@ function drawSettings() {
   };
   // Not rebuilt while a slider is being used: only a preset or the model changes which controls there are.
   $("nails").checked = settings.nails;
-  draw("sliders", [preset, settings.model, settings.faces, visitor], () => [
-    pick("model", "Model", (visitor ? ["web_photo", "art"] : ["web_photo", "general", "photo", "art", "text", "fine_detail"]).map(m => [m, MODEL_NAMES[m]])),
+  draw("sliders", [preset, settings.model, settings.faces], () => [
+    pick("model", "Model", ["web_photo", "general", "photo", "art", "text", "fine_detail"].map(m => [m, MODEL_NAMES[m]])),
     pick("detail", "Real detail in the photo", Object.entries(DETAILS)),
     slide("compression", "Compression repair", 100),
     slide("sharpen", "Sharpen", 100),
     settings.model === "general" && slide("denoise", "Noise removal", 100),
     settings.model === "fine_detail" && slide("creativity", "New detail to draw", 8, ""),
-    !visitor && h("label", { className: "row" }, h("span", {}, "Rebuild faces",
+    h("label", { className: "row" }, h("span", {}, "Rebuild faces",
       keyed("faces", h("input", { type: "checkbox", checked: settings.faces, onchange: e => set({ faces: e.target.checked }) })))),
     settings.faces && slide("face_strength", "Face strength", 100),
   ]);
@@ -374,6 +405,7 @@ function set(change, keepPreset) {
   render();
 }
 
+$("reduce").onchange = e => set({ reduce: +e.target.value }, true);
 $("nails").onchange = e => set({ nails: e.target.checked }, true);
 
 function remove(p) {
@@ -414,6 +446,11 @@ const view = {
     this.place();
     drawBar(photo());
   },
+  // With the whole picture in view there is nothing to move around, so every drag moves the divider.
+  whole() {
+    const s = $("stage");
+    return !$("split").hidden && this.w * this.zoom <= s.clientWidth + 1 && this.h * this.zoom <= s.clientHeight + 1;
+  },
   full() { this.at(1 / devicePixelRatio, $("stage").clientWidth / 2, $("stage").clientHeight / 2, "full"); },
   at(zoom, cx, cy, mode = "") {
     zoom = Math.min(8, Math.max(.02, zoom));
@@ -434,6 +471,7 @@ const view = {
     $("after").style.clipPath = `inset(0 0 0 ${this.split}%)`;
     $("split").style.left = this.split + "%";
     $("split").setAttribute("aria-valuenow", Math.round(this.split));
+    $("stage").classList.toggle("slide", this.whole());
   },
 };
 $("before").firstChild.onerror = e => { if (e.target.getAttribute("src")) note("The original could not be shown."); };
@@ -445,16 +483,23 @@ stage.addEventListener("wheel", e => {
   const box = stage.getBoundingClientRect();
   view.at(view.zoom * Math.exp(-e.deltaY * .0015), e.clientX - box.left, e.clientY - box.top);
 }, { passive: false });
+let dragging = null;           // the one pointer in use; others are ignored
 stage.addEventListener("pointerdown", e => {
-  if (!photo() || e.button) return;
-  const split = e.target === $("split");
+  if (!photo() || e.button || dragging !== null) return;
+  const left = stage.getBoundingClientRect().left;
+  const line = left + stage.clientWidth * view.split / 100;
+  // Close to the divider counts as on it, more generously for a finger.
+  const near = !$("split").hidden && Math.abs(e.clientX - line) <= (e.pointerType === "touch" ? 40 : 26);
+  const split = near || view.whole();
+  const offset = near ? e.clientX - line : 0;
   let { clientX: x, clientY: y } = e;
+  dragging = e.pointerId;
   stage.setPointerCapture(e.pointerId);
   if (!split) stage.classList.add("drag");
   const move = e => {
+    if (e.pointerId !== dragging) return;
     if (split) {
-      const box = stage.getBoundingClientRect();
-      view.split = Math.min(100, Math.max(0, 100 * (e.clientX - box.left) / box.width));
+      view.split = Math.min(100, Math.max(0, 100 * (e.clientX - offset - left) / stage.clientWidth));
     } else {
       view.x += e.clientX - x; view.y += e.clientY - y;
       x = e.clientX; y = e.clientY;
@@ -462,14 +507,18 @@ stage.addEventListener("pointerdown", e => {
     }
     view.place();
   };
-  const end = () => {
+  const end = e => {
+    if (e.pointerId !== dragging) return;
+    dragging = null;
     stage.removeEventListener("pointermove", move);
+    stage.removeEventListener("lostpointercapture", end);
     stage.classList.remove("drag");
     drawBar(photo());
   };
   stage.addEventListener("pointermove", move);
-  stage.addEventListener("pointerup", end, { once: true });
-  stage.addEventListener("pointercancel", end, { once: true });
+  // Comes after every way a drag can end.
+  stage.addEventListener("lostpointercapture", end);
+  if (split) move(e);
 });
 $("split").addEventListener("keydown", e => {
   const to = { ArrowLeft: view.split - 5, ArrowRight: view.split + 5, Home: 0, End: 100 }[e.key];
@@ -494,7 +543,7 @@ addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classLi
 addEventListener("drop", e => { if (hasFiles(e)) { e.preventDefault(); document.body.classList.remove("over"); add([...e.dataTransfer.files]); } });
 addEventListener("paste", e => { const files = [...(e.clipboardData?.files || [])]; if (files.length) add(files); });
 
-$("promise").textContent = HERE ? "They stay on this computer, and your originals are never changed." : "Up to 25 MB each. Only you can see them here, and they are deleted after an hour.";
+$("promise").textContent = HERE ? "They stay on this computer, and your originals are never changed." : "Up to 40 MB each. Only you can see them here, and they are deleted after an hour.";
 $("source").href = HERE ? "https://github.com/juansebsol/re-pixel" : "/tools/upscale/nail-finder-source.zip";
 $("free").hidden = !HERE;
 document.querySelector(".visitor").hidden = HERE;
