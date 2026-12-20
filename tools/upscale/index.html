@@ -5,132 +5,218 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photo upscaler | TOCHE Reno</title>
 <meta name="description" content="Fix blurry photos and nail photos with AI, free. Photos are deleted after an hour.">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="data:,">
 <style>
-/* Neutral greys throughout: a tinted surround changes how a photo's colours look. */
+/* Black and silver only: a tinted surround changes how a photo's colours look. The glass floats over the photo. */
 :root {
-  color-scheme: light dark;
-  --stage: light-dark(#c9c9c9, #1d1d1d);
-  --panel: light-dark(#f4f4f4, #2a2a2a);
-  --raised: light-dark(#ffffff, #363636);
-  --line: light-dark(#d2d2d2, #444444);
-  --ink: light-dark(#1b1b1b, #efefef);
-  --soft: light-dark(#5a5a5a, #b0b0b0);
-  --act: light-dark(#1d4fd7, #8fb0ff);
-  --on-act: light-dark(#ffffff, #10182e);
-  --bad: light-dark(#a8201a, #ff9d94);
+  color-scheme: dark;
+  --ink: #fff;
+  --soft: #dcdcdc;
+  --fill: #ffffff17;
+  --fill-on: #ffffff2e;
+  --bad: #ffb4ab;
+  --left: 248px;
+  --right: 344px;
+  --middle: calc(var(--left) + (100vw - var(--left) - var(--right)) / 2);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 220px minmax(0, 1fr) 320px; background: var(--stage); color: var(--ink); font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+html { background: #000; }
+body { margin: 0; min-height: 100dvh; color: var(--ink); font: 15px/1.4 -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 button, select, input { font: inherit; color: inherit; }
-button { cursor: pointer; border: 1px solid var(--line); background: var(--raised); border-radius: 6px; padding: 7px 12px; }
-button:hover:not(:disabled) { border-color: var(--soft); }
-button:disabled { opacity: .5; cursor: default; }
-button.main { background: var(--act); border-color: var(--act); color: var(--on-act); font-weight: 600; padding: 10px 14px; }
-button.plain { background: none; border: 0; padding: 4px 6px; color: var(--soft); }
-button.plain:hover:not(:disabled) { color: var(--ink); text-decoration: underline; }
-:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
-h1 { font-size: 17px; margin: 0; }
-h2 { font-size: 15px; margin: 0 0 8px; }
+a { color: inherit; }
 p { margin: 0; }
+h1 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .soft { color: var(--soft); font-size: 13px; }
 .bad { color: var(--bad); }
-aside { background: var(--panel); min-height: 0; overflow: auto; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-#rail { border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; padding: 14px 12px; }
-#list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-#list li { display: flex; align-items: center; border-radius: 6px; }
-#list li.on { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
-#list .pick { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; text-align: left; background: none; border: 0; padding: 6px; }
-#list img { width: 44px; height: 44px; object-fit: cover; border-radius: 3px; background: var(--stage); flex: none; }
+#light { position: fixed; inset: 0; width: 100%; height: 100%; transition: opacity .5s; }
+body.open #light { opacity: .5; }
+
+/* ---- the glass: a dark tint, the backdrop bent at the rim (see lens() below), and light caught on the edge ---- */
+.glass {
+  position: relative;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #ffffff24, #ffffff08 38%, #ffffff05 62%, #ffffff17), #121212be;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: var(--lens, blur(18px) saturate(1.3));
+  box-shadow: inset 0 1px 1px #ffffff40, inset 0 -14px 28px -18px #ffffff40, 0 18px 50px #000000a0;
+}
+.glass::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from 300deg, #ffffffb0, #ffffff30 12%, #ffc08a90 20%, #ffffff24 27%, #ffffff18 48%, #ffffff80 58%, #8fb4ff90 66%, #ffffff20 74%, #ffffff30 90%, #ffffffb0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+button { cursor: pointer; border: 0; background: var(--fill); border-radius: 999px; padding: 9px 16px; transition: background .15s, transform .15s; }
+button:hover:not(:disabled) { background: var(--fill-on); }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .45; cursor: default; }
+button.main, #bar [data-k=jpg] { background: #fff; color: #000; font-weight: 600; }
+button.main { padding: 13px 18px; }
+button.main:hover:not(:disabled), #bar [data-k=jpg]:hover { background: #e4e4e4; }
+button.plain { background: none; color: var(--soft); padding: 6px 9px; }
+button.plain:hover { color: #fff; }
+button[aria-pressed=true] { background: var(--fill-on); }
+
+/* ---- photos ---- */
+#rail { position: absolute; z-index: 2; left: 16px; top: 16px; width: 216px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px; padding: 18px 14px 14px; }
+#rail header { padding: 0 4px; }
+#list { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; scrollbar-width: thin; }
+#list:empty { display: none; }
+#list li { display: flex; align-items: center; border-radius: 16px; }
+#list li.on { background: var(--fill); }
+#list .pick { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; text-align: left; background: none; padding: 6px; border-radius: 16px; }
+#list img { width: 44px; height: 44px; object-fit: cover; border-radius: 12px; background: #222; flex: none; }
 #list .words { min-width: 0; }
 #list .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; min-height: 54px; }
-.bar .gap { flex: 1; }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.bar button[aria-pressed=true], .seg button[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-#stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
-#stage.whole { cursor: default; }
+/* ---- the viewer ---- */
+#stage { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stage.drag { cursor: grabbing; }
-#stage.empty { cursor: default; display: grid; place-items: center; padding: 24px; }
-#drop { display: grid; gap: 10px; justify-items: center; text-align: center; max-width: 420px; padding: 44px 32px; border: 2px dashed var(--soft); border-radius: 12px; }
-#drop strong { font-size: 22px; line-height: 1.25; }
-body.over #stage { box-shadow: inset 0 0 0 4px var(--act); }
-.layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.layer img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; }
-#after { background: var(--stage); }
-#hold { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 11px 20px; border-radius: 999px; border-color: #fff6; background: #000b; color: #fff; font-weight: 600; white-space: nowrap; }
-#hold, #stage { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stage.empty, #stage.whole { cursor: default; }
 /* Nothing to move, so a swipe may scroll the page. */
-#stage.whole { touch-action: pan-y; }
-#stage.before #hold { background: #fff; color: #111; }
-#stage.before #after { visibility: hidden; }
-.tag { position: absolute; top: 10px; padding: 2px 9px; border-radius: 4px; background: #000a; color: #fff; font-size: 13px; pointer-events: none; }
-#progress { padding: 12px 14px; background: var(--panel); border-top: 1px solid var(--line); display: flex; gap: 14px; align-items: center; }
+#stage.empty, #stage.whole { touch-action: pan-y; }
+#drop { position: absolute; left: var(--middle); top: 50%; transform: translate(-50%, -50%); width: min(420px, 100vw - var(--left) - var(--right) - 16px); display: grid; gap: 12px; justify-items: center; text-align: center; padding: 44px 30px 34px; border-radius: 36px; }
+#drop strong { font-size: 24px; line-height: 1.2; letter-spacing: -.02em; }
+#drop .main { margin-top: 8px; padding-inline: 26px; }
+body.over #drop { background-color: #ffffff30; }
+body.over.open #stage { box-shadow: inset 0 0 0 4px #fff; }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.layer img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; }
+#stage:not(.before) #after.ready, #stage.before #before { visibility: visible; }
+#stage.before #after, #stage:not(.before):has(#after.ready) #before { visibility: hidden; }
+#hold { position: absolute; left: 0; top: 0; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; border-radius: 50%; touch-action: none; }
+#hold svg { width: 28px; height: 28px; }
+#hold:active { transform: none; }
+#stage.before #hold { background: #fff; color: #000; }
+#tagBefore { position: absolute; left: 0; top: 0; padding: 5px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; pointer-events: none; }
+#bar { position: absolute; z-index: 1; top: 16px; left: var(--middle); transform: translateX(-50%); width: max-content; max-width: calc(100vw - var(--left) - var(--right) - 16px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center; padding: 7px; }
+#bar > .soft { padding: 0 12px; }
+#bar .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+#progress { position: absolute; z-index: 1; bottom: 20px; left: var(--middle); transform: translateX(-50%); width: min(460px, 100vw - var(--left) - var(--right) - 16px); padding: 15px 18px; display: flex; gap: 16px; align-items: center; }
 #progress > div { flex: 1; min-width: 0; }
-progress { width: 100%; height: 8px; accent-color: var(--act); display: block; margin-top: 6px; }
+progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 6px; margin-top: 9px; border: 0; border-radius: 3px; overflow: hidden; background: #ffffff40; }
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { background: #fff; border-radius: 3px; transition: width .4s; }
+progress::-moz-progress-bar { background: #fff; border-radius: 3px; }
+progress:indeterminate { background: linear-gradient(90deg, #ffffff30 25%, #fff 50%, #ffffff30 75%) 0 / 200% 100%; animation: sweep 1.6s linear infinite; }
+progress:indeterminate::-moz-progress-bar { background: none; }
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
-#panel { border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+/* ---- settings ---- */
+#panel { position: absolute; z-index: 2; right: 16px; top: 16px; width: 312px; }
+#panel .scroll { max-height: calc(100dvh - 32px); overflow: auto; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: none; border-radius: inherit; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
-.preset { display: flex; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; background: var(--raised); cursor: pointer; }
-.preset:has(:checked) { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
-.preset input { margin: 4px 0 0; accent-color: var(--act); }
+legend { font-weight: 600; padding: 0 4px; margin-bottom: 8px; }
+#presets { display: grid; gap: 4px; }
+.preset { display: flex; gap: 12px; align-items: center; padding: 10px 13px; border-radius: 18px; cursor: pointer; transition: background .15s; }
+.preset:hover { background: #ffffff0e; }
+.preset:has([type=radio]:checked), #nailsBox { background: var(--fill); }
+.preset > span { flex: 1; }
 .preset b { display: block; font-weight: 600; }
-.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.row { display: grid; gap: 4px; margin-top: 12px; }
-.row span { display: flex; justify-content: space-between; }
-.row input[type=range] { width: 100%; accent-color: var(--act); }
-.row select { width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); }
-summary { cursor: pointer; font-weight: 600; }
-.need { border: 1px solid var(--line); border-radius: 6px; background: var(--raised); padding: 10px 12px; display: grid; gap: 8px; margin-bottom: 8px; }
-.need button { justify-self: start; }
+[type=radio] { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #ffffffa0; }
+[type=radio]:checked { box-shadow: inset 0 0 0 6px #fff; background: #000; }
+[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: #ffffff38; position: relative; cursor: pointer; transition: background .2s; }
+[type=checkbox]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0008; transition: transform .2s; }
+[type=checkbox]:checked { background: #fff; }
+[type=checkbox]:checked::before { background: #000; transform: translateX(20px); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 3px; border-radius: 999px; background: var(--fill); }
+.seg button { background: none; padding: 8px; }
+.seg button[aria-pressed=true] { background: #fff; color: #000; font-weight: 600; }
+#outcome { margin: 8px 4px 0; display: grid; gap: 2px; }
+.row { display: grid; gap: 7px; margin-top: 16px; padding: 0 4px; }
+.row span { display: flex; justify-content: space-between; align-items: center; }
+.row select { width: 100%; padding: 9px 12px; border: 0; border-radius: 14px; background: var(--fill); }
+option { background: #222; color: #fff; }
+[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: none; cursor: pointer; }
+[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #fff var(--at), #ffffff45 var(--at)); }
+[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px #000a; }
+[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #ffffff45; }
+[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: #fff; }
+[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
+summary { cursor: pointer; font-weight: 600; padding: 0 4px; }
+#about summary { font-weight: 400; }
+#about p { margin: 8px 4px 0; }
+.need { border-radius: 18px; background: var(--fill); padding: 12px 14px; margin-bottom: 10px; }
 .go { display: grid; gap: 8px; }
-#note { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 6px; max-width: min(90vw, 520px); box-shadow: 0 4px 18px #0006; }
+#note { position: fixed; z-index: 5; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 13px 20px; border-radius: 22px; max-width: min(90vw, 520px); background-color: #1c1c1ce0; }
 
-@media (max-width: 900px) {
-  body { height: auto; grid-template-columns: minmax(0, 1fr); }
-  #rail, #panel { border: 0; }
-  main { grid-template-rows: auto 62vh auto; }
+@media (max-width: 1000px) {
+  body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; align-content: start; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #rail, #panel, #bar, #progress { position: relative; inset: auto; width: auto; max-width: none; transform: none; }
+  #rail { max-height: none; padding: 16px; }
+  #rail header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  #list { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(190px, 70%); justify-content: start; }
+  #panel .scroll { max-height: none; }
+  #stage { position: relative; inset: auto; height: 52dvh; border-radius: 28px; background: #ffffff0a; }
+  #drop { left: 50%; width: calc(100% - 24px); }
 }
-a { color: inherit; }
+@media (prefers-reduced-transparency: reduce) { .glass { background: #1d1d1d; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<aside id="rail" aria-label="Photos">
-  <h1>Photo upscaler</h1>
-  <a class="soft visitor" href="/" hidden>Back to TOCHE Reno</a>
+<svg id="light" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <filter id="far" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="46"/></filter>
+    <filter id="near" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .5 .5 0 0 -.38"/></filter>
+    <linearGradient id="fade"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#fade)" stroke-linecap="round">
+    <g filter="url(#far)" opacity=".5">
+      <path d="M-80 190C320 90 700 260 900 560S1300 900 1700 880" stroke-width="90"/>
+      <path d="M-60 1010C260 820 560 700 820 300S1180 -40 1300 -80" stroke-width="80"/>
+    </g>
+    <g filter="url(#near)" opacity=".85">
+      <path d="M-80 170C320 70 720 250 920 560S1320 890 1700 860" stroke-width="10"/>
+      <path d="M-60 990C280 800 580 680 840 290S1190 -40 1310 -90" stroke-width="8"/>
+      <path d="M1020 -60C1080 220 1260 420 1680 560" stroke-width="5"/>
+    </g>
+  </g>
+  <rect width="1600" height="1000" filter="url(#grain)" opacity=".13"/>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lenses"></defs></svg>
+
+<aside id="rail" class="glass" aria-label="Photos">
+  <header>
+    <h1>Photo upscaler</h1>
+    <a class="soft visitor" href="/" hidden>Back to TOCHE Reno</a>
+  </header>
   <button id="add">Add photos</button>
   <input id="files" type="file" accept=".png,.jpg,.jpeg,.webp,.tif,.tiff" multiple hidden>
   <ul id="list"></ul>
 </aside>
 
 <main>
-  <div class="bar" id="bar"></div>
+  <div id="bar" class="glass" hidden></div>
   <div id="stage" class="empty">
-    <div id="drop">
+    <div class="layer" id="before" hidden><img alt="Original photo" draggable="false"></div>
+    <div class="layer" id="after" hidden><img alt="Fixed photo" draggable="false"></div>
+    <div id="drop" class="glass">
       <strong>Drop blurry photos here</strong>
       <p class="soft">PNG, JPEG, WebP or TIFF. <span id="promise"></span></p>
       <button class="main" id="choose">Choose photos</button>
     </div>
-    <div class="layer" id="before" hidden><img alt="Original photo" draggable="false"></div>
-    <div class="layer" id="after" hidden><img alt="Fixed photo" draggable="false"></div>
-    <span class="tag" id="tagBefore" style="left:10px" hidden>Before</span>
-    <button id="hold" hidden>Hold to see before</button>
+    <span id="tagBefore" class="glass" hidden>Before</span>
+    <button id="hold" class="glass" aria-label="Hold to see before" title="Hold to see before" hidden>
+      <svg viewBox="48 64 416 384" aria-hidden="true"><path fill="currentColor" d="M112 112h96a16 16 0 0 1 16 16v256a16 16 0 0 1-16 16h-96a48 48 0 0 1-48-48V160a48 48 0 0 1 48-48z"/><rect fill="currentColor" x="240" y="80" width="32" height="352" rx="16"/><path fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round" d="M304 128h96a32 32 0 0 1 32 32v192a32 32 0 0 1-32 32h-96"/></svg>
+    </button>
   </div>
-  <div id="progress" hidden></div>
+  <div id="progress" class="glass" hidden></div>
 </main>
 
-<aside id="panel" aria-label="Settings">
-  <fieldset id="presets"><legend>What does it need?</legend></fieldset>
-  <label class="preset" id="nailsBox"><input type="checkbox" id="nails"><span><b>Nails photo</b><span class="soft">Finds the fingernails and fixes only those. Skin stays as it is.</span></span></label>
+<aside id="panel" class="glass" aria-label="Settings"><div class="scroll">
+  <fieldset><legend>What does it need?</legend><div id="presets"></div></fieldset>
+  <label class="preset" id="nailsBox"><span><b>Nails photo</b><span class="soft">Fixes only the fingernails. Skin stays as it is.</span></span><input type="checkbox" id="nails"></label>
   <div>
-    <label class="row" style="margin:0 0 14px"><b>Photo size to work from</b><select id="reduce"></select></label>
     <fieldset><legend>Enlarge</legend><div class="seg" id="sizes"></div></fieldset>
-    <div id="outcome" class="soft" style="margin-top:8px"></div>
+    <div id="outcome" class="soft"></div>
   </div>
   <details id="advanced"><summary>Advanced</summary><div id="sliders"></div></details>
   <div>
@@ -140,13 +226,15 @@ a { color: inherit; }
       <button id="fixAll" hidden></button>
     </div>
   </div>
-  <div style="margin-top:auto">
+  <div>
     <button class="plain" id="free" hidden>Free graphics memory</button>
-    <p class="soft">Fixing uses AI. It can invent detail that was not there, so do not rely on it to identify people or read text.</p>
-    <p class="soft" style="margin-top:8px">Made with <a href="https://github.com/juansebsol/re-pixel" target="_blank" rel="noreferrer">RePixel</a> and models by <a href="https://github.com/Phhofm/models" target="_blank" rel="noreferrer">Philip Hofmann</a> (CC BY 4.0), asterixcool (CC BY-SA 4.0), Xintao Wang, Kandinsky Lab (MIT) and <a href="https://github.com/TencentARC/GFPGAN" target="_blank" rel="noreferrer">GFPGAN</a>. Nail finder: <a href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">mnemic</a> (CC BY 4.0), <a id="source" target="_blank" rel="noreferrer">source code</a>.</p>
+    <details id="about" class="soft"><summary>Fixing uses AI and can invent detail</summary>
+      <p>Do not rely on it to identify people or read text.</p>
+      <p>Made with <a href="https://github.com/juansebsol/re-pixel" target="_blank" rel="noreferrer">RePixel</a> and models by <a href="https://github.com/Phhofm/models" target="_blank" rel="noreferrer">Philip Hofmann</a> (CC BY 4.0), asterixcool (CC BY-SA 4.0), Xintao Wang, Kandinsky Lab (MIT) and <a href="https://github.com/TencentARC/GFPGAN" target="_blank" rel="noreferrer">GFPGAN</a>. Nail finder: <a href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">mnemic</a> (CC BY 4.0), <a id="source" target="_blank" rel="noreferrer">source code</a>.</p>
+    </details>
   </div>
-</aside>
-<div id="note" role="status" hidden></div>
+</div></aside>
+<div id="note" class="glass" role="status" hidden></div>
 
 <script>
 "use strict";
@@ -177,7 +265,7 @@ const DETAILS = { auto: "Measure it", full: "Use as it is", 2: "Shrink to 1/2 fi
 
 let state = { photos: [], models: {}, public: !HERE, most: {} };
 let preset = "photo";
-let settings = { ...BASE, ...PRESETS.photo.set, scale: 2, reduce: 0 };
+let settings = { ...BASE, ...PRESETS.photo.set, scale: 2 };
 let current = null;           // the photo shown
 const shownRun = {};          // photo id -> run id picked by the person
 
@@ -245,21 +333,21 @@ function needed() {
   return [settings.model, settings.faces && "faces", settings.compression > 0 && "compression", settings.nails && "nails"].filter(Boolean);
 }
 
-// The photo's size once reduced to `edge` pixels along its longer side.
-function reduced(p, edge) {
-  const by = edge && edge < Math.max(p.width, p.height) ? edge / Math.max(p.width, p.height) : 1;
-  return [p.width, p.height].map(v => Math.max(1, Math.round(v * by)));
-}
-const fits = (p, edge) => { const [w, h] = reduced(p, edge); return !(w * h * settings.scale ** 2 > state.most[settings.model]); };
-// The reduction to use: the one picked or, when its result would be too large, the largest that is not.
+// A photo whose result would be too large for the model is reduced first, only as much as it must be. Gives the longer
+// edge to reduce it to, and 0 for no need.
 function fitting(p) {
-  if (fits(p, settings.reduce)) return settings.reduce;
-  let edge = Math.ceil(Math.max(p.width, p.height) * Math.sqrt(state.most[settings.model] / (p.width * p.height)) / settings.scale);
-  while (!fits(p, edge)) edge--;
+  const most = state.most[settings.model], longest = Math.max(p.width, p.height);
+  const fits = edge => { const [w, h] = reduced(p, edge); return !(w * h * settings.scale ** 2 > most); };
+  if (fits(0)) return 0;
+  let edge = Math.ceil(longest * Math.sqrt(most / (p.width * p.height)) / settings.scale);
+  while (!fits(edge)) edge--;
   return edge;
 }
+function reduced(p, edge) {
+  const by = edge ? Math.min(1, edge / Math.max(p.width, p.height)) : 1;
+  return [p.width, p.height].map(v => Math.max(1, Math.round(v * by)));
+}
 const order = p => ({ ...settings, reduce: fitting(p) });
-const EDGES = [6000, 4000, 3000, 2048, 1536, 1024, 768, 512];
 
 // ---------- drawing ----------
 // Each part is rebuilt only when what it shows has changed, and keeps the keyboard focus.
@@ -306,6 +394,7 @@ function render() {
 
 function drawBar(p) {
   const r = p && run(p);
+  $("bar").hidden = !p;
   draw("bar", [p?.id, r?.id, p && finished(p).map(r => r.id), view.mode], () => {
     if (!p) return [];
     const done = finished(p);
@@ -314,8 +403,7 @@ function drawBar(p) {
         "aria-pressed": String(x === r),
         title: `${x.info.width} \u00d7 ${x.info.height}, took ${time(x.info.seconds)}`,
         onclick: () => { shownRun[p.id] = x.id; render(); },
-      }, `${i + 1}. ${nameOf(x.settings)} ${x.settings.scale}\u00d7${x.settings.reduce && x.settings.reduce < Math.max(p.width, p.height) ? ` of ${x.settings.reduce} px` : ""}`)))) : h("span", { className: "soft" }, `${p.width} \u00d7 ${p.height}, ${size(p.bytes)}`),
-      h("span", { className: "gap" }),
+      }, `${i + 1}. ${nameOf(x.settings)} ${x.settings.scale}\u00d7`)))) : h("span", { className: "soft" }, `${p.width} \u00d7 ${p.height}, ${size(p.bytes)}`),
       keyed("fit", h("button", { "aria-pressed": String(view.mode === "fit"), onclick: () => view.fit() }, "Fit")),
       keyed("full", h("button", { "aria-pressed": String(view.mode === "full"), onclick: () => view.full() }, "100%")),
       r?.jpg && keyed("jpg", h("button", { onclick: () => location.href = `${API}/files/${p.id}/${r.id}/jpg?download=1` }, `Save photo${r.jpg_bytes ? ` (${size(r.jpg_bytes)})` : ""}`)),
@@ -343,19 +431,11 @@ function drawProgress(p) {
 }
 
 function drawSize(p) {
-  const longest = p ? Math.max(p.width, p.height) : 0;
-  const edges = EDGES.filter(e => !p || e < longest);
-  if (settings.reduce && !edges.includes(settings.reduce)) edges.push(settings.reduce);
-  draw("reduce", [p?.id, settings.reduce, edges], () => [[0, "Original size"], ...edges.map(e => [e, `Reduce to ${e} pixels`])].map(([v, t]) => {
-    const [w, hi] = p ? reduced(p, v) : [];
-    return h("option", { value: v, selected: v === settings.reduce }, t + (p ? ` (${w} \u00d7 ${hi})` : ""));
-  }));
-  draw("outcome", p && [p.id, settings.reduce, settings.scale, settings.model, state.most], () => {
+  draw("outcome", p && [p.id, settings.scale, settings.model, state.most], () => {
     if (!p) return [];
     const edge = fitting(p);
-    const out = reduced(p, edge).map(v => Math.round(v * settings.scale));
-    return [h("p", {}, `Result: ${out[0]} \u00d7 ${out[1]} pixels`),
-      edge !== settings.reduce && h("p", {}, `The photo is reduced to ${edge} pixels first, as ${settings.model === "fine_detail" ? "Max detail" : MODEL_NAMES[settings.model]} can make up to ${state.most[settings.model] / 1e6} megapixels.`)];
+    const [w, hi] = reduced(p, edge).map(v => Math.round(v * settings.scale));
+    return [h("p", {}, `Result: ${w} \u00d7 ${hi} pixels`), edge > 0 && h("p", {}, "The largest this model can make")];
   });
 }
 
@@ -369,14 +449,14 @@ function drawNeeds() {
 }
 
 function drawSettings() {
-  draw("presets", "once", () => [h("legend", {}, "What does it need?"), ...Object.entries(PRESETS).map(([k, p]) =>
+  draw("presets", "once", () => Object.entries(PRESETS).map(([k, p]) =>
     h("label", { className: "preset" },
       h("input", { type: "radio", name: "preset", value: k, checked: k === preset, onchange: () => {
         preset = k;
-        settings = { ...BASE, ...p.set, nails: settings.nails, reduce: settings.reduce, scale: k === "max" && settings.scale === 3 ? 2 : settings.scale };
+        settings = { ...BASE, ...p.set, nails: settings.nails, scale: k === "max" && settings.scale === 3 ? 2 : settings.scale };
         drawSettings(); render();
       } }),
-      h("span", {}, h("b", {}, p.name), h("span", { className: "soft" }, p.about))))]);
+      h("span", {}, h("b", {}, p.name), h("span", { className: "soft" }, p.about)))));
   for (const el of document.querySelectorAll("[name=preset]")) el.checked = el.value === preset;
   draw("sizes", [settings.scale, settings.model], () => [1, 2, 3, 4].map(n => keyed("s" + n, h("button", {
     type: "button", "aria-pressed": String(settings.scale === n), disabled: n === 3 && settings.model === "fine_detail",
@@ -388,7 +468,7 @@ function drawSettings() {
   const slide = (key, label, max, unit = "%") => {
     const out = h("output", {}, settings[key] + unit);
     return h("label", { className: "row" }, h("span", {}, label, out),
-      keyed(key, h("input", { type: "range", min: 0, max, value: settings[key], oninput: e => out.textContent = e.target.value + unit, onchange: e => set({ [key]: +e.target.value }) })));
+      keyed(key, h("input", { type: "range", min: 0, max, value: settings[key], style: `--at:${100 * settings[key] / max}%`, oninput: e => { out.textContent = e.target.value + unit; e.target.style.setProperty("--at", 100 * e.target.value / max + "%"); }, onchange: e => set({ [key]: +e.target.value }) })));
   };
   // Not rebuilt while a slider is being used: only a preset or the model changes which controls there are.
   $("nails").checked = settings.nails;
@@ -414,7 +494,6 @@ function set(change, keepPreset) {
   render();
 }
 
-$("reduce").onchange = e => set({ reduce: +e.target.value }, true);
 $("nails").onchange = e => set({ nails: e.target.checked }, true);
 
 function remove(p) {
@@ -432,6 +511,8 @@ const view = {
     const same = p && this.key.split("/")[0] === String(p.id) && r && this.w === r.info.width;
     this.key = key;
     $("stage").classList.toggle("empty", !p);
+    document.body.classList.toggle("open", !!p);
+    $("after").classList.remove("ready");
     $("drop").hidden = !!p;
     $("before").hidden = !p;
     for (const id of ["after", "hold"]) $(id).hidden = !r;
@@ -447,25 +528,33 @@ const view = {
     if (r) after.src = `${API}/files/${p.id}/${r.id}/${r.jpg ? "jpg" : "png"}`; else after.removeAttribute("src");
     if (same) this.place(); else this.fit();
   },
+  // The part of the stage that no panel covers. On a narrow window the panels are above and below it instead.
+  room() {
+    const s = $("stage").getBoundingClientRect();
+    if (matchMedia("(max-width: 1000px)").matches) return { x: 10, y: 10, w: s.width - 20, h: s.height - 20 };
+    const x = $("rail").getBoundingClientRect().right + 16, y = $("bar").getBoundingClientRect().bottom + 16;
+    const bottom = ($("progress").hidden ? s.height : $("progress").getBoundingClientRect().top) - 20;
+    return { x, y, w: $("panel").getBoundingClientRect().left - 16 - x, h: bottom - y };
+  },
   fit() {
-    const s = $("stage");
     this.mode = "fit";
-    this.zoom = Math.min((s.clientWidth - 32) / this.w, (s.clientHeight - 32) / this.h);
-    this.x = (s.clientWidth - this.w * this.zoom) / 2;
-    this.y = (s.clientHeight - this.h * this.zoom) / 2;
-    this.place();
     drawBar(photo());
+    const a = this.room();
+    this.zoom = Math.max(.01, Math.min(a.w / this.w, a.h / this.h));
+    this.x = a.x + (a.w - this.w * this.zoom) / 2;
+    this.y = a.y + (a.h - this.h * this.zoom) / 2;
+    this.place();
   },
   // The whole picture is in view, so there is nothing to move around.
   whole() {
-    const s = $("stage");
-    return this.w * this.zoom <= s.clientWidth + 1 && this.h * this.zoom <= s.clientHeight + 1;
+    const a = this.room();
+    return this.w * this.zoom <= a.w + 1 && this.h * this.zoom <= a.h + 1;
   },
   before(on) {
     $("stage").classList.toggle("before", on);
     $("tagBefore").hidden = !on;
   },
-  full() { this.at(1 / devicePixelRatio, $("stage").clientWidth / 2, $("stage").clientHeight / 2, "full"); },
+  full() { const a = this.room(); this.at(1 / devicePixelRatio, a.x + a.w / 2, a.y + a.h / 2, "full"); },
   at(zoom, cx, cy, mode = "") {
     zoom = Math.min(8, Math.max(.02, zoom));
     this.x = cx - (cx - this.x) * zoom / this.zoom;
@@ -483,8 +572,15 @@ const view = {
       img.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.zoom})`;
     }
     $("stage").classList.toggle("whole", this.whole());
+    // On the photo's corners, or the room's when the photo is larger.
+    const a = this.room();
+    const right = Math.min(a.x + a.w, this.x + this.w * this.zoom), bottom = Math.min(a.y + a.h, this.y + this.h * this.zoom);
+    const hold = [Math.max(a.x, right - 68), Math.max(a.y, bottom - 68)], tag = [Math.max(a.x, this.x) + 12, Math.max(a.y, this.y) + 12];
+    $("hold").style.translate = hold.map(v => Math.round(v) + "px").join(" ");
+    $("tagBefore").style.translate = tag.map(v => Math.round(v) + "px").join(" ");
   },
 };
+$("after").firstChild.onload = () => $("after").classList.add("ready");
 $("before").firstChild.onerror = e => { if (e.target.getAttribute("src")) note("The original could not be shown."); };
 
 const stage = $("stage");
@@ -498,7 +594,7 @@ let pressing = null;           // the one pointer in use; others are ignored
 stage.addEventListener("pointerdown", e => {
   if (!photo() || e.button || pressing !== null) return;
   // Holding the button shows the original, and so does holding the picture itself when there is nothing to move.
-  const compare = !$("hold").hidden && (e.target === $("hold") || view.whole());
+  const compare = !$("hold").hidden && ($("hold").contains(e.target) || view.whole());
   let { clientX: x, clientY: y } = e;
   pressing = e.pointerId;
   stage.setPointerCapture(e.pointerId);
@@ -529,7 +625,49 @@ const holdKey = e => e.key === " " || e.key === "Enter";
 $("hold").addEventListener("keydown", e => { if (holdKey(e)) { e.preventDefault(); view.before(true); } });
 $("hold").addEventListener("keyup", e => { if (holdKey(e)) { e.preventDefault(); view.before(false); } });
 $("hold").addEventListener("blur", () => { if (pressing === null) view.before(false); });
-new ResizeObserver(() => { if (photo() && view.mode === "fit") view.fit(); }).observe(stage);
+const refit = new ResizeObserver(() => { if (photo()) view.mode === "fit" ? view.fit() : view.place(); });
+for (const el of [stage, $("bar"), $("progress")]) refit.observe(el);
+
+// ---------- the glass ----------
+// Bends what is behind each piece of glass near its rim, colours slightly apart, as a thick pane would. Only Chromium
+// can do this to a backdrop; other browsers keep the plain blur.
+if (navigator.userAgentData?.brands.some(b => b.brand === "Chromium")) {
+  const RIM = 30, BEND = 76;
+  const lens = el => {
+    const w = el.offsetWidth, hi = el.offsetHeight;
+    if (!w || !hi || el.dataset.lens === w + "x" + hi) return;
+    el.dataset.lens = w + "x" + hi;
+    const round = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, hi / 2);
+    const rim = Math.min(RIM, w / 2, hi / 2);
+    const canvas = h("canvas", { width: w, height: hi }), paint = canvas.getContext("2d"), map = paint.createImageData(w, hi);
+    for (let y = 0, i = 0; y < hi; y++) for (let x = 0; x < w; x++, i += 4) {
+      // Distance from the rim, and the way to it, for a rounded rectangle.
+      const px = x + .5 - w / 2, py = y + .5 - hi / 2;
+      const qx = Math.abs(px) - w / 2 + round, qy = Math.abs(py) - hi / 2 + round;
+      const ox = Math.max(qx, 0), oy = Math.max(qy, 0), out = Math.hypot(ox, oy);
+      const inside = round - out - Math.min(Math.max(qx, qy), 0);
+      let nx = 0, ny = 0;
+      if (out > 0) { nx = ox / out; ny = oy / out; } else if (qx > qy) nx = 1; else ny = 1;
+      const bend = inside < rim ? (1 - Math.max(0, inside) / rim) ** 2 : 0;
+      map.data[i] = 128 - 127 * bend * nx * Math.sign(px);
+      map.data[i + 1] = 128 - 127 * bend * ny * Math.sign(py);
+      map.data[i + 2] = 128;
+      map.data[i + 3] = 255;
+    }
+    paint.putImageData(map, 0, 0);
+    const id = "lens-" + (el.id || "x");
+    document.getElementById(id)?.remove();
+    const only = { R: "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0", G: "0 0 0 0 0 0 1 0 0 0 0 0 0 0 0", B: "0 0 0 0 0 0 0 0 0 0 0 0 1 0 0" };
+    const part = (c, by) => `<feDisplacementMap in="soft" in2="map" scale="${by}" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix values="${only[c]} 0 0 0 1 0" result="${c}"/>`;
+    $("lenses").insertAdjacentHTML("beforeend", `<filter id="${id}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${hi}" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="${w > 200 && hi > 200 ? 5 : 2}" result="soft"/><feImage href="${canvas.toDataURL()}" x="0" y="0" width="${w}" height="${hi}" result="map"/>
+      ${part("R", BEND * 1.25)}${part("G", BEND)}${part("B", BEND * .75)}
+      <feBlend in="R" in2="G" mode="screen" result="RG"/><feBlend in="RG" in2="B" mode="screen"/></filter>`);
+    el.style.setProperty("--lens", `url(#${id})`);
+  };
+  const resized = new ResizeObserver(all => all.forEach(x => lens(x.target)));
+  for (const el of document.querySelectorAll(".glass")) resized.observe(el);
+}
 
 // ---------- controls ----------
 $("add").onclick = $("choose").onclick = () => $("files").click();
