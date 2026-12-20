@@ -311,11 +311,12 @@ async function refresh() {
 document.addEventListener("visibilitychange", () => document.hidden ? clearTimeout(timer) : refresh());
 
 // A visitor's large JPEG is made smaller here, so it uploads faster. Up to 4096 pixels nothing is lost but file size.
+// Phones cannot draw much more than that at once.
 async function lighter(file) {
   if (HERE || file.type !== "image/jpeg" || file.size < 1.5e6) return file;
   try {
     const picture = await createImageBitmap(file);
-    const by = Math.min(1, LARGE / Math.max(picture.width, picture.height));
+    const by = Math.min(1, 4096 / Math.max(picture.width, picture.height));
     const canvas = h("canvas", { width: Math.round(picture.width * by), height: Math.round(picture.height * by) });
     const pen = canvas.getContext("2d");
     pen.imageSmoothingQuality = "high";
@@ -357,13 +358,14 @@ function needed() {
   return [settings.model, settings.faces && "faces", settings.compression > 0 && "compression", settings.nails && "nails"].filter(Boolean);
 }
 
-// A photo whose result would be too large for the model is reduced first, only as much as it must be. Gives the longer
-// edge to reduce it to, and 0 for no need.
+// A photo whose result would be too large is reduced first, only as much as it must be: to what the model can make, and
+// to no side over MOST pixels, which the server sees to as well. Gives the longer edge to reduce it to, and 0 for no need.
+const MOST = 4500;
 function fitting(p) {
   const most = state.most[settings.model], longest = Math.max(p.width, p.height);
-  const fits = edge => { const [w, h] = reduced(p, edge); return !(w * h * settings.scale ** 2 > most); };
+  const fits = edge => { const [w, h] = reduced(p, edge); return !(w * h * settings.scale ** 2 > most) && Math.max(w, h) * settings.scale <= MOST; };
   if (fits(0)) return 0;
-  let edge = Math.ceil(longest * Math.sqrt(most / (p.width * p.height)) / settings.scale);
+  let edge = Math.min(Math.floor(MOST / settings.scale), !most ? Infinity : Math.ceil(longest * Math.sqrt(most / (p.width * p.height)) / settings.scale));
   while (!fits(edge)) edge--;
   return edge;
 }
@@ -460,7 +462,8 @@ function drawSize(p) {
     if (!p) return [];
     const edge = fitting(p);
     const [w, hi] = reduced(p, edge).map(v => Math.round(v * settings.scale));
-    return [h("p", {}, `Result: ${w} \u00d7 ${hi} pixels`), edge > 0 && h("p", {}, "The largest this model can make")];
+    return [h("p", {}, `Result: ${w} \u00d7 ${hi} pixels`), edge > 0 && h("p", {}, Math.max(w, hi) > MOST - settings.scale
+      ? `The photo is resized first, as results go up to ${MOST} pixels a side` : "The photo is resized first, as this is the largest this model can make")];
   });
 }
 
@@ -529,7 +532,7 @@ function remove(p) {
 
 // ---------- the viewer: two layers moved together, the upper one hidden while the original is held up ----------
 // The longest edge of the light copies the server makes for looking at. Whole files are only for saving.
-const VIEW = 1600, LARGE = 4096;
+const VIEW = 1600, LARGE = 4500;
 const view = {
   mode: "fit", x: 0, y: 0, zoom: 1, w: 0, h: 0, key: "",
   show(p, r) {
