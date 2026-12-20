@@ -218,7 +218,7 @@ summary { cursor: pointer; font-weight: 600; padding: 0 4px; }
 
 <aside id="panel" class="glass" aria-label="Settings"><div class="scroll">
   <fieldset><legend>What does it need?</legend><div id="presets"></div></fieldset>
-  <label class="preset" id="nailsBox"><span><b>Nails photo</b><span class="soft">Fixes only the fingernails. Skin stays as it is.</span></span><input type="checkbox" id="nails"></label>
+  <label class="preset" id="nailsBox"><span><b>Nails photo</b><span class="soft">Makes the nails extra sharp and the skin soft and smooth.</span></span><input type="checkbox" id="nails"></label>
   <div>
     <fieldset><legend>Enlarge</legend><div class="seg" id="sizes"></div></fieldset>
     <div id="outcome" class="soft"></div>
@@ -305,14 +305,33 @@ async function refresh() {
   } catch (e) { if (mine === asked) note(e.message); }
   if (mine !== asked) return;
   const moving = !Object.keys(state.models).length || state.photos.some(p => p.runs.some(busy)) || needed().some(m => !state.models[m]?.ready);
-  timer = setTimeout(refresh, moving ? (HERE ? 500 : 1200) : 4000);
+  // Nothing changes by itself while no photo is being fixed, and nobody looks at a hidden tab.
+  if (!document.hidden) timer = setTimeout(refresh, moving ? (HERE ? 500 : 1200) : 60000);
+}
+document.addEventListener("visibilitychange", () => document.hidden ? clearTimeout(timer) : refresh());
+
+// A visitor's large JPEG is made smaller here, so it uploads faster. Up to 4096 pixels nothing is lost but file size.
+async function lighter(file) {
+  if (HERE || file.type !== "image/jpeg" || file.size < 1.5e6) return file;
+  try {
+    const picture = await createImageBitmap(file);
+    const by = Math.min(1, LARGE / Math.max(picture.width, picture.height));
+    const canvas = h("canvas", { width: Math.round(picture.width * by), height: Math.round(picture.height * by) });
+    const pen = canvas.getContext("2d");
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    const small = await new Promise(done => canvas.toBlob(done, "image/jpeg", 0.92));
+    canvas.width = canvas.height = 0;
+    return small && small.size < file.size * 0.85 ? small : file;
+  } catch { return file; }
 }
 
 async function add(files) {
   for (const file of files) {
     note(`Adding ${file.name}`);
     try {
-      const photo = await call("POST", "/api/photos?name=" + encodeURIComponent(file.name), file, true);
+      const photo = await call("POST", "/api/photos?name=" + encodeURIComponent(file.name), await lighter(file), true);
       current = photo.id;
       $("note").hidden = true;
     } catch (e) { note(`${file.name}: ${e.message}`); }
@@ -412,6 +431,7 @@ function drawBar(p) {
       keyed("fit", h("button", { "aria-pressed": String(view.mode === "fit"), onclick: () => view.fit() }, "Fit")),
       keyed("full", h("button", { "aria-pressed": String(view.mode === "full"), onclick: () => view.full() }, Math.max((r?.info ?? p).width, (r?.info ?? p).height) > LARGE ? "Zoom in" : "100%")),
       r?.jpg && keyed("jpg", h("button", { onclick: () => location.href = `${API}/files/${p.id}/${r.id}/jpg` }, `Save photo${r.jpg_bytes ? ` (${size(r.jpg_bytes)})` : ""}`)),
+      r?.web_bytes > 0 && r.web_bytes < r.jpg_bytes * 0.7 && keyed("web", h("button", { title: "Smaller, for Facebook, Zalo and websites", onclick: () => location.href = `${API}/files/${p.id}/${r.id}/web` }, `Save for web (${size(r.web_bytes)})`)),
       r?.png && keyed("png", h("button", { title: "No compression at all, for further editing", onclick: () => location.href = `${API}/files/${p.id}/${r.id}/png` }, `Save PNG${r.png_bytes ? ` (${size(r.png_bytes)})` : ""}`)),
     ];
   });
