@@ -48,6 +48,7 @@ body.open #light { opacity: .5; }
   backdrop-filter: var(--lens, blur(18px) saturate(1.3));
   box-shadow: inset 0 1px 1px #ffffff40, inset 0 -14px 28px -18px #ffffff40, 0 18px 50px #000000a0;
 }
+:where(.moving) .glass { backdrop-filter: blur(18px) saturate(1.3); }
 .glass::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: conic-gradient(from 300deg, #ffffffb0, #ffffff30 12%, #ffc08a90 20%, #ffffff24 27%, #ffffff18 48%, #ffffff80 58%, #8fb4ff90 66%, #ffffff20 74%, #ffffff30 90%, #ffffffb0);
@@ -379,7 +380,7 @@ function render() {
   draw("list", [current, state.photos.map(p => [p.id, p.name, status(p)])], () => state.photos.map(p =>
     h("li", { className: p.id === current ? "on" : "" },
       keyed("p" + p.id, h("button", { className: "pick", title: p.name, "aria-current": String(p.id === current), onclick: () => { current = p.id; render(); } },
-        h("img", { src: `${API}/files/${p.id}/original`, alt: "", loading: "lazy" }),
+        h("img", { src: `${API}/files/${p.id}/0/thumb`, alt: "", loading: "lazy" }),
         h("span", { className: "words" }, h("span", { className: "name" }, p.name), h("span", { className: "soft" }, status(p))))),
       keyed("x" + p.id, h("button", { className: "plain", title: "Remove", "aria-label": "Remove " + p.name, onclick: () => remove(p) }, "\u00d7")))));
   drawBar(p);
@@ -409,9 +410,9 @@ function drawBar(p) {
         onclick: () => { shownRun[p.id] = x.id; render(); },
       }, `${i + 1}. ${nameOf(x.settings)} ${x.settings.scale}\u00d7`)))) : h("span", { className: "soft" }, `${p.width} \u00d7 ${p.height}, ${size(p.bytes)}`),
       keyed("fit", h("button", { "aria-pressed": String(view.mode === "fit"), onclick: () => view.fit() }, "Fit")),
-      keyed("full", h("button", { "aria-pressed": String(view.mode === "full"), onclick: () => view.full() }, "100%")),
-      r?.jpg && keyed("jpg", h("button", { onclick: () => location.href = `${API}/files/${p.id}/${r.id}/jpg?download=1` }, `Save photo${r.jpg_bytes ? ` (${size(r.jpg_bytes)})` : ""}`)),
-      r?.png && keyed("png", h("button", { title: "No compression at all, for further editing", onclick: () => location.href = `${API}/files/${p.id}/${r.id}/png?download=1` }, `Save PNG${r.png_bytes ? ` (${size(r.png_bytes)})` : ""}`)),
+      keyed("full", h("button", { "aria-pressed": String(view.mode === "full"), onclick: () => view.full() }, Math.max((r?.info ?? p).width, (r?.info ?? p).height) > LARGE ? "Zoom in" : "100%")),
+      r?.jpg && keyed("jpg", h("button", { onclick: () => location.href = `${API}/files/${p.id}/${r.id}/jpg` }, `Save photo${r.jpg_bytes ? ` (${size(r.jpg_bytes)})` : ""}`)),
+      r?.png && keyed("png", h("button", { title: "No compression at all, for further editing", onclick: () => location.href = `${API}/files/${p.id}/${r.id}/png` }, `Save PNG${r.png_bytes ? ` (${size(r.png_bytes)})` : ""}`)),
     ];
   });
 }
@@ -507,6 +508,8 @@ function remove(p) {
 }
 
 // ---------- the viewer: two layers moved together, the upper one hidden while the original is held up ----------
+// The longest edge of the light copies the server makes for looking at. Whole files are only for saving.
+const VIEW = 1600, LARGE = 4096;
 const view = {
   mode: "fit", x: 0, y: 0, zoom: 1, w: 0, h: 0, key: "",
   show(p, r) {
@@ -527,9 +530,11 @@ const view = {
     const before = $("before").firstChild, after = $("after").firstChild;
     if (before.dataset.id !== String(p.id)) {
       before.dataset.id = p.id;
-      before.src = `${API}/files/${p.id}/original`;
+      before.src = `${API}/files/${p.id}/0/view`;
     }
-    if (r) after.src = `${API}/files/${p.id}/${r.id}/${r.jpg ? "jpg" : "png"}`; else after.removeAttribute("src");
+    this.sharp = false;
+    this.edges = [Math.max(p.width, p.height), r ? Math.max(this.w, this.h) : 0];
+    if (r) after.src = `${API}/files/${p.id}/${r.id}/view`; else after.removeAttribute("src");
     if (same) this.place(); else this.fit();
   },
   // The part of the stage that no panel covers. On a narrow window the panels are above and below it instead.
@@ -549,6 +554,18 @@ const view = {
     this.y = a.y + (a.h - this.h * this.zoom) / 2;
     this.place();
   },
+  // Swaps in the larger light copies once the picture is shown at more pixels than the first ones have.
+  sharpen() {
+    if (this.sharp || Math.max(this.w, this.h) * this.zoom * devicePixelRatio <= VIEW * 1.1) return;
+    this.sharp = true;
+    const key = this.key, [id, run] = key.split("/");
+    [["before", 0], ["after", run]].forEach(([el, of], i) => {
+      if (!(this.edges[i] > VIEW)) return;
+      const img = new Image();
+      img.src = `${API}/files/${id}/${of}/large`;
+      img.decode().then(() => { if (this.key === key) $(el).firstChild.src = img.src; }).catch(() => {});
+    });
+  },
   // The whole picture is in view, so there is nothing to move around.
   whole() {
     const a = this.room();
@@ -558,7 +575,7 @@ const view = {
     $("stage").classList.toggle("before", on);
     $("tagBefore").hidden = !on;
   },
-  full() { const a = this.room(); this.at(1 / devicePixelRatio, a.x + a.w / 2, a.y + a.h / 2, "full"); },
+  full() { const a = this.room(); this.at(Math.max(1, Math.max(this.w, this.h) / LARGE) / devicePixelRatio, a.x + a.w / 2, a.y + a.h / 2, "full"); },
   at(zoom, cx, cy, mode = "") {
     zoom = Math.min(8, Math.max(.02, zoom));
     this.x = cx - (cx - this.x) * zoom / this.zoom;
@@ -576,6 +593,11 @@ const view = {
       img.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.zoom})`;
     }
     $("stage").classList.toggle("whole", this.whole());
+    // Bending the backdrop again for every frame is slow, so the glass only blurs until the photo rests.
+    document.body.classList.add("moving");
+    clearTimeout(this.rest);
+    this.rest = setTimeout(() => document.body.classList.remove("moving"), 180);
+    this.sharpen();
     // On the photo's corners, or the room's when the photo is larger.
     const a = this.room();
     const right = Math.min(a.x + a.w, this.x + this.w * this.zoom), bottom = Math.min(a.y + a.h, this.y + this.h * this.zoom);
