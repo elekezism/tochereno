@@ -53,7 +53,7 @@ main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minm
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .bar button[aria-pressed=true], .seg button[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 #stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
-#stage.slide { cursor: ew-resize; }
+#stage.whole { cursor: default; }
 #stage.drag { cursor: grabbing; }
 #stage.empty { cursor: default; display: grid; place-items: center; padding: 24px; }
 #drop { display: grid; gap: 10px; justify-items: center; text-align: center; max-width: 420px; padding: 44px 32px; border: 2px dashed var(--soft); border-radius: 12px; }
@@ -62,9 +62,12 @@ body.over #stage { box-shadow: inset 0 0 0 4px var(--act); }
 .layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .layer img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; }
 #after { background: var(--stage); }
-#split { position: absolute; top: 0; bottom: 0; width: 36px; margin-left: -18px; cursor: ew-resize; touch-action: none; }
-#split::before { content: ""; position: absolute; left: 17px; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 0 1px #0006; }
-#split::after { content: "\2194"; position: absolute; left: 3px; top: calc(50% - 15px); width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; box-shadow: 0 1px 5px #0007; }
+#hold { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 11px 20px; border-radius: 999px; border-color: #fff6; background: #000b; color: #fff; font-weight: 600; white-space: nowrap; }
+#hold, #stage { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Nothing to move, so a swipe may scroll the page. */
+#stage.whole { touch-action: pan-y; }
+#stage.before #hold { background: #fff; color: #111; }
+#stage.before #after { visibility: hidden; }
 .tag { position: absolute; top: 10px; padding: 2px 9px; border-radius: 4px; background: #000a; color: #fff; font-size: 13px; pointer-events: none; }
 #progress { padding: 12px 14px; background: var(--panel); border-top: 1px solid var(--line); display: flex; gap: 14px; align-items: center; }
 #progress > div { flex: 1; min-width: 0; }
@@ -115,9 +118,8 @@ a { color: inherit; }
     </div>
     <div class="layer" id="before" hidden><img alt="Original photo" draggable="false"></div>
     <div class="layer" id="after" hidden><img alt="Fixed photo" draggable="false"></div>
-    <div id="split" role="slider" tabindex="0" aria-label="Compare original and fixed" aria-valuemin="0" aria-valuemax="100" hidden></div>
-    <span class="tag" id="tagBefore" style="left:10px" hidden>Original</span>
-    <span class="tag" id="tagAfter" style="right:10px" hidden>Fixed</span>
+    <span class="tag" id="tagBefore" style="left:10px" hidden>Before</span>
+    <button id="hold" hidden>Hold to see before</button>
   </div>
   <div id="progress" hidden></div>
 </main>
@@ -249,6 +251,14 @@ function reduced(p, edge) {
   return [p.width, p.height].map(v => Math.max(1, Math.round(v * by)));
 }
 const fits = (p, edge) => { const [w, h] = reduced(p, edge); return !(w * h * settings.scale ** 2 > state.most[settings.model]); };
+// The reduction to use: the one picked or, when its result would be too large, the largest that is not.
+function fitting(p) {
+  if (fits(p, settings.reduce)) return settings.reduce;
+  let edge = Math.ceil(Math.max(p.width, p.height) * Math.sqrt(state.most[settings.model] / (p.width * p.height)) / settings.scale);
+  while (!fits(p, edge)) edge--;
+  return edge;
+}
+const order = p => ({ ...settings, reduce: fitting(p) });
 const EDGES = [6000, 4000, 3000, 2048, 1536, 1024, 768, 512];
 
 // ---------- drawing ----------
@@ -286,7 +296,7 @@ function render() {
   const others = state.photos.filter(p => !p.runs.some(r => busy(r) || r.status === "done"));
   const ready = needed().every(m => state.models[m]?.ready);
   drawSize(p);
-  $("fix").disabled = !p || !ready || !fits(p, settings.reduce) || p.runs.some(busy);
+  $("fix").disabled = !p || !ready || p.runs.some(busy);
   $("fix").textContent = p && finished(p).length ? "Fix again with these settings" : "Fix this photo";
   $("fixAll").hidden = others.length < 2;
   $("fixAll").disabled = !ready;
@@ -342,11 +352,10 @@ function drawSize(p) {
   }));
   draw("outcome", p && [p.id, settings.reduce, settings.scale, settings.model, state.most], () => {
     if (!p) return [];
-    const out = reduced(p, settings.reduce).map(v => Math.round(v * settings.scale));
-    if (fits(p, settings.reduce)) return `Result: ${out[0]} \u00d7 ${out[1]} pixels`;
-    const edge = EDGES.find(e => e < longest && fits(p, e));
-    return [h("p", { className: "bad" }, `${out[0]} \u00d7 ${out[1]} pixels is too large for ${settings.model === "fine_detail" ? "Max detail" : MODEL_NAMES[settings.model]}.`),
-      edge && keyed("fit-size", h("button", { style: "margin-top:6px", onclick: () => set({ reduce: edge }, true) }, `Reduce the photo to ${edge} pixels`))];
+    const edge = fitting(p);
+    const out = reduced(p, edge).map(v => Math.round(v * settings.scale));
+    return [h("p", {}, `Result: ${out[0]} \u00d7 ${out[1]} pixels`),
+      edge !== settings.reduce && h("p", {}, `The photo is reduced to ${edge} pixels first, as ${settings.model === "fine_detail" ? "Max detail" : MODEL_NAMES[settings.model]} can make up to ${state.most[settings.model] / 1e6} megapixels.`)];
   });
 }
 
@@ -414,9 +423,9 @@ function remove(p) {
   attempt(() => call("DELETE", `/api/photos/${p.id}`));
 }
 
-// ---------- the viewer: two layers moved together, the upper one cut at the divider ----------
+// ---------- the viewer: two layers moved together, the upper one hidden while the original is held up ----------
 const view = {
-  mode: "fit", x: 0, y: 0, zoom: 1, split: 50, w: 0, h: 0, key: "",
+  mode: "fit", x: 0, y: 0, zoom: 1, w: 0, h: 0, key: "",
   show(p, r) {
     const key = p ? `${p.id}/${r?.id ?? ""}` : "";
     if (key === this.key) return;
@@ -425,7 +434,8 @@ const view = {
     $("stage").classList.toggle("empty", !p);
     $("drop").hidden = !!p;
     $("before").hidden = !p;
-    for (const id of ["after", "split", "tagBefore", "tagAfter"]) $(id).hidden = !r;
+    for (const id of ["after", "hold"]) $(id).hidden = !r;
+    this.before(false);
     if (!p) return;
     this.w = r ? r.info.width : p.width;
     this.h = r ? r.info.height : p.height;
@@ -446,10 +456,14 @@ const view = {
     this.place();
     drawBar(photo());
   },
-  // With the whole picture in view there is nothing to move around, so every drag moves the divider.
+  // The whole picture is in view, so there is nothing to move around.
   whole() {
     const s = $("stage");
-    return !$("split").hidden && this.w * this.zoom <= s.clientWidth + 1 && this.h * this.zoom <= s.clientHeight + 1;
+    return this.w * this.zoom <= s.clientWidth + 1 && this.h * this.zoom <= s.clientHeight + 1;
+  },
+  before(on) {
+    $("stage").classList.toggle("before", on);
+    $("tagBefore").hidden = !on;
   },
   full() { this.at(1 / devicePixelRatio, $("stage").clientWidth / 2, $("stage").clientHeight / 2, "full"); },
   at(zoom, cx, cy, mode = "") {
@@ -468,10 +482,7 @@ const view = {
       img.style.height = this.h + "px";
       img.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.zoom})`;
     }
-    $("after").style.clipPath = `inset(0 0 0 ${this.split}%)`;
-    $("split").style.left = this.split + "%";
-    $("split").setAttribute("aria-valuenow", Math.round(this.split));
-    $("stage").classList.toggle("slide", this.whole());
+    $("stage").classList.toggle("whole", this.whole());
   },
 };
 $("before").firstChild.onerror = e => { if (e.target.getAttribute("src")) note("The original could not be shown."); };
@@ -483,58 +494,49 @@ stage.addEventListener("wheel", e => {
   const box = stage.getBoundingClientRect();
   view.at(view.zoom * Math.exp(-e.deltaY * .0015), e.clientX - box.left, e.clientY - box.top);
 }, { passive: false });
-let dragging = null;           // the one pointer in use; others are ignored
+let pressing = null;           // the one pointer in use; others are ignored
 stage.addEventListener("pointerdown", e => {
-  if (!photo() || e.button || dragging !== null) return;
-  const left = stage.getBoundingClientRect().left;
-  const line = left + stage.clientWidth * view.split / 100;
-  // Close to the divider counts as on it, more generously for a finger.
-  const near = !$("split").hidden && Math.abs(e.clientX - line) <= (e.pointerType === "touch" ? 40 : 26);
-  const split = near || view.whole();
-  const offset = near ? e.clientX - line : 0;
+  if (!photo() || e.button || pressing !== null) return;
+  // Holding the button shows the original, and so does holding the picture itself when there is nothing to move.
+  const compare = !$("hold").hidden && (e.target === $("hold") || view.whole());
   let { clientX: x, clientY: y } = e;
-  dragging = e.pointerId;
+  pressing = e.pointerId;
   stage.setPointerCapture(e.pointerId);
-  if (!split) stage.classList.add("drag");
+  if (compare) view.before(true); else stage.classList.add("drag");
   const move = e => {
-    if (e.pointerId !== dragging) return;
-    if (split) {
-      view.split = Math.min(100, Math.max(0, 100 * (e.clientX - offset - left) / stage.clientWidth));
-    } else {
-      view.x += e.clientX - x; view.y += e.clientY - y;
-      x = e.clientX; y = e.clientY;
-      view.mode = "";
-    }
+    if (e.pointerId !== pressing || compare) return;
+    view.x += e.clientX - x; view.y += e.clientY - y;
+    x = e.clientX; y = e.clientY;
+    view.mode = "";
     view.place();
   };
   const end = e => {
-    if (e.pointerId !== dragging) return;
-    dragging = null;
+    if (e.pointerId !== pressing) return;
+    pressing = null;
     stage.removeEventListener("pointermove", move);
     stage.removeEventListener("lostpointercapture", end);
     stage.classList.remove("drag");
+    view.before(false);
     drawBar(photo());
   };
   stage.addEventListener("pointermove", move);
-  // Comes after every way a drag can end.
+  // Comes after every way a press can end.
   stage.addEventListener("lostpointercapture", end);
-  if (split) move(e);
 });
-$("split").addEventListener("keydown", e => {
-  const to = { ArrowLeft: view.split - 5, ArrowRight: view.split + 5, Home: 0, End: 100 }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
-  view.split = Math.min(100, Math.max(0, to));
-  view.place();
-});
+// A long press must not open the phone's menu.
+stage.addEventListener("contextmenu", e => e.preventDefault());
+const holdKey = e => e.key === " " || e.key === "Enter";
+$("hold").addEventListener("keydown", e => { if (holdKey(e)) { e.preventDefault(); view.before(true); } });
+$("hold").addEventListener("keyup", e => { if (holdKey(e)) { e.preventDefault(); view.before(false); } });
+$("hold").addEventListener("blur", () => { if (pressing === null) view.before(false); });
 new ResizeObserver(() => { if (photo() && view.mode === "fit") view.fit(); }).observe(stage);
 
 // ---------- controls ----------
 $("add").onclick = $("choose").onclick = () => $("files").click();
 $("files").onchange = e => { add([...e.target.files]); e.target.value = ""; };
-$("fix").onclick = () => { const id = current; delete shownRun[id]; attempt(() => call("POST", `/api/photos/${id}/runs`, settings)); };
+$("fix").onclick = () => { const p = photo(); delete shownRun[p.id]; attempt(() => call("POST", `/api/photos/${p.id}/runs`, order(p))); };
 $("fixAll").onclick = () => attempt(async () => {
-  for (const p of state.photos.filter(p => !p.runs.some(r => busy(r) || r.status === "done"))) await call("POST", `/api/photos/${p.id}/runs`, settings);
+  for (const p of state.photos.filter(p => !p.runs.some(r => busy(r) || r.status === "done"))) await call("POST", `/api/photos/${p.id}/runs`, order(p));
 });
 $("free").onclick = () => attempt(async () => { await call("POST", "/api/free-memory"); note("Graphics memory is free. The next photo takes a little longer to start."); });
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
