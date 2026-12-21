@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arduino Uno as a camera serial adapter</title>
+<meta name="claude:search" content="Wiring guide showing how to use an Arduino Uno R3 as a USB-to-serial (UART) adapter for a Wi-Fi security camera board. A diagram shows the reset jumper, a resistor voltage divider on a breadboard, and the TX, RX and GND wires, followed by a connection table and step-by-step checks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121417,#eef1f5);--mute:light-dark(#5b6270,#a3abb8);--line:light-dark(#e3e6eb,#262c36);--uno:#00878f;--tx:#ff7a00;--rx:#0a5cff;--gnd:light-dark(#1b1d21,#c9ced6);--rst:#e6b400;--warn:#e6261f;--bb:light-dark(#f3f0e8,#1c2029);--cam:light-dark(#1a1c20,#05070a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--uno);color:#fff;padding:28px 16px 24px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:800}
+header p{margin:0;max-width:68ch;font-size:17px}
+h2{font-size:28px;line-height:1.1;margin:40px 0 14px;font-weight:800}
+figure{margin:24px 0 0}
+svg{width:100%;height:auto;display:block}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+.warnbox{border-left:6px solid var(--warn);background:light-dark(#fff1f0,#2a1214);padding:14px 16px;margin:24px 0 0;border-radius:6px}
+.warnbox b{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+.sw{display:inline-block;width:28px;height:6px;border-radius:3px;vertical-align:middle;margin-right:8px}
+ol{padding-left:22px}ol li{margin:0 0 12px;max-width:72ch}
+code{background:var(--line);padding:1px 6px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card{border:2px solid var(--line);border-radius:10px;padding:16px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0;color:var(--mute)}
+footer{color:var(--mute);font-size:14px;padding:40px 0 48px}
+svg text{fill:currentColor;font-family:Figtree,system-ui,sans-serif}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header><div class="wrap">
+<h1>Turn your Uno into a 3.3 V serial adapter</h1>
+<p>Hold the Uno's own chip in reset so its USB chip talks straight to the camera. Four wires and three 1 kΩ resistors from your kit.</p>
+</div></header>
+
+<main class="wrap">
+<figure>
+<svg viewBox="0 0 1000 560" role="img" aria-label="Wiring: Uno RESET to GND; Uno GND to camera GND; camera TX to Uno pin 1; Uno pin 0 through a 1 kilo-ohm resistor to camera RX, with two 1 kilo-ohm resistors from camera RX to ground.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+
+<!-- Arduino Uno -->
+<rect x="30" y="60" width="290" height="440" rx="16" fill="#00878f"/>
+<rect x="10" y="90" width="70" height="60" rx="4" fill="#b8bec7"/>
+<text x="45" y="170" text-anchor="middle" font-size="12" style="fill:#fff">USB → PC</text>
+<rect x="15" y="380" width="55" height="70" rx="6" fill="#2a2d33"/>
+<text x="175" y="110" text-anchor="middle" font-size="22" font-weight="800" style="fill:#fff">Arduino Uno R3</text>
+<rect x="120" y="230" width="110" height="200" rx="4" fill="#1d2025"/>
+<text x="175" y="335" text-anchor="middle" font-size="12" style="fill:#9aa3ad">ATmega328P</text>
+<text x="175" y="352" text-anchor="middle" font-size="12" style="fill:#9aa3ad">(held in reset)</text>
+<!-- uno pins -->
+<g font-size="14" font-weight="600" style="fill:#fff">
+<circle cx="305" cy="150" r="8" fill="#fff"/><text x="290" y="155" text-anchor="end" style="fill:#fff">pin 1  TX→</text>
+<circle cx="305" cy="210" r="8" fill="#fff"/><text x="290" y="215" text-anchor="end" style="fill:#fff">pin 0  RX←</text>
+<circle cx="305" cy="330" r="8" fill="#fff"/><text x="290" y="335" text-anchor="end" style="fill:#fff">GND</text>
+<circle cx="305" cy="390" r="8" fill="#fff"/><text x="290" y="395" text-anchor="end" style="fill:#fff">RESET</text>
+</g>
+
+<!-- Breadboard -->
+<rect x="370" y="80" width="250" height="400" rx="10" fill="var(--bb)" stroke="var(--line)" stroke-width="2"/>
+<text x="495" y="505" text-anchor="middle" font-size="14" fill="currentColor">breadboard</text>
+<line x1="410" y1="100" x2="410" y2="460" stroke="var(--rx)" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round" opacity=".7"/>
+<text x="400" y="475" text-anchor="middle" font-size="12">− rail</text>
+
+<!-- wires -->
+<!-- camera TX -> uno pin1 -->
+<path d="M305 150 H720" stroke="var(--tx)" stroke-width="6" fill="none" stroke-linecap="round"/>
+<text x="500" y="140" text-anchor="middle" font-size="13" font-weight="600">camera TX → Uno pin 1 (direct)</text>
+<!-- uno pin0 -> R1 -> node -> camera RX -->
+<path d="M305 210 H460" stroke="var(--rx)" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M545 210 H720" stroke="var(--rx)" stroke-width="6" fill="none" stroke-linecap="round"/>
+<rect x="460" y="198" width="85" height="24" rx="10" fill="#d9c49a" stroke="#8a7650" stroke-width="2"/>
+<g stroke-width="5"><line x1="478" y1="199" x2="478" y2="221" stroke="#6b3e1f"/><line x1="492" y1="199" x2="492" y2="221" stroke="#111"/><line x1="506" y1="199" x2="506" y2="221" stroke="#e6261f"/><line x1="530" y1="199" x2="530" y2="221" stroke="#c9a227"/></g>
+<text x="502" y="250" text-anchor="middle" font-size="13" font-weight="600">R1 1 kΩ</text>
+<circle cx="580" cy="210" r="7" fill="var(--rx)"/>
+<text x="580" y="190" text-anchor="middle" font-size="12">≈3.3 V</text>
+<!-- R2 R3 to ground -->
+<path d="M580 210 V265" stroke="var(--rx)" stroke-width="4" fill="none"/>
+<rect x="568" y="265" width="24" height="70" rx="10" fill="#d9c49a" stroke="#8a7650" stroke-width="2"/>
+<path d="M580 335 V350" stroke="var(--gnd)" stroke-width="4"/>
+<rect x="568" y="350" width="24" height="70" rx="10" fill="#d9c49a" stroke="#8a7650" stroke-width="2"/>
+<g stroke-width="5"><line x1="569" y1="280" x2="591" y2="280" stroke="#6b3e1f"/><line x1="569" y1="293" x2="591" y2="293" stroke="#111"/><line x1="569" y1="306" x2="591" y2="306" stroke="#e6261f"/><line x1="569" y1="365" x2="591" y2="365" stroke="#6b3e1f"/><line x1="569" y1="378" x2="591" y2="378" stroke="#111"/><line x1="569" y1="391" x2="591" y2="391" stroke="#e6261f"/></g>
+<text x="555" y="305" text-anchor="end" font-size="13" font-weight="600">R2 1 kΩ</text>
+<text x="555" y="390" text-anchor="end" font-size="13" font-weight="600">R3 1 kΩ</text>
+<path d="M580 420 V440 H410" stroke="var(--gnd)" stroke-width="5" fill="none" stroke-linecap="round"/>
+<!-- GND uno -> rail -->
+<path d="M305 330 H410" stroke="var(--gnd)" stroke-width="6" fill="none" stroke-linecap="round"/>
+<!-- reset jumper -> rail -->
+<path d="M305 390 H410" stroke="var(--rst)" stroke-width="6" fill="none" stroke-linecap="round"/>
+<text x="357" y="380" text-anchor="middle" font-size="12" font-weight="600">reset</text>
+<!-- rail -> camera GND -->
+<path d="M410 330 V460 H650 V330 H720" stroke="var(--gnd)" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="410" cy="330" r="6" fill="var(--gnd)"/><circle cx="410" cy="390" r="6" fill="var(--gnd)"/><circle cx="410" cy="440" r="6" fill="var(--gnd)"/>
+
+<!-- Camera board -->
+<rect x="690" y="60" width="290" height="440" rx="40" fill="var(--cam)" stroke="#c9a227" stroke-width="3"/>
+<text x="850" y="105" text-anchor="middle" font-size="19" font-weight="800" style="fill:#fff">Camera main board</text>
+<text x="850" y="126" text-anchor="middle" font-size="12" style="fill:#aab">back side, next to micro-USB</text>
+<g font-size="15" font-weight="600">
+<circle cx="725" cy="150" r="10" fill="#c9a227"/><circle cx="725" cy="150" r="4" fill="#111"/><text x="748" y="155" style="fill:#fff">TX</text>
+<circle cx="725" cy="210" r="10" fill="#c9a227"/><circle cx="725" cy="210" r="4" fill="#111"/><text x="748" y="215" style="fill:#fff">RX</text>
+<circle cx="725" cy="330" r="10" fill="#c9a227"/><circle cx="725" cy="330" r="4" fill="#111"/><text x="748" y="335" style="fill:#fff">GND</text>
+<circle cx="725" cy="390" r="10" fill="#c9a227"/><circle cx="725" cy="390" r="4" fill="#111"/><text x="748" y="395" style="fill:#fff">PWR</text>
+</g>
+<path d="M713 378 L737 402 M737 378 L713 402" stroke="#e6261f" stroke-width="4" stroke-linecap="round"/>
+<text x="795" y="395" font-size="13" style="fill:#ff8a80">leave empty</text>
+<rect x="840" y="440" width="70" height="30" rx="5" fill="#b8bec7"/>
+<text x="875" y="490" text-anchor="middle" font-size="12" style="fill:#aab">micro-USB: own 5 V charger</text>
+</svg>
+<figcaption>Data from the camera goes straight into Uno pin 1. Data to the camera leaves pin 0 at 5 V and is cut to about 3.3 V by R1 over R2+R3 before it reaches the camera's RX.</figcaption>
+</figure>
+
+<div class="warnbox"><b>Correction to my earlier message:</b> with the Uno in reset, the camera's TX goes to <b>pin 1</b> and the camera's RX comes from <b>pin 0</b>. Follow this diagram, not the earlier text.</div>
+
+<h2>Every wire</h2>
+<table class="stack">
+<thead><tr><th>Wire</th><th>From</th><th>To</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><span class="sw" style="background:var(--rst)"></span>Reset jumper</td><td>Uno RESET</td><td>Uno GND (via − rail)</td><td>Keeps the ATmega quiet so it doesn't fight the camera on pins 0 and 1.</td></tr>
+<tr><td><span class="sw" style="background:var(--gnd)"></span>Ground</td><td>Uno GND</td><td>Camera GND</td><td>Both boards need the same reference. Nothing works without it.</td></tr>
+<tr><td><span class="sw" style="background:var(--tx)"></span>Camera → PC</td><td>Camera TX</td><td>Uno pin 1 (TX→)</td><td>The camera's 3.3 V signal is safe for the Uno, so no resistors.</td></tr>
+<tr><td><span class="sw" style="background:var(--rx)"></span>PC → camera</td><td>Uno pin 0 (RX←)</td><td>R1 1 kΩ → camera RX</td><td>The Uno outputs 5 V here; R1 with R2+R3 to GND brings it to 5 × 2/3 ≈ 3.3 V.</td></tr>
+<tr><td><span class="sw" style="background:var(--gnd)"></span>Divider</td><td>Camera RX side of R1</td><td>R2 + R3 (1 kΩ each, in series) → GND</td><td>Two 1 kΩ in series make the 2 kΩ leg.</td></tr>
+<tr><td>Not connected</td><td>Camera PWR / 3V3</td><td>—</td><td>Power the camera from its own micro-USB charger only.</td></tr>
+</tbody>
+</table>
+
+<h2>Step by step</h2>
+<ol>
+<li><b>Solder three header pins</b> into the camera's TX, RX and GND holes. A short piece of the kit's male header strip works.</li>
+<li><b>Build the divider on the breadboard:</b> R1 in a row by itself, then R2 and R3 in series from R1's far end down to the − rail. Colour bands on a 1 kΩ resistor: brown, black, red.</li>
+<li><b>Plug in the jumpers:</b> RESET to the − rail, Uno GND to the − rail, − rail to camera GND, camera TX to pin 1, pin 0 to R1, and the R1/R2 junction to camera RX.</li>
+<li><b>Before connecting the camera's RX wire</b>, plug the Uno into the PC and measure the R1/R2 junction to GND with a multimeter. You should see about 3.3 V. If you see 5 V, the divider is wired wrong.</li>
+<li><b>Power the camera</b> from its micro-USB charger, then tell Claude. It will open the Uno's COM port at 115200 baud and read the boot log.</li>
+<li><b>Garbage text or nothing?</b> Swap the TX and RX wires (only at the camera end, the divider stays on the wire that goes into the camera). Swapping is harmless with the divider in place.</li>
+</ol>
+
+<h2>Parts from your kit</h2>
+<div class="grid">
+<div class="card"><h3>Uno R3 + USB cable</h3><p>Any clone works, including ones with a CH340 USB chip. Don't upload sketches while this is wired.</p></div>
+<div class="card"><h3>3 × 1 kΩ resistors</h3><p>Brown, black, red, gold. If you have a 2 kΩ, it can replace R2+R3.</p></div>
+<div class="card"><h3>Breadboard + jumper wires</h3><p>Male-to-female jumpers make the camera end easier if you solder header pins.</p></div>
+</div>
+</main>
+<footer class="wrap">Camera pads as seen on your board's back side: TX, RX, GND, PWR next to the micro-USB port.</footer>
+</body>
+</html>
