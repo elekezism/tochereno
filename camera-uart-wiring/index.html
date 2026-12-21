@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arduino Uno as a camera serial adapter</title>
-<meta name="claude:search" content="Beginner step-by-step wiring guide for using an Arduino Uno R3 from a starter kit as a 3.3 V USB-to-serial (UART) adapter for a Wi-Fi security camera board. Each of sixteen steps has a picture of the Uno, breadboard and camera with the new resistor or wire highlighted, exact breadboard hole numbers, checks and tick boxes to track progress.">
+<meta name="claude:search" content="Beginner step-by-step wiring guide for using an Arduino Uno R3 from a starter kit as a 3.3 V USB-to-serial (UART) adapter for a Wi-Fi security camera board. Each of fifteen steps has a picture of the Uno, breadboard and camera with the new resistor or wire highlighted, a 1 kΩ and 2 kΩ resistor voltage divider, exact breadboard hole numbers, checks and tick boxes to track progress.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -58,9 +58,9 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 <body>
 <header><div class="wrap">
 <h1>Wire your Uno to the camera, one step at a time</h1>
-<p>Sixteen small steps. Each picture shows everything done so far, with the new part <b>glowing pink</b>. Tick each step as you finish it.</p>
-<p>Time: about 30 minutes, plus soldering. Nothing is powered until step 16.</p>
-<div class="prog"><i id="bar"></i></div><div id="progtxt">0 of 16 steps done</div>
+<p>Fifteen small steps. Each picture shows everything done so far, with the new part <b>glowing pink</b>. Tick each step as you finish it.</p>
+<p>Time: about 30 minutes, plus soldering. Nothing is powered until step 15.</p>
+<div class="prog"><i id="bar"></i></div><div id="progtxt">0 of 15 steps done</div>
 </div></header>
 <nav><div class="scroll" id="nav"></div></nav>
 
@@ -70,21 +70,20 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 
 <section class="step" id="table">
 <h2>Every connection on one page</h2>
-<p class="why">Use this for the final check in step 15.</p>
+<p class="why">Use this for the final check in step 14.</p>
 <div class="body">
 <table class="stack">
 <thead><tr><th>#</th><th>Part</th><th>One end</th><th>Other end</th></tr></thead>
 <tbody>
 <tr><td>5</td><td>R1 1 kΩ</td><td>hole <span class="hole">10c</span></td><td>hole <span class="hole">14c</span></td></tr>
-<tr><td>6</td><td>R2 1 kΩ</td><td>hole <span class="hole">14b</span></td><td>hole <span class="hole">18b</span></td></tr>
-<tr><td>7</td><td>R3 1 kΩ</td><td>hole <span class="hole">18d</span></td><td>hole <span class="hole">22d</span></td></tr>
-<tr><td>8</td><td>Black jumper</td><td>hole <span class="hole">22a</span></td><td>− rail, under column 22</td></tr>
-<tr><td>9</td><td>Black jumper</td><td>Uno <b>GND</b> (power header)</td><td>− rail, column 3</td></tr>
-<tr><td>10</td><td>Yellow jumper</td><td>Uno <b>RESET</b> (power header)</td><td>− rail, column 4</td></tr>
-<tr><td>11</td><td>Blue jumper</td><td>Uno pin <b>0</b> (RX←)</td><td>hole <span class="hole">10e</span></td></tr>
-<tr><td>12</td><td>Green M-F wire</td><td>hole <span class="hole">14e</span></td><td>Camera <b>RX</b></td></tr>
-<tr><td>13</td><td>Black M-F wire</td><td>− rail, column 5</td><td>Camera <b>GND</b></td></tr>
-<tr><td>14</td><td>Orange M-F wire</td><td>Uno pin <b>1</b> (TX→)</td><td>Camera <b>TX</b></td></tr>
+<tr><td>6</td><td>R2 2 kΩ</td><td>hole <span class="hole">14b</span></td><td>hole <span class="hole">18b</span></td></tr>
+<tr><td>7</td><td>Black jumper</td><td>hole <span class="hole">18a</span></td><td>− rail, under column 18</td></tr>
+<tr><td>8</td><td>Black jumper</td><td>Uno <b>GND</b> (power header)</td><td>− rail, column 3</td></tr>
+<tr><td>9</td><td>Yellow jumper</td><td>Uno <b>RESET</b> (power header)</td><td>− rail, column 4</td></tr>
+<tr><td>10</td><td>Blue jumper</td><td>Uno pin <b>0</b> (RX←)</td><td>hole <span class="hole">10e</span></td></tr>
+<tr><td>11</td><td>Green M-F wire</td><td>hole <span class="hole">14e</span></td><td>Camera <b>RX</b></td></tr>
+<tr><td>12</td><td>Black M-F wire</td><td>− rail, column 5</td><td>Camera <b>GND</b></td></tr>
+<tr><td>13</td><td>Orange M-F wire</td><td>Uno pin <b>1</b> (TX→)</td><td>Camera <b>TX</b></td></tr>
 <tr><td>—</td><td>Nothing</td><td>Camera <b>PWR</b></td><td>leave empty</td></tr>
 </tbody></table>
 </div>
@@ -151,11 +150,11 @@ function cam(pins,hiPads){
   if(pins){s+=`<rect x="921" y="240" width="18" height="100" rx="2" fill="#1a1a1a" stroke="#444"/>`;for(const k of['TX','RX','GND']){const [x,y]=CAM[k];s+=`<rect x="${x-3}" y="${y-3}" width="6" height="6" fill="#d8b84a"/>`}}
   return s;
 }
-function res(x1,y1,x2,y2,lbl,lx){
+function res(x1,y1,x2,y2,lbl,lx,b1){b1=b1||'#6b3e1f';
   const bx=x1+12,bw=x2-x1-24;
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9aa0a6" stroke-width="2.5"/>
   <rect x="${bx}" y="${y1-6}" width="${bw}" height="12" rx="5" fill="#4f8fd0" stroke="#2c5f93"/>
-  <rect x="${bx+5}" y="${y1-6}" width="3" height="12" fill="#6b3e1f"/><rect x="${bx+11}" y="${y1-6}" width="3" height="12" fill="#111"/><rect x="${bx+17}" y="${y1-6}" width="3" height="12" fill="#111"/><rect x="${bx+bw-10}" y="${y1-6}" width="3" height="12" fill="#6b3e1f"/>
+  <rect x="${bx+5}" y="${y1-6}" width="3" height="12" fill="${b1}"/><rect x="${bx+11}" y="${y1-6}" width="3" height="12" fill="#111"/><rect x="${bx+17}" y="${y1-6}" width="3" height="12" fill="#111"/><rect x="${bx+bw-10}" y="${y1-6}" width="3" height="12" fill="#6b3e1f"/>
   <line x1="${(x1+x2)/2}" y1="${y1-8}" x2="${lx}" y2="200" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
   <text x="${lx}" y="194" text-anchor="middle" font-size="13" font-weight="800">${lbl}</text>
   <circle cx="${x1}" cy="${y1}" r="3" fill="#9aa0a6"/><circle cx="${x2}" cy="${y2}" r="3" fill="#9aa0a6"/>`;
@@ -165,10 +164,9 @@ function wire(d,col,a,b){
   <circle cx="${a[0]}" cy="${a[1]}" r="5" fill="${col}" stroke="#0006"/><circle cx="${b[0]}" cy="${b[1]}" r="5" fill="${col}" stroke="#0006"/>`;
 }
 const IT={
-  r1:{d:()=>res(X(10),Y.c,X(14),Y.c,'R1',X(12)),p:[[X(10),Y.c],[X(14),Y.c]]},
-  r2:{d:()=>res(X(14),Y.b,X(18),Y.b,'R2',X(16)+6),p:[[X(14),Y.b],[X(18),Y.b]]},
-  r3:{d:()=>res(X(18),Y.d,X(22),Y.d,'R3',X(20)+10),p:[[X(18),Y.d],[X(22),Y.d]]},
-  j22:{d:()=>wire(`M${X(22)} ${Y.a} V${Y.n}`,W.gnd,[X(22),Y.a],[X(22),Y.n]),p:[[X(22),Y.a],[X(22),Y.n]]},
+  r1:{d:()=>res(X(10),Y.c,X(14),Y.c,'R1 1k',X(12)),p:[[X(10),Y.c],[X(14),Y.c]]},
+  r2:{d:()=>res(X(14),Y.b,X(18),Y.b,'R2 2k',X(16)+18,'#e6261f'),p:[[X(14),Y.b],[X(18),Y.b]]},
+  j18:{d:()=>wire(`M${X(18)} ${Y.a} V${Y.n}`,W.gnd,[X(18),Y.a],[X(18),Y.n]),p:[[X(18),Y.a],[X(18),Y.n]]},
   ugnd:{d:()=>wire(`M${UP.GND[0]} ${UP.GND[1]} V530 H${X(3)} V${Y.n}`,W.gnd,UP.GND,[X(3),Y.n]),p:[UP.GND,[X(3),Y.n]]},
   urst:{d:()=>wire(`M${UP.RESET[0]} ${UP.RESET[1]} V560 H${X(4)} V${Y.n}`,W.rst,UP.RESET,[X(4),Y.n]),p:[UP.RESET,[X(4),Y.n]]},
   u0:{d:()=>wire(`M${UP[0][0]} ${UP[0][1]} V150 H${X(10)} V${Y.e}`,W.u0,UP[0],[X(10),Y.e]),p:[UP[0],[X(10),Y.e]]},
@@ -176,7 +174,7 @@ const IT={
   cgnd:{d:()=>wire(`M${X(5)} ${Y.n} V410 H870 V${CAM.GND[1]} H${CAM.GND[0]}`,W.gnd,[X(5),Y.n],CAM.GND),p:[[X(5),Y.n],CAM.GND]},
   tx:{d:()=>wire(`M${UP[1][0]} ${UP[1][1]} V100 H900 V${CAM.TX[1]} H${CAM.TX[0]}`,W.tx,UP[1],CAM.TX),p:[UP[1],CAM.TX]}
 };
-const ORDER=['r1','r2','r3','j22','ugnd','urst','u0','rx','cgnd','tx'];
+const ORDER=['r1','r2','j18','ugnd','urst','u0','rx','cgnd','tx'];
 
 function svg(i,st){
   const upto=st.upto||[];const hi=st.hi;
@@ -199,9 +197,11 @@ const STEPS=[
 html:`<ol>
 <li>Unplug the Uno's USB cable from the PC, and unplug the camera's micro-USB charger.</li>
 <li>Put the Uno on the left, the big breadboard in the middle and the camera board on the right, as in the picture. Lay them on a table, not carpet or cloth.</li>
-<li>From your kit, take out: the <b>UNO R3</b> board, the blue <b>USB cable</b>, the large <b>breadboard</b>, the bag labelled <b>1KΩ</b>, the bag of <b>65 jumper wires</b> (pins on both ends) and the strip of <b>M-F Dupont wires</b> (pin on one end, socket on the other).</li>
-<li>Pull 3 resistors out of the 1KΩ bag. They're the blue ones with coloured stripes; your kit's 1 kΩ resistors read <b>brown, black, black, brown, brown</b>. Taking them from the bag labelled 1KΩ is enough, you don't need to read the stripes.</li>
-</ol>`,chk:'You have: Uno, USB cable, breadboard, 3 resistors from the 1KΩ bag, 5 pin-to-pin jumpers, 3 M-F wires.'},
+<li>From your kit, take out: the <b>UNO R3</b> board, the blue <b>USB cable</b>, the large <b>breadboard</b>, the bags labelled <b>1KΩ</b> and <b>2KΩ</b>, the bag of <b>65 jumper wires</b> (pins on both ends) and the strip of <b>M-F Dupont wires</b> (pin on one end, socket on the other).</li>
+<li>Pull <b>one</b> resistor from the strip labelled <b>1KΩ</b> and <b>one</b> from the strip labelled <b>2KΩ</b>. Keep them apart so you don't mix them up: lay the 1 kΩ on the left, the 2 kΩ on the right.</li>
+<li>If they do get mixed: on your kit's blue resistors, the first stripe of the 1 kΩ is <b>brown</b> (brown, black, black, brown, brown) and the first stripe of the 2 kΩ is <b>red</b> (red, black, black, brown, brown).</li>
+<li>Leave the black plug-in power adapter in the box. The Uno gets its power from the USB cable, and that adapter must never go into the camera.</li>
+</ol>`,chk:'You have: Uno, USB cable, breadboard, one 1 kΩ and one 2 kΩ resistor, 4 pin-to-pin jumpers, 3 M-F wires, and your soldering iron.'},
 
 {t:'Find the camera\'s TX, RX, GND and PWR holes',why:'These four little holes are the camera\'s serial port, where its computer prints messages.',upto:[],pads:true,alt:'Camera board with TX, RX and GND pads highlighted and PWR crossed out',
 html:`<ol>
@@ -215,7 +215,8 @@ html:`<ol>
 {t:'Give the camera pins to plug into',why:'The holes are bare, so the wires need something to grip.',upto:[],pins:true,hiPins:true,alt:'Camera board with a 3-pin header soldered into TX, RX and GND',
 html:`<p><b>Best way: solder 3 header pins.</b></p>
 <ol>
-<li>Your kit has no loose header pins, but any 2.54 mm male header strip works (very cheap at any electronics shop). Snap off a piece of 3 pins (or 2 + 1 if the holes are in pairs).</li>
+<li>You have a soldering iron, so use it. For pins: any 2.54 mm male header strip works (very cheap at an electronics shop). Snap off 3 pins (or a 2 and a 1 if the holes are in pairs). No header strip? Solder the pin end of a jumper wire straight into each hole, or a short piece of stiff wire, and plug the M-F wires' sockets onto those.</li>
+<li>Let the iron heat for 2–3 minutes first. Wipe the tip on a damp sponge or paper towel, then touch a little solder to it so it's shiny.</li>
 <li>Push the short ends through the TX, RX and GND holes from the side you'll be plugging into, so the long pins stick out.</li>
 <li>Turn the board over, touch the soldering iron to the pad and pin for 2 seconds, then feed in a little solder until it flows around the pin. Do one pin at a time.</li>
 <li>Check that no blob of solder joins two pins together.</li>
@@ -232,34 +233,27 @@ html:`<ol>
 </ol>
 <div class="warn"><b>Some long breadboards split the rail in the middle</b> (look for a gap in the blue line). Our wires all use columns 1–25, which stay on one side of any split.</div>`},
 
-{t:'Push in resistor R1',why:'R1 is the first half of the "voltage divider" that turns the Uno\'s 5 V signal into a safe 3.3 V for the camera.',upto:upTo('r1'),hi:'r1',pins:true,alt:'R1 placed from hole 10c to hole 14c',
+{t:'Push in resistor R1',why:'R1 (1 kΩ) is the top half of the "voltage divider". With R2 (2 kΩ) it turns the Uno\'s 5 V signal into a safe 3.3 V for the camera: 5 × 2 ÷ (1 + 2) ≈ 3.3 V.',upto:upTo('r1'),hi:'r1',pins:true,alt:'R1 placed from hole 10c to hole 14c',
 html:`<ol>
-<li>Take one 1 kΩ resistor. Bend both legs down at a right angle, close to the body, so it looks like a staple.</li>
+<li>Take the <b>1 kΩ</b> resistor (first stripe brown). Bend both legs down at a right angle, close to the body, so it looks like a staple.</li>
 <li>Push one leg into hole ${H('10c')} and the other into hole ${H('14c')}. Press until the body sits close to the board.</li>
 <li>A resistor has no right way round. Either leg can go in either hole.</li>
 <li>If the legs are too long, it's fine; they just stand up a bit higher.</li>
 </ol>`,chk:'R1 has one leg in column 10 and one leg in column 14, both in row c.'},
 
-{t:'Push in resistor R2',why:'R2 and R3 together make the bottom half of the divider (2 kΩ to ground).',upto:upTo('r2'),hi:'r2',pins:true,alt:'R2 placed from hole 14b to hole 18b',
+{t:'Push in resistor R2 (2 kΩ)',why:'R2 is the bottom half of the divider: it runs from the camera side of R1 down to ground.',upto:upTo('r2'),hi:'r2',pins:true,alt:'R2 placed from hole 14b to hole 18b',
 html:`<ol>
-<li>Bend the second resistor the same way.</li>
+<li>Take the <b>2 kΩ</b> resistor (first stripe red) and bend it the same way.</li>
 <li>Push one leg into ${H('14b')} (the same column as R1's right leg, one row lower) and the other into ${H('18b')}.</li>
 <li>Because they share column 14, R1 and R2 are now connected end to end.</li>
 </ol>`,chk:'Column 14 now has two legs in it: R1 in row c and R2 in row b.'},
 
-{t:'Push in resistor R3',why:'R3 continues the chain from R2 towards ground.',upto:upTo('r3'),hi:'r3',pins:true,alt:'R3 placed from hole 18d to hole 22d',
-html:`<ol>
-<li>Bend the third resistor.</li>
-<li>Push one leg into ${H('18d')} and the other into ${H('22d')}.</li>
-<li>Columns 10 → 14 → 18 → 22 are now linked through R1, R2 and R3, one after another.</li>
-</ol>`,chk:'Three resistors in a staircase: 10–14, 14–18, 18–22.'},
-
-{t:'Connect the end of R3 to the − rail',why:'This puts the bottom of the divider at 0 V (ground).',upto:upTo('j22'),hi:'j22',pins:true,alt:'Short black jumper from hole 22a down into the minus rail',
+{t:'Connect the end of R2 to the − rail',why:'This puts the bottom of the divider at 0 V (ground).',upto:upTo('j18'),hi:'j18',pins:true,alt:'Short black jumper from hole 18a down into the minus rail',
 html:`<ol>
 <li>Take a short jumper wire with pins on both ends. Black is best, because black usually means ground.</li>
-<li>Push one end into ${H('22a')} (column 22, the row closest to the rails).</li>
+<li>Push one end into ${H('18a')} (column 18, the row closest to the rails).</li>
 <li>Push the other end into the <b>− rail</b> hole right below it (blue line).</li>
-</ol>`,chk:'A black jumper runs from column 22 into the blue − rail, not the red + rail.'},
+</ol>`,chk:'A black jumper runs from column 18 into the blue − rail, not the red + rail. R1 and R2 now make a staircase: 10–14, then 14–18 to ground.'},
 
 {t:'Connect Uno GND to the − rail',why:'The Uno and camera must share the same ground, or their signals mean nothing to each other.',upto:upTo('ugnd'),hi:'ugnd',pins:true,hiUno:[UP.GND],alt:'Black jumper from Uno GND pin on the power header to the minus rail at column 3',
 html:`<ol>
@@ -284,7 +278,7 @@ html:`<ol>
 <li>Push the other end into hole ${H('10e')}, the same column as R1's left leg.</li>
 </ol>`,chk:'Blue wire: Uno socket 0 to column 10. Column 10 has R1\'s left leg and nothing else besides this wire.'},
 
-{t:'Connect the middle of the divider to camera RX',why:'Column 14 sits between R1 and R2, where the signal is about 3.3 V, safe for the camera.',upto:upTo('rx'),hi:'rx',pins:true,alt:'Green male-to-female wire from hole 14e to camera RX pin',
+{t:'Connect the middle of the divider to camera RX',why:'Column 14 sits between R1 (1 kΩ) and R2 (2 kΩ), where the signal is about 3.3 V, safe for the camera.',upto:upTo('rx'),hi:'rx',pins:true,alt:'Green male-to-female wire from hole 14e to camera RX pin',
 html:`<ol>
 <li>Peel one wire off the M-F Dupont strip (green if you have it). It has a <b>pin</b> on one end and a <b>socket</b> on the other.</li>
 <li>Push the pin end into hole ${H('14e')}.</li>
@@ -296,7 +290,7 @@ html:`<ol>
 <li>Take another M-F Dupont wire, black if possible.</li>
 <li>Push the pin end into the <b>− rail</b> near column 5.</li>
 <li>Slide the socket end onto the camera's <b>GND</b> pin.</li>
-</ol>`,chk:'The − rail now has four wires in it: from column 22, Uno GND, Uno RESET and camera GND.'},
+</ol>`,chk:'The − rail now has four wires in it: from column 18, Uno GND, Uno RESET and camera GND.'},
 
 {t:'Connect camera TX to Uno pin 1',why:'This carries the camera\'s messages to the PC. The camera\'s 3.3 V signal is safe for the Uno, so it goes straight across with no resistor.',upto:upTo('tx'),hi:'tx',pins:true,hiUno:[UP[1]],alt:'Orange male-to-female wire from camera TX to Uno digital pin 1',
 html:`<ol>
@@ -306,12 +300,12 @@ html:`<ol>
 </ol>
 <p>Yes: camera <b>TX</b> goes to Uno <b>TX→1</b>. That looks wrong, but with RESET held, the labels on the Uno describe its sleeping chip, not the USB chip you're actually using.</p>`,chk:'Orange wire: camera TX to Uno socket 1. Blue wire: Uno socket 0 to the breadboard.'},
 
-{t:'Check every connection before power',why:'Two minutes here saves a dead camera.',upto:ORDER,pins:true,alt:'The complete wiring: three resistors, ground and reset wires, and three wires to the camera',
+{t:'Check every connection before power',why:'Two minutes here saves a dead camera.',upto:ORDER,pins:true,alt:'The complete wiring: two resistors, ground and reset wires, and three wires to the camera',
 html:`<ul>
-<li>Uno socket <b>0</b> → column 10 → R1 → column 14 → camera <b>RX</b>.</li>
-<li>Column 14 → R2 → column 18 → R3 → column 22 → <b>− rail</b>.</li>
+<li>Uno socket <b>0</b> → column 10 → R1 (1 kΩ) → column 14 → camera <b>RX</b>.</li>
+<li>Column 14 → R2 (2 kΩ) → column 18 → <b>− rail</b>.</li>
 <li>Camera <b>TX</b> → Uno socket <b>1</b>, directly.</li>
-<li>Uno <b>GND</b>, Uno <b>RESET</b>, camera <b>GND</b> and column 22 all go to the <b>blue − rail</b>.</li>
+<li>Uno <b>GND</b>, Uno <b>RESET</b>, camera <b>GND</b> and column 18 all go to the <b>blue − rail</b>.</li>
 <li><b>Nothing</b> is plugged into the red + rail, the Uno's 5V or 3.3V sockets, or the camera's PWR.</li>
 <li>No bare resistor legs touch each other.</li>
 </ul>
