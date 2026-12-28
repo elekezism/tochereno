@@ -35,11 +35,9 @@ Edit `public/games.json`. Each entry:
   "tags": ["Pixel art"], "added": "2026-12-05",
   "creator": "optional", "image": "optional screenshot URL or covers/slug.png",
   "featured": true,          // optional: shows in the Editor's picks row
-  "source": "PixelPicked"    // optional: where the listing was found
+  "source": "Itch.io"        // optional: where the listing was found
 }
 ```
-45 games are browser demos hosted on PixelPicked (`source: "PixelPicked"`), so their links open pixelpicked.com/play/…
-Their descriptions are our own wording. Don't hotlink PixelPicked's cover images; ask the developers for screenshots instead.
 Genre chips and filter menus are built from these fields automatically. Without an `image`, a card gets a coloured cover with the game's initials.
 
 ## The listing bot: add a game from its link
@@ -148,7 +146,7 @@ navigate or redirect PlayIndex.
 Whether a game allows it is tested, not guessed: the bots load each game in a frame on a blank test page and check that
 it appears and stays put (the result is stored as `embed: true/false` in games.json). Sites that forbid framing (with
 `X-Frame-Options` or `Content-Security-Policy: frame-ancestors`) are respected and keep the "Play now ↗" new-tab button.
-PixelPicked only lets its own sites embed its play pages, so those games open in a new tab.
+PokeArena 2D and PokeFable Online forbid framing, so those games open in a new tab.
 `add-game` checks new games automatically; re-check everything with `npm run capture-media -- --all --embed-only`.
 
 ## GitHub Pages (static version)
