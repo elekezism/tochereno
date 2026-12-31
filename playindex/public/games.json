@@ -116,6 +116,45 @@
     "mediaBy": "bot"
   },
   {
+    "id": "kanto-tactics",
+    "title": "Kanto Tactics",
+    "url": "https://einoow.com/kanto-tactics",
+    "description": "A Pokémon-themed auto-battler: buy monsters from the shop, merge copies into stronger forms and take on Kanto’s Gyms.",
+    "about": "Kanto Tactics is an auto-battler in the style of Teamfight Tactics, set in Kanto. You build the team and place it on a hex board, then the battles play out on their own. The real decisions happen between rounds: what to buy from the five-slot shop, when to refresh, when to buy XP so more of your team fits on the board, and when to sit on your gold to earn interest.\n\nThree copies of the same monster merge into a 2-star version, and many evolve as they gain stars. Matching types switches on synergies, and items from battles combine into stronger gear. The campaign runs through the eight Gyms, the Elite Four and the Champion, and there is also a Battle Tower and online PvP.",
+    "howToPlay": "Buy monsters from the shop at the bottom (1 to 5 gold) and drag them from the bench onto the board. Tough ones go in front, ranged and fragile ones behind. Refresh rerolls the shop for 2 gold and Buy XP raises your level for 4. Collect three copies to merge them, and save gold for interest (+1 per 10 held). Works on PC and mobile.",
+    "genres": [
+      "Strategy",
+      "Monster Catcher"
+    ],
+    "modes": [
+      "Single-player",
+      "Multiplayer"
+    ],
+    "platforms": [
+      "Desktop",
+      "Mobile"
+    ],
+    "tags": [
+      "Auto-battler",
+      "Fan game",
+      "PvP",
+      "Turn-based"
+    ],
+    "creator": "Einoow",
+    "image": "/media/kanto-tactics/cover.webp",
+    "screenshots": [
+      "/media/kanto-tactics/shot-1.webp",
+      "/media/kanto-tactics/shot-2.webp",
+      "/media/kanto-tactics/shot-3.webp",
+      "/media/kanto-tactics/shot-4.webp"
+    ],
+    "preview": "/media/kanto-tactics/preview.gif",
+    "added": "2026-12-31",
+    "addedBy": "bot",
+    "mediaBy": "bot",
+    "embed": false
+  },
+  {
     "id": "derpmon",
     "title": "DERPMON",
     "url": "https://derpmon.netlify.app/",
